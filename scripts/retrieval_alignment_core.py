@@ -1,6 +1,7 @@
 """Greedy retrieval packets, frozen alignment features and packed 7B verification."""
 from collections import Counter, defaultdict
 from heapq import heappop, heappush
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -64,14 +65,23 @@ def tree(ctx, sources, budget, depth, other_mass=0.):
     return nodes
 
 
-def decode(m, kv, ctx, limit, eos, sources, width, counts, collect=False):
+def decode(m, kv, ctx, limit, eos, sources, width, counts, collect=False, *, policy=None, profile=None):
     generated=[]
     winning_rows=[]
     while len(generated)<limit:
         remaining=limit-len(generated)
         query=ctx+generated
-        paths=sorted(tree(tuple(query[-4:]),sources,width,remaining-1),key=lambda p:(len(p),p)) if width else []
         size=kv.get_seq_length()
+        start=len(generated)
+        if profile is not None:
+            profile.begin(size, width)
+        if policy is None:
+            candidates=tree(tuple(query[-4:]),sources,width,remaining-1) if width else ()
+        else:
+            candidates=policy.build(tuple(query[-8:]),sources,remaining-1,size,counts)
+        paths=sorted(candidates,key=lambda p:(len(p),p))
+        if profile is not None:
+            profile.mark("tree")
         path_id={p:i+1 for i,p in enumerate(paths)}
         ids=[query[-1]]+[p[-1] for p in paths]
         args={}
@@ -84,9 +94,14 @@ def decode(m, kv, ctx, limit, eos, sources, width, counts, collect=False):
                     mask[j,size+path_id[p[:k]]]=0
             args['attention_mask']=mask[None,None].to(m.device)
             args['position_ids']=torch.tensor([[size]+[size+len(p) for p in paths]],device=m.device)
-        logits=m(input_ids=torch.tensor([ids],device=m.device),past_key_values=kv,
+        input_ids=torch.tensor([ids],device=m.device)
+        if profile is not None:
+            profile.mark("pack")
+        logits=m(input_ids=input_ids,past_key_values=kv,
                     use_cache=True,**args).logits[0]
         predicted=logits.argmax(-1).tolist()
+        if profile is not None:
+            profile.mark("q_and_argmax")
         if counts is not None:
             counts.update(draft_forwards=1,tree_forwards=int(bool(paths)),tree_nodes=len(paths))
         keep=[0]
@@ -106,13 +121,29 @@ def decode(m, kv, ctx, limit, eos, sources, width, counts, collect=False):
                 break
             idx=path_id[path]
             keep.append(idx)
+        if profile is not None:
+            profile.mark("greedy_walk")
+        gather=keep!=list(range(len(keep)))
         if paths:
-            if keep!=list(range(len(keep))):
+            if gather:
                 indices=torch.tensor([size+j for j in keep],device=m.device)
                 for cache in (kv.key_cache,kv.value_cache):
                     for layer in cache:
                         layer[:,:,size:size+len(keep)].copy_(layer.index_select(2,indices))
             kv.crop(size+len(keep))
+        if profile is not None:
+            profile.mark("kv_gather_crop", sync=True)
+        if counts is not None:
+            counts.update(q_zero_hit=bool(paths) and len(keep)==1, q_used_nodes=len(keep)-1,
+                          q_kv_gathers=gather)
+            if policy is not None:
+                counts[f"q_actual_nodes_{len(paths)}"]+=1
+        if policy is not None and policy.harvest:
+            started=perf_counter()
+            policy.observe(tuple(query[-8:]),paths,predicted,keep,start,len(generated),counts)
+            counts["q_harvest_ms"]+=1000*(perf_counter()-started)
+        if profile is not None:
+            profile.finish(len(paths),len(generated)-start,gather)
         if finished:
             return generated, winning_rows
     return generated, winning_rows

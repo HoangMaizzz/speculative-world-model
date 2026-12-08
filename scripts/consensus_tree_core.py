@@ -138,7 +138,7 @@ def guided_decode(q,cache,ctx,limit,eos,sources,bank,mode,counts):
             break
     return draft,q_rows,chosen,branch
 
-def run(q,p,prompt,corpus,eos,limit,mode):
+def run(q,p,prompt,corpus,eos,limit,mode,*,tree_width=WIDTH,policy=None):
     prefix=list(prompt)
     history=Index()
     history.append([],prefix)
@@ -167,7 +167,8 @@ def run(q,p,prompt,corpus,eos,limit,mode):
         chosen=None
         branch=[]
         if mode=="base":
-            d,_=decode(q,cache,prefix[-4:],min(DRAFT,remaining),eos,sources,WIDTH,counts)
+            d,_=decode(q,cache,prefix[-8 if policy is not None else -4:],min(DRAFT,remaining),
+                       eos,sources,tree_width,counts,policy=policy)
             qrows=[]
         else:
             d,qrows,chosen,branch=guided_decode(q,cache,prefix[-4:],min(DRAFT,remaining),eos,sources,bank,mode,counts)
@@ -209,6 +210,8 @@ def run(q,p,prompt,corpus,eos,limit,mode):
         counts.update(rounds=1,accepted=accepted,actions=chosen is not None,hits=hit,extra=extra,
                       verifier_branch_nodes=len(branch))
         rounds.append(dict(offset=offset,draft=d,branch=branch,action=chosen,hit=hit,accepted=accepted,emitted=emitted))
+        if policy is not None and policy.export:
+            rounds[-1]["packets"]=policy.take_packets()
         now=perf_counter()
         counts["maintenance_ms"]+=(now-checked)*1000
     sync()
