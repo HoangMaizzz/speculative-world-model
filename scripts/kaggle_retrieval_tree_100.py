@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 
 from benchmark_retrieval_tree_100 import ARCHIVE, load_data
@@ -18,13 +19,23 @@ def main():
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--arms", nargs="+", default=list(ARMS), choices=tuple(ARMS))
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--revision", help="Full commit SHA when using a verified source archive")
     args = parser.parse_args()
+    if args.revision and not re.fullmatch(r"[0-9a-f]{40}", args.revision):
+        parser.error("--revision must be a full Git commit SHA")
     load_data(args.input)
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
     repo = Path(__file__).resolve().parents[1]
-    rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    if (repo/".git").exists():
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        if args.revision and args.revision != rev:
+            raise ValueError("--revision differs from the checked-out Git commit")
+    else:
+        rev = args.revision
+        if not rev or (repo/"REVISION.txt").read_text(encoding="ascii").strip()!=rev:
+            raise ValueError("Source archive revision does not match --revision")
     out = Path("/kaggle/working") / f"retrieval_tree_{args.per_domain}x2_{args.max_new}_{rev[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/retrieval-tree-100-venv")
