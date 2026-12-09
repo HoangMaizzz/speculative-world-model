@@ -17,7 +17,9 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--per-domain", type=int, default=30, choices=range(1, 31))
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
-    parser.add_argument("--arms", nargs="+")
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument("--arms", nargs="+")
+    study.add_argument("--preset", choices=("verifier-budget",))
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
@@ -34,7 +36,8 @@ def main():
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
-    out = Path("/kaggle/working") / f"frontier_e2e_{args.per_domain}x2_{args.max_new}_{revision[:10]}"
+    label = (args.preset or "frontier-e2e").replace("-", "_")
+    out = Path("/kaggle/working") / f"{label}_{args.per_domain}x2_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"
@@ -54,6 +57,8 @@ def main():
                "--max-new", str(args.max_new)]
     if args.arms:
         command.extend(("--arms", *args.arms))
+    if args.preset:
+        command.extend(("--preset", args.preset))
     if args.resume:
         command.extend(("--resume", str(args.resume)))
     code = run_streamed(command, cwd=repo, env=env, log_path=out/"run.log")

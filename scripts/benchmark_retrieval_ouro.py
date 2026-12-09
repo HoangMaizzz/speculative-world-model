@@ -21,16 +21,18 @@ def atomic(path,data):
     tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf8")
     tmp.replace(path)
 
-def plan(tokenizer,datasets,per_domain,excluded):
+def plan(tokenizer,datasets,per_domain,excluded,*,offset=0):
     from datasets import load_dataset
     indices=json.loads((ROOT/"configs/retrieval_ouro_200.json").read_text())
+    if offset < 0 or per_domain < 1 or offset + per_domain > 100:
+        raise ValueError("Evaluation batch must fit in the 100 frozen IDs per domain")
     groups=[]
     for domain,name in (("math500","HuggingFaceH4/MATH-500"),("gsm8k","openai/gsm8k")):
         dataset=load_dataset(name,**({"name":"main"} if domain=="gsm8k" else {}),split="test",revision=datasets[name])
         group=[]
         if len(set(indices[domain]))!=100 or len(indices[domain])!=100:
             raise ValueError("Expected 100 distinct frozen IDs per domain")
-        for i in indices[domain][:per_domain]:
+        for i in indices[domain][offset:offset+per_domain]:
             question=dataset[i]["question" if domain=="gsm8k" else "problem"]
             ids=tokenizer.apply_chat_template([{"role":"user","content":question}],tokenize=True,add_generation_prompt=True)
             pid=f"{domain}:{i}"

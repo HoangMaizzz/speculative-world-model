@@ -17,13 +17,61 @@ from benchmark_retrieval_tree_100 import compare, first_difference, seed_index
 
 BASE = "w32_backoff"
 ARCHIVE = "frontier_e2e_results.zip"
+BUDGET_PRESET_OFFSET = 50
 COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "q_build_ms",
            "feedback_ms", "index_update_ms", "draft_forwards", "q_fill_calls", "rounds", "accepted",
            "main_accepted", "branch_accepted", "p_tree_calls", "tree_nodes", "q_zero_hit", "shadow_nodes",
-           "displaced_nodes", "reused_shadow_kv", "verifier_branch_nodes", "peak_packet_cache_rows",
+           "displaced_nodes", "reused_shadow_kv", "q_packets_with_shadow", "p_branch_wins",
+           "p_branch_extra_committed", "verifier_branch_nodes", "peak_packet_cache_rows",
            "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes")
 PAIRS = (("fuse_only", "roots"), ("roots", "reuse"), ("roots", "fixed2"),
-         ("fixed2", "budgeted"), ("budgeted", "top4_budgeted"), ("q_top4", "top4_budgeted"))
+         ("roots", "budgeted"), ("fixed2", "budgeted"), ("budgeted", "top4_budgeted"),
+         ("q_top4", "top4_budgeted"))
+
+
+def arm_order(manifest, index):
+    arms = list(manifest["arms"])
+    if manifest.get("preset") == "verifier-budget":
+        Random("verifier-budget-v1").shuffle(arms)
+        rotation = index % len(arms)
+        return arms[rotation:] + arms[:rotation]
+    Random("frontier-e2e-v1/" + manifest["prompts"][index]["id"]).shuffle(arms)
+    return arms
+
+
+def sum_counts(rows, arm):
+    totals = Counter()
+    for row in rows:
+        totals.update(row["runs"][arm]["counts"])
+    return totals
+
+
+def budget_effect(rows, paired):
+    """Attribute the allocation effect to budgeted vs fixed2 on equal output pairs."""
+    fixed, dynamic = "fixed2", "budgeted"
+    exact = [row for row in rows if row["runs"][fixed]["tokens"] == row["runs"][dynamic]["tokens"]]
+
+    def read(counts):
+        return dict(
+            wall_ms=counts["wall_ms"], draft_ms=counts["draft_ms"], verify_ms=counts["verify_ms"],
+            q_forward=counts["draft_forwards"] + counts["q_fill_calls"], p_forward=counts["rounds"],
+            shadow_nodes=counts["shadow_nodes"], displaced=counts["displaced_nodes"],
+            main_nodes=counts["tree_nodes"], packed_candidate_nodes=counts["tree_nodes"] + counts["shadow_nodes"],
+            branch_accepted=counts["branch_accepted"], p_extra_committed=counts["p_branch_extra_committed"],
+            retained_kv=counts["reused_shadow_kv"], p_nodes=counts["verifier_branch_nodes"],
+        )
+
+    def metrics(group):
+        if not group:
+            return None
+        original, candidate = (read(sum_counts(group, arm)) for arm in (fixed, dynamic))
+        wins = sum(row["runs"][dynamic]["counts"]["wall_ms"] < row["runs"][fixed]["counts"]["wall_ms"]
+                   for row in group)
+        return dict(fixed2=original, budgeted=candidate, q_main_slots_restored=original["displaced"]-candidate["displaced"],
+                    change={key:candidate[key]-value for key, value in original.items()}, timed_wins=wins,
+                    paired=paired(group, fixed, dynamic))
+
+    return dict(n=len(rows), exact_count=len(exact), exact_only=metrics(exact), all=metrics(rows))
 
 
 def write_results(out, manifest, rows, paired):
@@ -57,6 +105,9 @@ def write_results(out, manifest, rows, paired):
         summaries[name] = dict(arms=arms, comparisons=pairs)
     report = dict(completed=len(rows), planned=len(manifest["prompts"]),
                   complete=len(rows)==len(manifest["prompts"]), groups=summaries)
+    if manifest.get("preset") == "verifier-budget":
+        report["primary_comparison"] = {name:budget_effect(group, paired)
+                                        for name, group in groups.items() if group}
     buf = StringIO(newline="")
     writer = csv.writer(buf)
     writer.writerow(["prompt", "dataset", "arm", "order", "tokens", "exact", "first_difference", *COLUMNS])
@@ -113,8 +164,7 @@ def evaluate(out, manifest, banks, infer, paired):
             for arm, run in row["runs"].items():
                 banks[arm].append([], run["tokens"])
         else:
-            order = list(manifest["arms"])
-            Random("frontier-e2e-v1/" + prompt["id"]).shuffle(order)
+            order = arm_order(manifest, i)
             runs = {}
             for arm in order:
                 run = infer(prompt["prompt_tokens"], banks[arm], arm)
@@ -144,7 +194,9 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--per-domain", type=int, default=30, choices=range(1, 31))
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
-    parser.add_argument("--arms", nargs="+")
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument("--arms", nargs="+")
+    study.add_argument("--preset", choices=("verifier-budget",))
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
     data = load_data(args.input)
@@ -154,12 +206,13 @@ def main():
     from threadpoolctl import threadpool_limits
     from benchmark_dllm_ar32 import decode_ar
     from benchmark_retrieval_ouro import plan
-    from frontier_e2e_core import ARMS, DEFAULT, DRAFT, EXTRA, WIDTH, Index, run
+    from frontier_e2e_core import ARMS, BUDGET_PRESET, DEFAULT, DRAFT, EXTRA, WIDTH, Index, run
     from retrieval_ouro_report import paired
     from suffix_lab.assets import AR, ROOT, TARGET
     from suffix_lab.runtime import load_model, load_target, tokenizers
 
-    arms = args.arms or list(DEFAULT)
+    offset = BUDGET_PRESET_OFFSET if args.preset else 0
+    arms = args.arms or list(BUDGET_PRESET if args.preset else DEFAULT)
     if BASE not in arms or len(set(arms)) != len(arms) or any(arm not in ARMS for arm in arms):
         parser.error(f"Select {BASE} once and use distinct arms from {', '.join(ARMS)}")
     if torch.cuda.device_count() != 2 or any("T4" not in torch.cuda.get_device_name(i) for i in (0, 1)):
@@ -172,7 +225,7 @@ def main():
              for name in (AR, TARGET)}
     tokenizer, identity = tokenizers(paths)
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
-    prompts = plan(tokenizer, lock["datasets"], args.per_domain, excluded)
+    prompts = plan(tokenizer, lock["datasets"], args.per_domain, excluded, offset=offset)
     if Counter(record["dataset"] for record in prompts) != {"math500":args.per_domain, "gsm8k":args.per_domain}:
         raise RuntimeError("Invalid evaluation prompt plan")
     q = load_model(paths[AR], "cuda:1")
@@ -180,6 +233,7 @@ def main():
                                               exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
     manifest = json.loads(canonical(dict(revision=args.revision, arms=arms, prompts=prompts,
+        preset=args.preset, per_domain_offset=offset,
         settings={arm: asdict(ARMS[arm]) for arm in arms}, max_new=args.max_new,
         draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
         corpus_sha256=DATA_SHA256, eos=sorted(eos), seed_documents=16, datasets=lock["datasets"],

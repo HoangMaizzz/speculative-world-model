@@ -37,6 +37,7 @@ ARMS = {
     "top4_budgeted": Arm("top4", "budgeted"),
 }
 DEFAULT = tuple(ARMS)
+BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
 
 
 class Feedback:
@@ -273,6 +274,7 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         else:
             assert len(main) == len(draft) - 1
         counts.update(draft_forwards=1, tree_nodes=len(paths), shadow_nodes=len(lanes),
+                      q_packets_with_shadow=bool(lanes),
                       displaced_nodes=len(ranked)-len(paths), q_used_nodes=len(used)-1,
                       q_zero_hit=bool(paths) and len(used)==1)
         counts["peak_packet_cache_rows"] = max(counts["peak_packet_cache_rows"],
@@ -358,6 +360,8 @@ def run(q, p, prompt, corpus, eos, limit, name):
         assert cache.get_seq_length() < len(prefix)
         counts.update(rounds=1, accepted=accepted, main_accepted=common,
                       branch_accepted=max(0, accepted-common), verifier_branch_nodes=len(branches),
+                      p_branch_wins=accepted > common,
+                      p_branch_extra_committed=max(0, len(emitted)-common-1) if accepted > common else 0,
                       draft_ms=(drafted-tick)*1000, verify_ms=(verified-drafted)*1000)
         rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted,
                            main_accepted=common, branches=sorted(branches)))

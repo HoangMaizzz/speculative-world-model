@@ -12,9 +12,9 @@ import torch
 from transformers import Qwen2Config, Qwen2ForCausalLM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"scripts"))
-from benchmark_frontier_e2e import ARCHIVE, evaluate, restore
+from benchmark_frontier_e2e import ARCHIVE, arm_order, budget_effect, evaluate, restore
 from benchmark_dllm_ar32 import decode_ar
-from frontier_e2e_core import ARMS, BASE, Feedback, Index, LiveTarget, run, select_lanes, verify
+from frontier_e2e_core import ARMS, BASE, BUDGET_PRESET, Feedback, Index, LiveTarget, run, select_lanes, verify
 from retrieval_ouro_report import paired
 
 
@@ -101,6 +101,30 @@ class FrontierTest(unittest.TestCase):
                 raise AssertionError("Resume repeated a measured prompt")
             banks = {arm:Index() for arm in manifest["arms"]}
             self.assertEqual(len(evaluate(dest,manifest,banks,must_not_run,paired)), 2)
+
+    def test_preset_balances_arm_order(self):
+        manifest = dict(preset="verifier-budget", arms=BUDGET_PRESET)
+        orders = [arm_order(manifest, i) for i in range(60)]
+        for position in zip(*orders, strict=True):
+            counts = Counter(position)
+            self.assertEqual(set(counts), set(BUDGET_PRESET))
+            self.assertLessEqual(max(counts.values())-min(counts.values()), 1)
+
+    def test_effect_counts_restored_nodes_only_on_matched_prompts(self):
+        def prompt(first, second, fixed_n, budget_n):
+            return dict(dataset="math500", runs={
+                "fixed2": dict(tokens=[first], counts=dict(wall_ms=10, shadow_nodes=fixed_n,
+                                                          displaced_nodes=fixed_n-1, tree_nodes=20)),
+                "budgeted": dict(tokens=[second], counts=dict(wall_ms=8, shadow_nodes=budget_n,
+                                                             displaced_nodes=budget_n-1, tree_nodes=22)),
+            })
+        rows = [prompt(1, 1, 6, 3), prompt(1, 2, 5, 2)]
+        result = budget_effect(rows, paired)
+        self.assertEqual(result["exact_count"], 1)
+        self.assertEqual(result["exact_only"]["q_main_slots_restored"], 3)
+        self.assertEqual(result["exact_only"]["change"]["packed_candidate_nodes"], -1)
+        self.assertEqual(result["exact_only"]["paired"]["wall_ratio"], 1.25)
+        self.assertEqual(result["all"]["change"]["shadow_nodes"], -6)
 
 
 if __name__ == "__main__":

@@ -22,3 +22,9 @@ Mặc định chạy cả 12 cấu hình. Dùng --arms để chạy một tập 
 ZIP đầu ra chứa manifest, preflight so với P greedy tuần tự, CSV từng cấu hình trên từng câu, đầu ra token IDs và báo cáo bootstrap theo câu. Cột first_difference dùng chỉ số bắt đầu từ 0. Chỉ số exact_only dùng các câu có toàn bộ đầu ra trùng. Thời gian E2E tính từ prefill đến kết thúc cập nhật kho online. Thời gian tải weights, cài thư viện và warmup được tách khỏi kết quả benchmark. Bộ nhớ GPU báo đỉnh allocated tăng thêm so với trước câu.
 
 Đối chứng fuse_only giúp tách phần cải thiện từ cập nhật KV khỏi việc gửi thêm nhánh. So sánh budgeted với fixed2 để đánh giá riêng thuật toán phân bổ, sau đó so sánh top4_budgeted với budgeted và q_top4 để tách hiệu quả kết hợp.
+
+## Benchmark riêng cho phân bổ theo ngân sách P
+
+Chạy launcher với `--preset verifier-budget --per-domain 30 --max-new 256`. Preset dùng bảy cấu hình `w32_backoff`, `fuse_only`, `roots`, `fixed2`, `budgeted`, `q_top4` và `top4_budgeted`. Mỗi tập lấy 30 câu ở vị trí 51–80 trong danh sách cố định. Các câu này nằm ngoài trace W32 100 câu dùng cho replay và pilot local. Tất cả cấu hình dùng cùng danh sách và cùng 16 tài liệu seed. Thứ tự cấu hình xoay vòng để từng cấu hình xuất hiện số lần gần bằng nhau tại mỗi vị trí chạy.
+
+So sánh chính là `budgeted` với `fixed2` ở mục `primary_comparison` trong `summary.json`. Dùng `exact_only` để đo tốc độ trên các cặp có chuỗi đầu ra giống nhau và đọc `exact_count` cùng kết quả trên toàn bộ mẫu. Báo cáo ghi số node dự phòng, chênh lệch số chỗ lấn vào cây chính, tổng node ứng viên Q xử lý, số node bổ sung gửi P, số token commit thêm khi P chọn nhánh và số lượt Q/P. Hai bản đều xét tối đa 32 node ứng viên trong một lượt Q và tối đa 8 node bổ sung trong một lượt P. Tốc độ được tính theo tỷ số tổng thời gian của các cặp và bootstrap 95% phân tầng theo dataset. `p_branch_extra_committed` bỏ token sửa lỗi đầu tiên mà P có thể phát ra ngay cả khi chỉ duyệt bản nháp tuyến tính.
