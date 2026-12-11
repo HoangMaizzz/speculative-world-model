@@ -47,10 +47,10 @@ như nhau. Mỗi cấu hình có online corpus riêng (16 tài liệu seed + out
 
 ## Thời gian và chạy tiếp
 
-Ước tính khoảng 2 phút mỗi câu cho cả 15 cấu hình, tức 7–8 giờ. Script tự dừng trước khi bắt đầu một
-câu mới nếu đã quá `--hours` (mặc định 11), ghi kết quả và báo cáo tạm. Khi đó lưu output của notebook,
-thêm file ZIP làm input và đặt `RESUME` trong cell để chạy tiếp; trạng thái handoff và phrase pool được
-khôi phục từ ZIP.
+Ước tính khoảng 2 phút mỗi câu cho cả 15 cấu hình. Ngân sách `--hours` (mặc định 11) tính cả khâu
+cài môi trường. Benchmark kiểm tra ngân sách trước mỗi câu, sau đó ghi ZIP và báo cáo tạm khi dừng.
+Để chạy tiếp, gắn file `full_eval_results.zip` do chính phiên chạy của bạn tạo làm input rồi điền
+`RESUME` trong cell tương ứng. Dùng cùng bộ test và commit để khôi phục trạng thái các phương pháp.
 
 ## Bộ bài liên quan (`--suite related`, cell `kaggle/cell_full_eval_related_200.py`)
 
@@ -66,6 +66,10 @@ trong báo cáo đều tính trong cùng một lần chạy.
 | `token_recycling` | Token Recycling (Luo et al., ACL 2025) | Port từ code chính thức (Luowaterbi/TokenRecycling @1b4c05c, chỉ hỗ trợ Llama): ma trận kề vocab × 8 giữ cả lần chạy, template 2.2.2 |
 | `rest` | REST (He et al., NAACL 2024) | Port từ code chính thức (FasterDecoding/REST @154d0f0): span 16→2, 5000 match, nối tiếp 10 token, top-64, `cut_to_choices`; DraftRetriever (Rust) thay bằng suffix array numpy cho cùng kết quả; datastore = lời giải GSM8K train + MATH train |
 | `fuse_adaedl` | AdaEDL (Agrawal et al., 2024) | Theo công thức trong bài: dừng khi 1 − √(0,2·H) < λ, λ cập nhật theo Algorithm 1 (β1 0,5; β2 0,9; ε 0,01; α 0,9). Bài không cho λ ban đầu, mình đặt 0,5; H là entropy trên top-8 |
+
+Datastore REST dùng các revision train ghim trong `source-lock.json`. Manifest lưu hash của chuỗi
+token, revision và cấu hình retrieval. File `rest_setup.json` ghi thời gian dựng datastore của phiên
+hiện tại để thời gian dựng khác nhau giữa các phiên vẫn chạy tiếp được từ checkpoint.
 
 Các phương pháp chỉ dùng P (SuffixDecoding, Token Recycling, REST) dùng chung bộ verify cây và cách giữ KV
 với phương pháp của mình, nên khác biệt chỉ nằm ở cách đề xuất draft. Không chạy được bằng code chính thức

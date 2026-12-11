@@ -335,11 +335,12 @@ def build_rest_tokens(tokenizer, revisions):
     sources["openai/gsm8k"] = dict(split="train", revision=revisions["openai/gsm8k"], rows=len(gsm))
     name = "EleutherAI/hendrycks_math"
     rows = 0
-    for config in sorted(get_dataset_config_names(name)):
-        part = load_dataset(name, config, split="train")
+    revision = revisions[name]
+    for config in sorted(get_dataset_config_names(name, revision=revision)):
+        part = load_dataset(name, config, split="train", revision=revision)
         docs += [(r["problem"], r["solution"]) for r in part]
         rows += len(part)
-    sources[name] = dict(split="train", rows=rows)
+    sources[name] = dict(split="train", revision=revision, rows=rows)
     stream = []
     for question, answer in docs:
         stream += tokenizer.apply_chat_template([{"role": "user", "content": question},

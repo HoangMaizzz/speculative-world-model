@@ -64,6 +64,7 @@ PAIRS = (
     ("ouro4_hist", "fixed2_stop"), ("vanilla_sd", "fixed2_stop"))
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS)}
 STATE = "persistent_state.pkl"
+REST_SETUP = "rest_setup.json"
 COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "q_build_ms", "feedback_ms",
            "index_update_ms", "draft_forwards", "q_fill_calls", "rounds", "accepted", "main_accepted",
            "branch_accepted", "tree_nodes", "shadow_nodes", "q_candidate_nodes", "draft_tokens",
@@ -202,7 +203,7 @@ def write_results(out, manifest, rows, paired, finished=False):
         archive.writestr("summary.json", json.dumps(summary, indent=2))
         archive.writestr("manifest.json", canonical(manifest))
         archive.writestr("per_prompt.csv", buf.getvalue())
-        for extra in ("preflight.json", STATE):
+        for extra in ("preflight.json", REST_SETUP, STATE):
             if (out/extra).is_file():
                 archive.write(out/extra, extra)
         for row in rows:
@@ -216,6 +217,8 @@ def restore(out, manifest, source):
         if json.load(archive.open("manifest.json")) != manifest:
             raise ValueError("Resume ZIP belongs to a different experiment")
         done = json.load(archive.open("summary.json"))["completed"]
+        if not 0 <= done <= len(manifest["prompts"]):
+            raise ValueError("Invalid checkpoint progress")
         for i in range(done):
             name = f"rows/{i:03d}.json"
             row = json.load(archive.open(name))
@@ -225,7 +228,7 @@ def restore(out, manifest, source):
             if not path.exists():
                 atomic(path, row)
         if STATE in archive.namelist() and not (out/STATE).exists():
-            (out/STATE).write_bytes(archive.read(STATE))
+            atomic_bytes(out/STATE, archive.read(STATE))
 
 
 def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, diagnose=None,
@@ -384,6 +387,19 @@ def seed_documents(data):
     return docs
 
 
+def prepare_rest(out, tokenizer, revisions):
+    from related_baselines import RestDatastore, RestProposer, build_rest_tokens
+
+    stream, sources = build_rest_tokens(tokenizer, revisions)
+    start = perf_counter()
+    proposer = RestProposer(RestDatastore(stream))
+    # Setup latency varies between sessions. Only deterministic datastore metadata goes into
+    # the manifest, which also signs each completed prompt and validates ZIP restores.
+    atomic(out/REST_SETUP, {"build_s": round(perf_counter() - start, 3)})
+    return proposer, dict(tokens=len(stream), sha256=sha256(np.asarray(stream, np.int64).tobytes()).hexdigest(),
+                          sources=sources, search="spans 16..2, k=5000, continuation 10, top-64, cut_to_choices")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
@@ -400,7 +416,7 @@ def main():
 
     import torch
     import transformers
-    from huggingface_hub import HfApi, snapshot_download
+    from huggingface_hub import snapshot_download
     from threadpoolctl import threadpool_limits
     from benchmark_dllm_ar32 import decode_ar
     from frontier_e2e_core import ADAEDL, ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
@@ -431,14 +447,8 @@ def main():
     (out/"rows").mkdir(parents=True, exist_ok=True)
     rest, extra = None, {}
     if args.suite == "related":
-        from related_baselines import RestDatastore, RestProposer, build_rest_tokens
-        stream, sources = build_rest_tokens(tokenizer, lock["datasets"])
-        sources["EleutherAI/hendrycks_math"]["revision"] = HfApi().dataset_info("EleutherAI/hendrycks_math").sha
-        start = perf_counter()
-        rest = RestProposer(RestDatastore(stream))
-        extra = dict(rest_datastore=dict(tokens=len(stream), sha256=sha256(np.asarray(stream, np.int64).tobytes()).hexdigest(),
-                                         sources=sources, build_s=round(perf_counter() - start, 1),
-                                         search="spans 16..2, k=5000, continuation 10, top-64, cut_to_choices"),
+        rest, rest_meta = prepare_rest(out, tokenizer, lock["datasets"] | lock["rest_datasets"])
+        extra = dict(rest_datastore=rest_meta,
                      suffix_decoding=dict(source="ArcticInference 0.3.0 suffix tree core (vendored)", max_tree_depth=64,
                                           max_spec_tokens=64, max_spec_factor=1.0, max_spec_offset=0.0,
                                           min_token_prob=.1, use_tree_spec=True, seed_documents=16,

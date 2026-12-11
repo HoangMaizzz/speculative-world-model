@@ -1,40 +1,34 @@
-from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")
+RESUME = None  # Điền đường dẫn full_eval_results.zip của suite main để chạy tiếp.
+HOURS = 11
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REV = "<COMMIT_SHA>"  # SHA 40 ký tự của commit đã push
-DATA_SHA = "5c8835603b8242166c1549d72fd5850c181feb9e391abe3bee189147150a16b4"
-RESUME = None  # Lần chạy tiếp: đường dẫn full_eval_results.zip của lần trước (thêm vào notebook làm input)
-HOURS = 11.0   # Tạm dừng an toàn trước giới hạn 12 giờ của Kaggle
+REF = "refs/heads/codex/full-eval-200"
 
 if not INPUT.is_dir():
     raise FileNotFoundError(f"Kaggle chưa mount dataset: {INPUT}")
-data = next(
-    (p for p in sorted(INPUT.rglob("retrieval_alignment_data.json"))
-     if sha256(p.read_bytes()).hexdigest() == DATA_SHA),
-    None,
-)
-if data is None:
-    raise FileNotFoundError(f"Không tìm thấy retrieval_alignment_data.json đúng phiên bản trong {INPUT}")
-if RESUME and not Path(RESUME).is_file():
-    raise FileNotFoundError(RESUME)
+checkpoint = Path(RESUME).resolve() if RESUME else None
+if checkpoint is not None and not checkpoint.is_file():
+    raise FileNotFoundError(checkpoint)
 
-temp = Path("/kaggle/temp")
-temp.mkdir(parents=True, exist_ok=True)
-repo = Path(tempfile.mkdtemp(prefix="full_eval200_", dir=temp))
+scratch = Path("/kaggle/temp")
+scratch.mkdir(parents=True, exist_ok=True)
+repo = Path(tempfile.mkdtemp(prefix="full_eval_main_", dir=scratch))
+
 def run(*args):
     subprocess.run(args, cwd=repo, check=True)
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REV)
-run("git", "checkout", "--detach", "-q", REV)
-# 15 cấu hình x 200 câu mới (100 MATH-500 + 100 GSM8K), ước tính khoảng 7-8 giờ trên T4 x2.
-cmd = [sys.executable, "-u", "scripts/kaggle_full_eval.py",
-       "--input", str(data), "--revision", REV, "--max-new", "256", "--hours", str(HOURS)]
-if RESUME:
-    cmd += ["--resume", str(RESUME)]
-run(*cmd)
+run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
+revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+resume_args = ["--resume", str(checkpoint)] if checkpoint else []
+run(
+    sys.executable, "-u", "scripts/kaggle_full_eval.py",
+    "--input", str(INPUT), "--revision", revision,
+    "--suite", "main", "--max-new", "256", "--hours", str(HOURS), *resume_args,
+)

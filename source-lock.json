@@ -8,6 +8,9 @@
     "openai/gsm8k": "740312add88f781978c0658806c59bc2815b9866",
     "HuggingFaceH4/MATH-500": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
   },
+  "rest_datasets": {
+    "EleutherAI/hendrycks_math": "21a5633873b6a120296cce3e2df9d5550074f4a3"
+  },
   "official_git_commit": "a9b81e4caa240c8cad4f7dc1889ff4852a0fca5b",
   "source_sha256": {
     "modeling.py": "7eced912363bdfa22bb5618b68b680a9e8c6c89d775ad5debc116cc0e733d274",

@@ -6,7 +6,10 @@ from pathlib import Path
 import pickle
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, call, patch
+from zipfile import ZipFile
 
 import torch
 
@@ -160,12 +163,96 @@ class DriverTest(unittest.TestCase):
                 r["runs"]["fixed2_stop"]["counts"]["wall_ms"] for r in rows)
             self.assertAlmostEqual(c["speedup"], round(expected, 4))
 
+    def test_related_resumes_from_zip_with_different_rest_build_time(self):
+        from related_baselines import TokenRecyclingProposer
+
+        class SuffixHistory:
+            def __init__(self):
+                self.history = []
+
+            def replay(self, history):
+                self.history.extend(history)
+
+        def state():
+            return E.RunState(recycling=TokenRecyclingProposer(20), suffix=SuffixHistory())
+
+        def infer(run_state, processed):
+            def run(ids, bank, arm):
+                processed.append((ids[0], arm))
+                if arm == "token_recycling":
+                    run_state.recycling.observe([], [(ids[0], list(range(8)))])
+                if arm == "suffix_decoding":
+                    run_state.suffix.history.append((ids, [7]))
+                return dict(tokens=[7], counts=dict(wall_ms=1., rounds=1), rounds=[])
+            return run
+
+        with TemporaryDirectory() as tmp:
+            first, second = Path(tmp)/"first", Path(tmp)/"second"
+            for folder in (first, second):
+                (folder/"rows").mkdir(parents=True)
+            stream = [1, 2, 3, 1, 2, 4] * 3
+            sources = {"math": dict(revision="pinned", rows=2)}
+            with patch("related_baselines.build_rest_tokens", return_value=(stream, sources)), \
+                    patch.object(E, "perf_counter", side_effect=[1., 3., 6., 11.]):
+                _, meta1 = E.prepare_rest(first, None, {})
+                _, meta2 = E.prepare_rest(second, None, {})
+            self.assertEqual(meta1, meta2)
+            self.assertNotIn("build_s", meta1)
+            self.assertEqual(json.loads((first/E.REST_SETUP).read_bytes())["build_s"], 2.)
+            self.assertEqual(json.loads((second/E.REST_SETUP).read_bytes())["build_s"], 5.)
+
+            first_manifest = dict(self.manifest(4), suite="related", arms=list(E.RELATED),
+                                  baselines={"rest_datastore": meta1})
+            next_manifest = dict(first_manifest, baselines={"rest_datastore": meta2})
+            paused = state()
+            rows, done = E.evaluate(first, first_manifest, {arm: F.Index() for arm in E.RELATED},
+                                    infer(paused, []), paired, state=paused, deadline=.5,
+                                    clock=iter([0., 0., 1.]).__next__)
+            self.assertFalse(done)
+            self.assertEqual(len(rows), 2)
+            with ZipFile(first/E.ARCHIVE) as zf:
+                self.assertEqual(json.load(zf.open(E.REST_SETUP))["build_s"], 2.)
+            incompatible = dict(next_manifest, baselines={"rest_datastore": dict(meta2, sha256="changed")})
+            with self.assertRaisesRegex(ValueError, "different experiment"):
+                E.restore(second, incompatible, first/E.ARCHIVE)
+            E.restore(second, next_manifest, first/E.ARCHIVE)
+            fresh, processed = state(), []
+            final, done = E.evaluate(second, next_manifest, {arm: F.Index() for arm in E.RELATED},
+                                     infer(fresh, processed), paired, state=fresh)
+            self.assertTrue(done)
+            self.assertEqual(final[:2], rows)
+            self.assertEqual(Counter(ids for ids, _ in processed), {3: len(E.RELATED), 4: len(E.RELATED)})
+            self.assertEqual(len(fresh.suffix.history), 4)
+            self.assertTrue((fresh.recycling.adj[1:5] == list(range(8))).all())
+
 
 
 class RelatedTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         torch.set_num_threads(1)
+
+    def test_rest_loads_pinned_training_revisions(self):
+        from related_baselines import build_rest_tokens
+
+        gsm_name, math_name = "openai/gsm8k", "EleutherAI/hendrycks_math"
+        revisions = {gsm_name: "gsm-sha", math_name: "math-sha"}
+        datasets = SimpleNamespace(
+            get_dataset_config_names=Mock(return_value=["geometry", "algebra"]),
+            load_dataset=Mock(side_effect=[[dict(question="q", answer="a")],
+                                          [dict(problem="p", solution="s")],
+                                          [dict(problem="p", solution="s")]]))
+        tokenizer = SimpleNamespace(apply_chat_template=Mock(return_value=[1, 2]))
+        with patch.dict(sys.modules, {"datasets": datasets}):
+            stream, sources = build_rest_tokens(tokenizer, revisions)
+        self.assertEqual(stream, [1, 2] * 3)
+        self.assertEqual(sources[math_name], dict(split="train", revision="math-sha", rows=2))
+        datasets.get_dataset_config_names.assert_called_once_with(math_name, revision="math-sha")
+        self.assertEqual(datasets.load_dataset.call_args_list, [
+            call(gsm_name, "main", split="train", revision="gsm-sha"),
+            call(math_name, "algebra", split="train", revision="math-sha"),
+            call(math_name, "geometry", split="train", revision="math-sha"),
+        ])
 
     def test_rest_search_matches_brute_force(self):
         import random
