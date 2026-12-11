@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from benchmark_dllm_ar32 import decode_ar
 from collect_q_states import archive, collect
 import frontier_e2e_core as F
-from q_state_knn_replay import load_states, replay
+from q_state_knn_replay import load_states, merge_paths, replay
 from test_frontier_e2e import model
 from benchmark_frontier_e2e import arm_order, call_bound_effect, evaluate
 from retrieval_ouro_report import paired
@@ -21,6 +21,15 @@ import json
 
 
 class HandoffTest(unittest.TestCase):
+    def test_margin_ablation_and_restore(self):
+        h = F.Handoff(mode="margin")
+        h.add_token((-.2, 1., .8))
+        h.observe_round(common=0, drafted=1, emitted=1, round_ms=200., verify_ms=90.)
+        restored = F.Handoff().load(h.state())
+        self.assertEqual(restored.state(), h.state())
+        self.assertEqual(h.w[1::2], [0., 0.])
+        self.assertEqual(h.hazard((-.2, 1., .8)), h.hazard((-4., 1., 2.)))
+
     def test_rule_and_online_update(self):
         h = F.Handoff()
         h.start_round()
@@ -60,19 +69,25 @@ class ArmsTest(unittest.TestCase):
         ids = [5, 8, 6, 9, 5, 8, 6, 9]
         with torch.inference_mode():
             gold = decode_ar(p, ids, {47}, 32)["token_ids"]
-            for arm in ("fuse_stop", "top4_budgeted_stop", "top4_budgeted_rlane", "call_bound"):
+            for arm in ("fuse_stop", "top4_budgeted_stop", "top4_budgeted_rlane", "call_bound",
+                        "top4_budgeted_draft8", "top4_budgeted_draft12", "top4_budgeted_margin",
+                        "top4_budgeted_rlane_w32"):
                 with self.subTest(arm=arm):
                     F.HANDOFF.clear()
                     corpus = F.Index()
                     corpus.append([], gold * 3 + ids)
                     result = F.run(q, p, ids, corpus, {47}, 32, arm)
                     self.assertEqual(result["tokens"], gold)
+                    self.assertTrue(all(len(step["draft"]) <= F.ARMS[arm].draft_limit
+                                        for step in result["rounds"]))
                     counts = result["counts"]
                     if F.ARMS[arm].stop:
                         self.assertGreater(counts["handoff_early"], 0)
-                    if arm == "top4_budgeted_rlane":
+                    if arm.startswith("top4_budgeted_rlane"):
                         self.assertGreater(counts["lane_tree_nodes"], 0)
                         self.assertGreater(counts["lane_tree_hits"], 0)
+                    if arm == "top4_budgeted_rlane_w32":
+                        self.assertLessEqual(counts["peak_q_candidate_nodes"], F.WIDTH)
 
     def test_state_log_collection_and_replay(self):
         q, p = model(7), model(3)
@@ -90,10 +105,19 @@ class ArmsTest(unittest.TestCase):
             manifest, rows, states = load_states(path)
             self.assertEqual([s.shape[0] for s in states],
                              [sum(len(r["draft"]) for r in row["rounds"]) for row in rows])
-            totals = replay(rows, states, data, [(4, -1., 4)], proj=8, chain=4, max_new=40)
+            configs = [("knn", 4, .5, 4), ("recency", 4, 0., 4)]
+            totals = replay(rows, states, data, configs, proj=8, chain=4, max_new=40)
             logged = sum(row["counts"]["draft_forwards"] for row in rows)
             self.assertEqual(totals[None]["packets"], logged)
-            self.assertLessEqual(totals[(4, -1., 4)]["packets"], logged)
+            self.assertTrue(all(c["nodes"] <= F.WIDTH*c["packets"] for c in totals.values()))
+            rows[0]["rounds"][0]["q_packets"] += 1
+            with self.assertRaisesRegex(ValueError, "round 0: replayed"):
+                replay(rows, states, data, [], max_new=40)
+
+    def test_memory_paths_share_retrieval_slots(self):
+        ranked = [(1,), (2,), (1, 3), (1, 4)]
+        self.assertEqual(merge_paths(ranked, {(2,), (2, 9)}, width=3),
+                         {(1,), (2,), (2, 9)})
 
 
 

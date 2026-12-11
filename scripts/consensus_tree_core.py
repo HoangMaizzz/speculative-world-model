@@ -101,6 +101,8 @@ def guided_decode(q,cache,ctx,limit,eos,sources,bank,mode,counts):
         top=top.tolist()
         prob=[dict(zip(tokens,values)) for tokens,values in zip(top,vals.exp().tolist(),strict=True)]
         counts.update(draft_forwards=1,tree_forwards=bool(paths),tree_nodes=len(paths))
+        counts["q_candidate_nodes"] += len(paths)
+        counts["peak_q_candidate_nodes"] = max(counts["peak_q_candidate_nodes"], len(paths))
         keep=[0]
         path=()
         idx=0

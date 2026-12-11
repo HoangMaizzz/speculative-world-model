@@ -16,8 +16,8 @@ def main():
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--per-domain", type=int, default=50, choices=range(1, 51))
+    parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
-    parser.add_argument("--arm", default="fuse_only")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     revision = args.revision
@@ -31,7 +31,7 @@ def main():
         raise ValueError("Source revision does not match the requested commit")
     load_data(args.input)
     check_gpus()
-    out = Path("/kaggle/working") / f"q_states_{args.arm}_{args.per_domain}x2_{args.max_new}_{revision[:10]}"
+    out = Path("/kaggle/working") / f"q_states_fuse_only_{args.offset}_{args.per_domain}x2_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"
@@ -48,7 +48,7 @@ def main():
     env["OMP_NUM_THREADS"] = "2"
     collect = [str(python), "-u", str(repo/"scripts/collect_q_states.py"), "--input", args.input,
                "--output", str(out), "--revision", revision, "--per-domain", str(args.per_domain),
-               "--max-new", str(args.max_new), "--arm", args.arm]
+               "--max-new", str(args.max_new), "--offset", str(args.offset), "--arm", "fuse_only"]
     code = run_streamed(collect, cwd=repo, env=env, log_path=out/"collect.log")
     if code:
         raise SystemExit(code)

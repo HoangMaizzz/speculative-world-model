@@ -1,7 +1,7 @@
-"""Log the drafter's final hidden states on the 100-prompt replay set for the state-keyed memory study.
+"""Log the drafter's final hidden states for the state-keyed memory replay.
 
 Runs one frontier arm (fuse_only by default: same W32 + Soft Backoff drafting as the baseline, no
-separate KV fill) over 50 MATH-500 + 50 GSM8K prompts with an online corpus, and stores for every
+separate KV fill) with an online corpus, and stores for every
 round the draft, the committed tokens and one fp16 hidden-state row per draft token. The output
 ZIP feeds scripts/q_state_knn_replay.py, which runs on CPU."""
 
@@ -22,7 +22,8 @@ ARCHIVE = "q_states_results.zip"
 
 def row_record(prompt, result):
     rounds = [dict(offset=r["offset"], draft=list(r["draft"]), emitted=list(r["emitted"]),
-                   accepted=r["accepted"], main_accepted=r["main_accepted"]) for r in result["rounds"]]
+                   accepted=r["accepted"], main_accepted=r["main_accepted"], q_packets=r["q_packets"])
+              for r in result["rounds"]]
     return dict(id=prompt["id"], dataset=prompt["dataset"], prompt_tokens=prompt["prompt_tokens"],
                 tokens=result["tokens"], rounds=rounds, counts=result["counts"])
 
@@ -70,6 +71,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--per-domain", type=int, default=50, choices=range(1, 51))
+    parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--arm", default="fuse_only")
     args = parser.parse_args()
@@ -96,7 +98,7 @@ def main():
              for name in (AR, TARGET)}
     tokenizer, identity = tokenizers(paths)
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
-    prompts = plan(tokenizer, lock["datasets"], args.per_domain, excluded)
+    prompts = plan(tokenizer, lock["datasets"], args.per_domain, excluded, offset=args.offset)
     if Counter(r["dataset"] for r in prompts) != {"math500": args.per_domain, "gsm8k": args.per_domain}:
         raise RuntimeError("Invalid prompt plan")
     q = load_model(paths[AR], "cuda:1")
@@ -105,7 +107,8 @@ def main():
     eos = set(data["eos"])
     manifest = json.loads(canonical(dict(
         revision=args.revision, arm=args.arm, settings=asdict(ARMS[args.arm]), prompts=prompts,
-        per_domain=args.per_domain, max_new=args.max_new, corpus_sha256=DATA_SHA256, eos=sorted(eos),
+        per_domain=args.per_domain, per_domain_offset=args.offset, max_new=args.max_new,
+        corpus_sha256=DATA_SHA256, eos=sorted(eos),
         seed_documents=16, hidden_size=q.config.hidden_size, state="final hidden state after the last norm, "
         "one fp16 row per draft token, in draft order", models={n: lock["models"][n] for n in paths},
         datasets=lock["datasets"], vocab_sha256=identity["shared_vocab_sha256"], torch=str(torch.__version__))))

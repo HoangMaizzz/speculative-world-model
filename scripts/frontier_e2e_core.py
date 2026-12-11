@@ -20,6 +20,8 @@ DECAY = .76
 # Fitted on the 100-prompt W32 + Soft Backoff trace (AUC 0.95); that trace is disjoint from the
 # offset-50 prompts of the presets below. Runs keep adapting it online from P's verdicts.
 HAZARD_PRIOR = (-1.1241, -0.1438, -0.9046, 1.0231)
+# Margin-only fit on the same disjoint W32 trace, for a confidence ablation.
+MARGIN_PRIOR = (0.18505821, 0., -1.21619561, 0.)
 # Cost priors (ms per Q packet, ms per P call, tokens per Q packet, committed tokens per ms) from the
 # T4x2 W32 benchmark; each run replaces them with online measurements.
 COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
@@ -29,8 +31,10 @@ COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
 class Arm:
     feedback: str = ""
     routing: str = ""
-    stop: str = ""        # "cost": hand the draft to P once another Q packet is not worth its time
+    stop: str = ""        # "cost" or "margin": compare one more Q packet with its expected yield
     lane_tree: int = 0    # retrieval nodes grown under each shadow lane inside the same Q packet
+    lane_within_width: bool = False
+    draft_limit: int = DRAFT
 
 
 ARMS = {
@@ -50,11 +54,16 @@ ARMS = {
     "top4_budgeted_stop": Arm("top4", "budgeted", stop="cost"),
     "top4_budgeted_rlane": Arm("top4", "budgeted", lane_tree=8),
     "call_bound": Arm("top4", "budgeted", stop="cost", lane_tree=8),
+    "top4_budgeted_draft8": Arm("top4", "budgeted", draft_limit=8),
+    "top4_budgeted_draft12": Arm("top4", "budgeted", draft_limit=12),
+    "top4_budgeted_margin": Arm("top4", "budgeted", stop="margin"),
+    "top4_budgeted_rlane_w32": Arm("top4", "budgeted", lane_tree=8, lane_within_width=True),
 }
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
 CALL_BOUND_PRESET = (BASE, "fuse_only", "fuse_stop", "top4_budgeted", "top4_budgeted_stop",
-                     "top4_budgeted_rlane", "call_bound")
+                     "top4_budgeted_rlane", "call_bound", "top4_budgeted_draft8",
+                     "top4_budgeted_draft12", "top4_budgeted_margin", "top4_budgeted_rlane_w32")
 
 
 class Handoff:
@@ -66,17 +75,20 @@ class Handoff:
     is measured online; the hazard weights start from HAZARD_PRIOR and take one SGD step per verified
     token. The state lives for the whole process so later prompts start from calibrated values."""
 
-    def __init__(self, lr=.02):
-        self.w = list(HAZARD_PRIOR)
+    def __init__(self, lr=.02, mode="cost"):
+        self.mode = mode
+        self.w = list(MARGIN_PRIOR if mode == "margin" else HAZARD_PRIOR)
         self.q_ms, self.p_ms, self.ybar, self.rate = COST_PRIOR
         self.lr = lr
         self.features = []
         self.survival = 1.
 
     def state(self):
-        return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate)
+        return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate,
+                    mode=self.mode)
 
     def load(self, state):
+        self.mode = state.get("mode", "cost")
         self.w = list(state["w"])
         self.q_ms, self.p_ms, self.ybar, self.rate = (state[k] for k in ("q_ms", "p_ms", "ybar", "rate"))
         return self
@@ -115,7 +127,8 @@ class Handoff:
             g = label - self.hazard(x)
             self.w[0] += self.lr * g
             for i, v in enumerate(x, 1):
-                self.w[i] += self.lr * g * v
+                if self.mode != "margin" or i == 2:
+                    self.w[i] += self.lr * g * v
         self.p_ms = .9 * self.p_ms + .1 * verify_ms
         self.rate = .95 * self.rate + .05 * emitted / max(round_ms, 1e-3)
 
@@ -273,7 +286,7 @@ def reuse_branches(draft, alternatives, known, horizon, eos):
 
 
 def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy, counts,
-                handoff=None, lane_policy=None, states=None):
+                handoff=None, lane_policy=None, states=None, lane_within_width=False):
     base = cache.get_seq_length()
     trunk = prefix[base:]
     assert trunk
@@ -304,7 +317,17 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         ranked = policy.build((prefix + draft)[-8:], sources, horizon - start - 1,
                               len(prefix) + start - 1, counts)
         lanes = select_lanes(alternatives, continuations, horizon, eos, mode == "budgeted") if delayed else []
-        paths = sorted(ranked[:WIDTH-len(lanes)], key=lambda p: (len(p), p))
+        subtrees = []
+        if lane_policy is not None:
+            for _, j, token in lanes:
+                cont = continuations[j, token]
+                depth = horizon - j - len(cont)
+                subtrees.append(lane_policy.build((prefix + draft[:j] + cont)[-8:], sources, depth,
+                                                 len(prefix) + j + len(cont) - 1, Counter()))
+        lane_nodes = sum(map(len, subtrees))
+        main_budget = WIDTH - len(lanes) - (lane_nodes if lane_within_width else 0)
+        assert main_budget >= 0
+        paths = sorted(ranked[:main_budget], key=lambda p: (len(p), p))
         root = draft[-1:] if delayed and start else trunk
         first = len(root)
         locations = {path: first + i for i, path in enumerate(paths)}
@@ -327,17 +350,14 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         # Retrieval-accelerated lanes: under each lane's newest token, pack a small retrieval subtree
         # so one Q packet can extend the lane by several Q-greedy tokens instead of one.
         sub_locations = []
-        if lane_policy is not None:
+        if subtrees:
             extra = []
             row = first + len(paths) + len(lanes)
-            for lane_row, (_, j, token) in enumerate(lanes, first + len(paths)):
-                cont = continuations[j, token]
+            for i, (_, j, token) in enumerate(lanes):
+                lane_row = first + len(paths) + i
                 prior = lane_rows[j, token]
-                depth = horizon - j - len(cont)
-                sub = lane_policy.build((prefix + draft[:j] + cont)[-8:], sources, depth,
-                                        len(prefix) + j + len(cont) - 1, Counter()) if depth > 0 else []
                 local = {}
-                for path in sorted(sub, key=lambda p: (len(p), p)):
+                for path in sorted(subtrees[i], key=lambda p: (len(p), p)):
                     local[path] = row
                     row += 1
                     extra.append(path[-1])
@@ -410,6 +430,9 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
                       q_packets_with_shadow=bool(lanes),
                       displaced_nodes=len(ranked)-len(paths), q_used_nodes=len(used)-1,
                       q_zero_hit=bool(paths) and len(used)==1)
+        packed_nodes = len(paths) + len(lanes) + lane_nodes
+        counts["q_candidate_nodes"] += packed_nodes
+        counts["peak_q_candidate_nodes"] = max(counts["peak_q_candidate_nodes"], packed_nodes)
         counts["peak_packet_cache_rows"] = max(counts["peak_packet_cache_rows"],
                                                 cache.get_seq_length() - base)
         if handoff is not None:
@@ -456,7 +479,7 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
     history = Index()
     recent = deque(maxlen=4)
     feedback = Feedback(cfg.feedback)
-    handoff = HANDOFF.setdefault(name, Handoff()) if cfg.stop == "cost" else None
+    handoff = HANDOFF.setdefault(name, Handoff(mode=cfg.stop)) if cfg.stop else None
     lane_policy = TreePolicy(replace(TREE_ARMS[BASE], width=cfg.lane_tree)) if cfg.lane_tree else None
     history.append((), prefix)
     cache = q.model(ids_tensor(q, prefix[:-1]), use_cache=True).past_key_values
@@ -476,9 +499,10 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
         sources += feedback.sources()
         packet_states = [] if state_log is not None else None
-        draft, branches, probs, commit = draft_round(q, cache, prefix, min(DRAFT, remaining), eos,
+        packets_before = counts["draft_forwards"]
+        draft, branches, probs, commit = draft_round(q, cache, prefix, min(cfg.draft_limit, remaining), eos,
                                                      sources, cfg.feedback, cfg.routing, policy, counts,
-                                                     handoff, lane_policy, packet_states)
+                                                     handoff, lane_policy, packet_states, cfg.lane_within_width)
         sync()
         drafted = perf_counter()
         emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
@@ -517,7 +541,8 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
                       p_branch_extra_committed=max(0, len(emitted)-common-1) if accepted > common else 0,
                       draft_ms=(drafted-tick)*1000, verify_ms=(verified-drafted)*1000)
         rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted,
-                           main_accepted=common, branches=sorted(branches)))
+                           main_accepted=common, branches=sorted(branches),
+                           q_packets=counts["draft_forwards"]-packets_before))
         tick = perf_counter()
         counts["maintenance_ms"] += (tick-verified)*1000
     sync()

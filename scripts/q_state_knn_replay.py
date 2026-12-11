@@ -3,23 +3,25 @@
 Input: q_states_results.zip from collect_q_states.py (drafts, committed tokens and the drafter's
 final hidden state for every draft token). Q is greedy, so the number of Q packets a round needs is
 fixed by which nodes the packed tree holds: a packet ends at the first draft token absent from it.
-The replay rebuilds the baseline tree exactly as the frontier drafting path does and counts packets
-with and without extra memory nodes.
+The replay checks its baseline packet counts against the live trace and compares kNN with simple
+same-token recency. Memory nodes take slots from the retrieval tree under the same W32 cap.
 
 Memory: every committed Q token adds a key (its projected hidden state) and a value (the token and
-the next L committed tokens), inserted only once those L tokens are committed. Before a packet that
+the next L committed tokens), inserted only once those tokens are committed. Before a packet that
 starts at draft position j > 0 the newest known state is the row that produced d[j-1], the token
 fed as the packet root. Its nearest neighbours that produced the same token propose their committed
 continuations as guesses for d[j], d[j+1], ...; the best M of these trie nodes join the packet."""
 
 import argparse
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 import io
 import json
 from pathlib import Path
+from time import perf_counter
 from zipfile import ZipFile
 
 import numpy as np
+from threadpoolctl import threadpool_limits
 
 from benchmark_online_corpus import load_data
 from benchmark_retrieval_tree_100 import seed_index
@@ -35,7 +37,7 @@ class Memory:
         rng = np.random.default_rng(seed)
         self.proj = (rng.standard_normal((dim, proj)) / np.sqrt(proj)).astype(np.float32)
         self.keys = np.zeros((capacity, proj), np.float32)
-        self.tokens = np.zeros(capacity, np.int64)
+        self.by_token = defaultdict(list)
         self.values = []
         self.n = 0
 
@@ -46,26 +48,26 @@ class Memory:
     def add(self, key, token, continuation):
         if self.n == len(self.keys):
             self.keys = np.concatenate([self.keys, np.zeros_like(self.keys)])
-            self.tokens = np.concatenate([self.tokens, np.zeros_like(self.tokens)])
-        self.keys[self.n], self.tokens[self.n] = key, token
+        self.keys[self.n] = key
+        self.by_token[token].append(self.n)
         self.values.append(tuple(continuation))
         self.n += 1
 
-    def propose(self, key, token, k, min_cos, budget):
-        if not self.n or budget <= 0:
+    def propose(self, key, token, method, k, min_cos, budget, depth):
+        same = self.by_token.get(token)
+        if not same or budget <= 0 or depth <= 0:
             return set()
-        same = np.flatnonzero(self.tokens[:self.n] == token)
-        if not len(same):
-            return set()
-        sims = self.keys[same] @ key
-        order = np.argsort(-sims)[:k]
+        if method == "recency":
+            neighbors = [(i, 1 / (rank + 1)) for rank, i in enumerate(reversed(same[-k:]))]
+        else:
+            sims = self.keys[same] @ key
+            order = np.argsort(-sims)[:k]
+            neighbors = [(same[i], float(sims[i])) for i in order if sims[i] >= min_cos and sims[i] > 0]
         weight = Counter()
-        for i in order:
-            if sims[i] < min_cos:
-                break
-            chain = self.values[same[i]]
-            for d in range(1, len(chain) + 1):
-                weight[chain[:d]] += float(sims[i])
+        for index, score in neighbors:
+            chain = self.values[index]
+            for d in range(1, min(len(chain), depth) + 1):
+                weight[chain[:d]] += score
         chosen = set()
         for path, _ in sorted(weight.items(), key=lambda kv: (-kv[1], len(kv[0]))):
             if path[:-1] and path[:-1] not in chosen:
@@ -74,6 +76,15 @@ class Memory:
             if len(chosen) == budget:
                 break
         return chosen
+
+
+def merge_paths(ranked, memory, width=WIDTH):
+    paths = set(memory)
+    for path in ranked:
+        if len(paths) >= width:
+            break
+        paths.add(path)
+    return paths
 
 
 def rounds_with_sources(rows, data):
@@ -109,51 +120,66 @@ def rounds_with_sources(rows, data):
 def replay(rows, states, data, configs, proj=128, chain=8, max_new=256):
     policy = TreePolicy(TREE_ARMS["w32_backoff"])
     dim = states[0].shape[1]
-    memories = {cfg: Memory(dim, proj) for cfg in configs}
+    memory = Memory(dim, proj) if configs else None
     totals = {cfg: Counter() for cfg in [None, *configs]}
-    pending, outs, keys = [], [], []
     for pi, r, prefix, draft, emitted, sources, eos in rounds_with_sources(rows, data):
         if r == 0:
             row = rows[pi]
             out = list(row["tokens"])
             starts = np.cumsum([0] + [len(s["emitted"]) for s in row["rounds"]])
             rowstart = np.cumsum([0] + [len(s["draft"]) for s in row["rounds"]])
-            emb = memories[configs[0]].embed(states[pi]) if configs else None
+            emb = memory.embed(states[pi]) if memory is not None else None
             pending = []
-        offset = rows[pi]["rounds"][r]["offset"]
+            replayed = 0
+        step = rows[pi]["rounds"][r]
+        offset = step["offset"]
         horizon = min(DRAFT, max_new - offset)
         common = longest_prefix(draft, emitted)
         base = int(rowstart[r])
         trees = {}
         for cfg in [None, *configs]:
-            j, packets, nodes = 0, 0, 0
+            j, packets, nodes, lookup_ms = 0, 0, 0, 0.
             while j < len(draft):
                 if j not in trees:   # the baseline tree at a draft position does not depend on the memory
-                    trees[j] = set(policy.build((prefix + draft[:j])[-8:], sources, horizon - j - 1,
-                                                len(prefix) + j - 1, Counter())[:WIDTH])
-                paths = trees[j]
+                    ranked = policy.build((prefix + draft[:j])[-8:], sources, horizon - j - 1,
+                                          len(prefix) + j - 1, Counter())
+                    trees[j] = ranked, set(ranked)
+                ranked, paths = trees[j]
                 if cfg is not None and j > 0:
-                    k, min_cos, budget = cfg
-                    paths = paths | memories[cfg].propose(emb[base + j - 1], draft[j - 1], k, min_cos, budget)
+                    started = perf_counter()
+                    method, k, min_cos, budget = cfg
+                    extra = memory.propose(emb[base + j - 1], draft[j - 1], method, k, min_cos,
+                                           budget, horizon - j - 1)
+                    if extra:
+                        paths = merge_paths(ranked, extra)
+                    lookup_ms += (perf_counter() - started) * 1000
                 k_ = j
                 while k_ < len(draft) - 1 and draft[k_] not in eos and draft[j:k_ + 1] in paths:
                     k_ += 1
                 packets += 1
                 nodes += len(paths)
                 j = k_ + 1
-            totals[cfg].update(packets=packets, nodes=nodes, rounds=1, committed=len(emitted))
+            if cfg is None:
+                if step.get("q_packets", packets) != packets:
+                    raise ValueError(f"{row['id']} round {r}: replayed {packets} Q packets, expected {step['q_packets']}")
+                replayed += packets
+            totals[cfg].update(packets=packets, nodes=nodes, rounds=1, committed=len(emitted),
+                               lookup_ms=lookup_ms)
         # memory insertion: committed Q tokens of this round, once `chain` later tokens are committed
         committed_end = int(starts[r]) + len(emitted)
+        last_round = r == len(row["rounds"]) - 1
+        if last_round and replayed != row["counts"]["draft_forwards"]:
+            raise ValueError(f"{row['id']}: replayed {replayed} Q packets, expected {row['counts']['draft_forwards']}")
+        if memory is None:
+            continue
         for t in range(min(common, len(emitted))):
             pending.append((base + t, draft[t], int(starts[r]) + t))
         still = []
-        last_round = r == len(rows[pi]["rounds"]) - 1
         for state_row, token, pos in pending:
             if pos + 1 + chain <= committed_end or last_round:
                 cont = out[pos + 1: min(pos + 1 + chain, committed_end)]
                 if cont:
-                    for cfg in configs:
-                        memories[cfg].add(emb[state_row], token, cont)
+                    memory.add(emb[state_row], token, cont)
             else:
                 still.append((state_row, token, pos))
         pending = still
@@ -163,15 +189,17 @@ def replay(rows, states, data, configs, proj=128, chain=8, max_new=256):
 def report(totals, logged):
     base = totals[None]
     cost = lambda c: C_FWD*c["packets"] + C_NODE*c["nodes"] + C_VERIFY*c["rounds"]
-    lines = [dict(config="w32_backoff tree (replayed)", packets=base["packets"], logged_packets=logged,
-                  nodes=base["nodes"], speedup_model=1.0)]
+    lines = [dict(config="fuse_only W32 tree (replayed)", packets=base["packets"], logged_packets=logged,
+                  nodes=base["nodes"], speedup_model=1.0, speedup_model_with_lookup=1.0)]
     for cfg, c in totals.items():
         if cfg is None:
             continue
-        k, min_cos, budget = cfg
-        lines.append(dict(config=f"memory k={k} cos>={min_cos} extra<={budget}", packets=c["packets"],
+        method, k, min_cos, budget = cfg
+        threshold = f" cos>={min_cos}" if method == "knn" else ""
+        lines.append(dict(config=f"{method} k={k}{threshold} reserved<={budget}", packets=c["packets"],
                           packet_change=c["packets"]/base["packets"]-1, nodes=c["nodes"],
-                          speedup_model=cost(base)/cost(c)))
+                          lookup_ms=c["lookup_ms"], speedup_model=cost(base)/cost(c),
+                          speedup_model_with_lookup=cost(base)/(cost(c) + c["lookup_ms"])))
     return lines
 
 
@@ -197,14 +225,23 @@ def main():
     args = parser.parse_args()
     data = load_data(args.input)
     manifest, rows, states = load_states(args.states)
-    configs = [(k, c, e) for k in args.k for c in args.min_cos for e in args.extra]
-    totals = replay(rows, states, data, configs, args.proj, args.chain, manifest["max_new"])
+    if manifest["arm"] != "fuse_only":
+        parser.error("Use a fuse_only collection to replay the matching W32 baseline")
+    if min(args.k) < 1 or not all(1 <= e <= WIDTH for e in args.extra) or min(args.proj, args.chain) < 1:
+        parser.error("Use positive projection, chain, k and node budgets within W32")
+    configs = [("knn", k, c, e) for k in args.k for c in args.min_cos for e in args.extra]
+    configs += [("recency", k, 0., e) for k in args.k for e in args.extra]
+    with threadpool_limits(limits=2):
+        totals = replay(rows, states, data, configs, args.proj, args.chain, manifest["max_new"])
     logged = sum(row["counts"].get("draft_forwards", 0) for row in rows)
     lines = report(totals, logged)
     for line in lines:
         print(json.dumps(line), flush=True)
     if args.output:
-        args.output.write_text(json.dumps(dict(manifest_revision=manifest["revision"], lines=lines), indent=2))
+        args.output.write_text(json.dumps(dict(manifest_revision=manifest["revision"], prompts=len(rows),
+            width=WIDTH, projection=args.proj, chain=args.chain, offsets=manifest.get("per_domain_offset", 0),
+            wall_time_measured=False, model_ms=dict(q_packet=C_FWD, q_node=C_NODE, p_call=C_VERIFY),
+            lines=lines), indent=2))
 
 
 if __name__ == "__main__":

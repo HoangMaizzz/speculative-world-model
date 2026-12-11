@@ -24,12 +24,17 @@ COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "
            "displaced_nodes", "reused_shadow_kv", "q_packets_with_shadow", "p_branch_wins",
            "p_branch_extra_committed", "verifier_branch_nodes", "peak_packet_cache_rows",
            "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes", "draft_tokens", "handoff_early",
-           "lane_tree_nodes", "lane_tree_hits")
+           "lane_tree_nodes", "lane_tree_hits", "q_candidate_nodes", "peak_q_candidate_nodes")
 PAIRS = (("fuse_only", "roots"), ("roots", "reuse"), ("roots", "fixed2"),
          ("roots", "budgeted"), ("fixed2", "budgeted"), ("budgeted", "top4_budgeted"),
          ("q_top4", "top4_budgeted"), ("fuse_only", "fuse_stop"), ("top4_budgeted", "top4_budgeted_stop"),
          ("top4_budgeted", "top4_budgeted_rlane"), ("top4_budgeted", "call_bound"),
-         ("top4_budgeted_stop", "call_bound"), ("top4_budgeted_rlane", "call_bound"))
+         ("top4_budgeted_stop", "call_bound"), ("top4_budgeted_rlane", "call_bound"),
+         ("top4_budgeted", "top4_budgeted_draft8"), ("top4_budgeted", "top4_budgeted_draft12"),
+         ("top4_budgeted_draft8", "top4_budgeted_stop"), ("top4_budgeted_draft12", "top4_budgeted_stop"),
+         ("top4_budgeted", "top4_budgeted_margin"), ("top4_budgeted_margin", "top4_budgeted_stop"),
+         ("top4_budgeted", "top4_budgeted_rlane_w32"),
+         ("top4_budgeted_rlane_w32", "top4_budgeted_rlane"))
 PRESETS = ("verifier-budget", "call-bound")
 
 
@@ -88,7 +93,8 @@ def call_bound_effect(rows, paired):
                     q_forward=counts["draft_forwards"] + counts["q_fill_calls"], p_forward=counts["rounds"],
                     draft_tokens=counts["draft_tokens"], accepted=counts["accepted"],
                     handoff_early=counts["handoff_early"], lane_tree_nodes=counts["lane_tree_nodes"],
-                    lane_tree_hits=counts["lane_tree_hits"], p_extra_committed=counts["p_branch_extra_committed"])
+                    lane_tree_hits=counts["lane_tree_hits"], p_extra_committed=counts["p_branch_extra_committed"],
+                    q_candidate_nodes=counts["q_candidate_nodes"])
 
     def metrics(group):
         if not group:
@@ -117,7 +123,8 @@ def write_results(out, manifest, rows, paired):
                 run = row["runs"][arm]
                 counts.update({k: v for k, v in run["counts"].items() if not k.startswith("peak_")})
                 tokens += len(run["tokens"])
-            for metric in ("peak_packet_cache_rows", "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes"):
+            for metric in ("peak_packet_cache_rows", "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes",
+                           "peak_q_candidate_nodes"):
                 counts[metric] = max(row["runs"][arm]["counts"].get(metric, 0) for row in group)
             arms[arm] = dict(counts=counts, output_tokens=tokens, tokens_per_second=1000*tokens/counts["wall_ms"],
                              mean_accepted=counts["accepted"]/counts["rounds"],
@@ -244,7 +251,7 @@ def main():
     from benchmark_dllm_ar32 import decode_ar
     from benchmark_retrieval_ouro import plan
     from frontier_e2e_core import (ARMS, BUDGET_PRESET, CALL_BOUND_PRESET, COST_PRIOR, DEFAULT, DRAFT, EXTRA,
-                                   HANDOFF, HAZARD_PRIOR, WIDTH, Index, run)
+                                   HANDOFF, HAZARD_PRIOR, MARGIN_PRIOR, WIDTH, Index, run)
     from retrieval_ouro_report import paired
     from suffix_lab.assets import AR, ROOT, TARGET
     from suffix_lab.runtime import load_model, load_target, tokenizers
@@ -275,7 +282,7 @@ def main():
         preset=args.preset, per_domain_offset=offset,
         settings={arm: asdict(ARMS[arm]) for arm in arms}, max_new=args.max_new,
         draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
-        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR,
+        hazard_prior=HAZARD_PRIOR, margin_prior=MARGIN_PRIOR, cost_prior=COST_PRIOR,
         corpus_sha256=DATA_SHA256, eos=sorted(eos), seed_documents=16, datasets=lock["datasets"],
         models={name: lock["models"][name] for name in paths}, placement=p.hf_device_map,
         devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
@@ -298,6 +305,7 @@ def main():
             res = run(q, p, warm, seed_index(Index, data), eos, 24, arm)
             warm_report[arm] = dict(first_difference=first_difference(gold, res["tokens"]), counts=res["counts"])
         atomic(out/"preflight.json", warm_report)
+        HANDOFF.clear()
         print("Warmup first differing token vs serial P:",
               {arm: report["first_difference"] for arm, report in warm_report.items()}, flush=True)
 

@@ -117,7 +117,7 @@ def compare(base, result):
             break
         if offset in other_rounds:
             matched_prefix_rounds += 1
-            if step["draft"] == other_rounds[offset]["draft"]:
+            if tuple(step["draft"]) == tuple(other_rounds[offset]["draft"]):
                 draft_matches += 1
             elif first_draft_offset is None:
                 first_draft_offset = offset
