@@ -66,8 +66,8 @@ class ArmsTest(unittest.TestCase):
     def test_every_arm_matches_target_only_p(self):
         q, p = model(7), model(3)
         prompts = ([5, 8, 6, 9, 5, 8, 6, 9], [6, 9, 5, 8, 6, 9, 5, 8])
-        ouro = {"bank": CacheEngine(7, 20)}
-        infer = E.make_infer(q, p, {47}, 32, None, ouro, measure=False)
+        state = E.RunState(ouro=CacheEngine(7, 20))
+        infer = E.make_infer(q, p, {47}, 32, state, measure=False)
         with torch.inference_mode():
             for ids in prompts:
                 gold = decode_ar(p, ids, {47}, 32)["token_ids"]
@@ -80,7 +80,7 @@ class ArmsTest(unittest.TestCase):
                         self.assertEqual(result["tokens"], gold)
                         self.assertGreater(result["counts"]["wall_ms"], 0)
                         self.assertGreater(result["counts"]["rounds"], 0)
-        self.assertTrue(ouro["bank"].token_map)    # history reuse kept phrases across prompts
+        self.assertTrue(state.ouro.token_map)    # history reuse kept phrases across prompts
 
     def test_p_choice_reports_target_logits(self):
         p = model(3)
@@ -94,12 +94,13 @@ class ArmsTest(unittest.TestCase):
 
 
 def fake_infer(state, handoff):
+    """state: RunState whose `ouro` is a CacheEngine."""
     def infer(ids, bank, arm):
         tokens = list(ids) + ([9] if arm == "fuse_qconf" and ids[0] == 2 else [7])
         if arm in ("fuse_stop", "fixed2_stop"):
             handoff.setdefault(arm, F.Handoff(mode="cost")).q_ms += 1.
         if arm == "ouro4_hist":
-            state["ouro"]["bank"].token_map[ids[0]] = state["ouro"]["bank"].token_map.get(ids[0], 0) + 1
+            state.ouro.token_map[ids[0]] = state.ouro.token_map.get(ids[0], 0) + 1
         wall = 100. + 10 * E.ARMS.index(arm) + ids[0]
         counts = dict(wall_ms=wall, prefill_ms=5., draft_ms=wall/2, verify_ms=wall/3, rounds=2, accepted=1,
                       draft_forwards=3, q_fill_calls=0, draft_tokens=4, q_candidate_nodes=30,
@@ -112,7 +113,7 @@ class DriverTest(unittest.TestCase):
     def manifest(self, n=6):
         prompts = [dict(id=f"{'math500' if i % 2 == 0 else 'gsm8k'}:{i}", dataset="math500" if i % 2 == 0 else "gsm8k",
                         prompt_tokens=[i + 1, 3]) for i in range(n)]
-        return dict(revision="r" * 40, arms=list(E.ARMS), prompts=prompts, max_new=8)
+        return dict(revision="r" * 40, suite="main", arms=list(E.ARMS), prompts=prompts, max_new=8)
 
     def test_resume_pause_and_report(self):
         manifest = self.manifest()
@@ -122,24 +123,24 @@ class DriverTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             out = Path(tmp)
             (out/"rows").mkdir()
-            state, handoff = {"ouro": {"bank": CacheEngine(7, 20)}}, {}
+            state, handoff = E.RunState(ouro=CacheEngine(7, 20)), {}
             ticks = iter([0, 0, 0, 10, 10, 10, 10])
             rows, done = E.evaluate(out, manifest, {a: F.Index() for a in E.ARMS}, fake_infer(state, handoff), paired,
-                                    handoff=handoff, ouro=state["ouro"], diagnose=diag, deadline=5,
+                                    handoff=handoff, state=state, diagnose=diag, deadline=5,
                                     clock=lambda: next(ticks))
             self.assertFalse(done)
             self.assertEqual(len(rows), 3)
-            saved = pickle.loads((out/E.OURO_BANK).read_bytes())
+            saved = pickle.loads((out/E.STATE).read_bytes())
             self.assertEqual(saved["position"], 2)
-            fresh = {"ouro": {"bank": CacheEngine(7, 20)}}
+            fresh = E.RunState(ouro=CacheEngine(7, 20))
             fresh_handoff = {}
             rows, done = E.evaluate(out, manifest, {a: F.Index() for a in E.ARMS},
                                     fake_infer(fresh, fresh_handoff), paired,
-                                    handoff=fresh_handoff, ouro=fresh["ouro"], diagnose=diag)
+                                    handoff=fresh_handoff, state=fresh, diagnose=diag)
             self.assertTrue(done)
             self.assertEqual(fresh_handoff["fuse_stop"].q_ms, handoff["fuse_stop"].q_ms + 3)
             self.assertEqual(len(rows), 6)
-            self.assertEqual(fresh["ouro"]["bank"].token_map, {i + 1: 1 for i in range(6)})
+            self.assertEqual(fresh.ouro.token_map, {i + 1: 1 for i in range(6)})
             self.assertEqual(rows[1]["exact"]["fuse_qconf"], False)
             self.assertEqual(rows[1]["mismatch"]["fuse_qconf"]["position"], 2)
             self.assertTrue(all(rows[0]["exact"].values()))
@@ -148,7 +149,7 @@ class DriverTest(unittest.TestCase):
             (other/"rows").mkdir(parents=True)
             E.restore(other, manifest, out/E.ARCHIVE)
             self.assertEqual(len(list((other/"rows").glob("*.json"))), 6)
-            self.assertTrue((other/E.OURO_BANK).is_file())
+            self.assertTrue((other/E.STATE).is_file())
             _, _, result, md = build(out/E.ARCHIVE)
             self.assertEqual(result["completed"], 6)
             self.assertIn("fixed2_stop_vs_fuse_stop", result["groups"]["all"]["contrasts"])
@@ -158,6 +159,94 @@ class DriverTest(unittest.TestCase):
             expected = sum(r["runs"]["w32_backoff"]["counts"]["wall_ms"] for r in rows) / sum(
                 r["runs"]["fixed2_stop"]["counts"]["wall_ms"] for r in rows)
             self.assertAlmostEqual(c["speedup"], round(expected, 4))
+
+
+
+class RelatedTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(1)
+
+    def test_rest_search_matches_brute_force(self):
+        import random
+        from related_baselines import RestDatastore, suffix_array
+        rng = random.Random(1)
+        data = [rng.randrange(6) for _ in range(400)]
+        sa = suffix_array(data)
+        self.assertEqual(sa.tolist(), sorted(range(len(data)), key=lambda i: data[i:]))
+        store = RestDatastore(data)
+        for _ in range(30):
+            q = [rng.randrange(6) for _ in range(rng.randrange(1, 5))]
+            got = sorted(store.match(q).tolist())
+            want = [i for i in range(len(data)) if data[i:i + len(q)] == q]
+            self.assertEqual(got, want)
+        paths = store.search([1, 2], choices=8)
+        self.assertTrue(paths and all(len(p) <= 10 for p in paths))
+
+    def test_token_recycling_template_and_update(self):
+        from related_baselines import TR_TEMPLATE, TokenRecyclingProposer
+        self.assertEqual(len(TR_TEMPLATE), 80)
+        tr = TokenRecyclingProposer(20)
+        tr.observe([], [(3, [4, 5, 6, 7, 8, 9, 10, 11])])
+        paths = tr.propose([1, 3], 16)
+        self.assertIn((4,), paths)
+        self.assertIn((5,), paths)
+        self.assertEqual(len(paths), 80)
+
+    def test_related_arms_match_target_only_p(self):
+        import shutil
+        if not (shutil.which("cmake") and shutil.which("ninja")):
+            self.skipTest("cmake/ninja not available for the SuffixDecoding core")
+        from related_baselines import RestDatastore, RestProposer
+        from transformers import Qwen2Config, Qwen2ForCausalLM
+        torch.manual_seed(11)
+        cfg = Qwen2Config(vocab_size=40, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                          num_attention_heads=4, num_key_value_heads=2, max_position_embeddings=256, eos_token_id=39)
+        cfg._attn_implementation = "sdpa"
+        q, p = Qwen2ForCausalLM(cfg).eval(), model(3)     # assistant has a smaller vocab, like Qwen 1.5B vs 7B
+        # like Qwen2.5-7B's padded rows, the target never emits ids beyond the assistant's vocabulary
+        p.lm_head.register_forward_hook(lambda m, i, o: o.index_fill(-1, torch.arange(40, 48), -1e4))
+        q.generation_config.repetition_penalty = 1.05
+        with TemporaryDirectory() as tmp:
+            state = E.build_state("related", p, None, [[5, 8, 6, 9, 1, 2]], Path(tmp))
+            rest = RestProposer(RestDatastore([5, 8, 6, 9, 5, 8, 6, 9, 1, 2, 3] * 4), fallback=1)
+            infer = E.make_infer(q, p, {39}, 32, state, rest, measure=False)
+            prompts = ([5, 8, 6, 9, 5, 8, 6, 9], [6, 9, 5, 8, 6, 9, 5, 8])
+            with torch.inference_mode():
+                for ids in prompts:
+                    gold = decode_ar(p, ids, {39}, 32)["token_ids"]
+                    for arm in E.RELATED:
+                        F.HANDOFF.clear()
+                        corpus = F.Index()
+                        corpus.append([], gold + ids)
+                        with self.subTest(arm=arm, prompt=ids[0]):
+                            result = infer(ids, corpus, arm)
+                            self.assertEqual(result["tokens"], gold)
+            self.assertEqual(q.config.vocab_size, 40)
+            self.assertEqual(q.generation_config.repetition_penalty, 1.05)
+            self.assertEqual(len(state.suffix.history), 2)
+            self.assertTrue(state.recycling.adj.any())
+            # resume: a fresh state restored from the dump proposes the same drafts
+            dumped = pickle.loads(pickle.dumps(state.dump()))
+            again = E.build_state("related", p, None, [[5, 8, 6, 9, 1, 2]], Path(tmp))
+            again.load(dumped)
+            self.assertTrue((again.recycling.adj == state.recycling.adj).all())
+            ctx = prompts[0] + gold[:5]
+            state.suffix.start(prompts[0])
+            again.suffix.start(prompts[0])
+            self.assertEqual(state.suffix.propose(ctx, 16), again.suffix.propose(ctx, 16))
+
+    def test_adaedl_threshold_update(self):
+        h = F.Handoff(mode="adaedl")
+        h.start_round()
+        h.add_token((-.01, 5., .01))
+        self.assertTrue(h.keep_drafting())
+        h.add_token((-2., .1, 3.))
+        self.assertFalse(h.keep_drafting())
+        lam = h.lam
+        h.observe_round(common=1, drafted=4, emitted=2, round_ms=1., verify_ms=1.)
+        self.assertGreater(h.lam, lam)      # acceptance below 0.9 raises the threshold
+        self.assertAlmostEqual(F.Handoff().load(h.state()).lam, h.lam)
 
 
 if __name__ == "__main__":

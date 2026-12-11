@@ -9,6 +9,9 @@ One run measures, on the same prompts and the same session:
     training-free Q-confidence threshold (prod p_top1, AdaEDL/SpecDec style) and the cost-aware handoff;
   * hedging: fixed2 lanes without a stop, runner-up roots + stop, fixed2 lanes + stop (the clean method),
     fixed2 lanes + confidence stop, and top4_budgeted_stop (previous best real run).
+`--suite related` runs, on the same prompts, the related-work baselines that can use this model pair:
+HF assisted generation and prompt lookup decoding, SuffixDecoding, Token Recycling, REST and AdaEDL,
+with target-only P, W32, fuse_stop and fixed2_stop as anchors (see related_baselines.py).
 Every output is compared token by token with target-only P. For each mismatch the P logits at the
 first differing position are stored, so near-ties can be told apart from logic errors. Thresholds and
 hazard priors were tuned on the 100-prompt trace set, which is disjoint from these prompts."""
@@ -22,6 +25,8 @@ import json
 from pathlib import Path
 import pickle
 from random import Random
+
+import numpy as np
 import sys
 from time import perf_counter
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -39,6 +44,14 @@ FRONTIER = ("w32_backoff", "fuse_only", "fuse_len8", "fuse_static", "fuse_qconf"
             "fixed2", "roots_stop", "fixed2_stop", "fixed2_qconf", "top4_budgeted_stop")
 ARMS = SPECIAL + FRONTIER
 METHOD = "fixed2_stop"
+RELATED = ("target_ar", "w32_backoff", "fuse_stop", "fixed2_stop", "fuse_adaedl", "hf_assisted", "hf_pld",
+           "suffix_decoding", "token_recycling", "rest")
+RELATED_PAIRS = (
+    ("fuse_adaedl", "fuse_stop"), ("w32_backoff", "fuse_adaedl"),
+    ("hf_assisted", "w32_backoff"), ("hf_pld", "w32_backoff"), ("suffix_decoding", "w32_backoff"),
+    ("token_recycling", "w32_backoff"), ("rest", "w32_backoff"),
+    ("hf_assisted", "fixed2_stop"), ("hf_pld", "fixed2_stop"), ("suffix_decoding", "fixed2_stop"),
+    ("token_recycling", "fixed2_stop"), ("rest", "fixed2_stop"), ("fuse_adaedl", "fixed2_stop"))
 PAIRS = (
     ("vanilla_sd", "w32_backoff"), ("ouro4_reset", "ouro4_hist"), ("ouro4_hist", "w32_backoff"),
     ("w32_backoff", "fuse_only"),
@@ -49,18 +62,47 @@ PAIRS = (
     ("fuse_stop", "fixed2_stop"), ("roots_stop", "fixed2_stop"), ("fuse_qconf", "fixed2_qconf"),
     ("fixed2_qconf", "fixed2_stop"), ("fixed2_stop", "top4_budgeted_stop"),
     ("ouro4_hist", "fixed2_stop"), ("vanilla_sd", "fixed2_stop"))
+SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS)}
+STATE = "persistent_state.pkl"
 COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "q_build_ms", "feedback_ms",
            "index_update_ms", "draft_forwards", "q_fill_calls", "rounds", "accepted", "main_accepted",
            "branch_accepted", "tree_nodes", "shadow_nodes", "q_candidate_nodes", "draft_tokens",
            "handoff_early", "verifier_branch_nodes", "p_branch_wins", "p_branch_extra_committed",
            "reused_shadow_kv", "draft_query_tokens", "draft_phrase_nodes", "accept_phrase",
            "verify_query_tokens", "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes")
-OURO_BANK = "ouro4_hist_bank.pkl"
 
 
-def arm_order(index):
+class RunState:
+    """Cross-prompt state of the methods that keep one: Ouroboros history pool, Token Recycling matrix,
+    SuffixDecoding global tree (rebuilt by replaying earlier responses). Saved after every prompt."""
+
+    def __init__(self, ouro=None, recycling=None, suffix=None):
+        self.ouro, self.recycling, self.suffix = ouro, recycling, suffix
+
+    def dump(self):
+        out = {}
+        if self.ouro is not None:
+            out["ouro"] = self.ouro.token_map
+        if self.recycling is not None:
+            rows = np.flatnonzero(self.recycling.adj.any(1))
+            out["recycling"] = (rows, self.recycling.adj[rows])
+        if self.suffix is not None:
+            out["suffix"] = list(self.suffix.history)
+        return out
+
+    def load(self, state):
+        if self.ouro is not None:
+            self.ouro.token_map = state["ouro"]
+        if self.recycling is not None:
+            rows, values = state["recycling"]
+            self.recycling.adj[rows] = values
+        if self.suffix is not None:
+            self.suffix.replay(state["suffix"])
+
+
+def arm_order(index, arms=ARMS):
     """Fixed shuffled order rotated by prompt position, so every arm runs in every slot equally often."""
-    arms = list(ARMS)
+    arms = list(arms)
     Random("full-eval-200-v1").shuffle(arms)
     rotation = index % len(arms)
     return arms[rotation:] + arms[:rotation]
@@ -137,8 +179,9 @@ def write_results(out, manifest, rows, paired, finished=False):
             arms[arm] = dict(output_tokens=tokens, tokens_per_second=1000*tokens/counts["wall_ms"],
                              exact_vs_target=sum(row["exact"][arm] for row in group), counts=counts)
         contrasts = {}
+        pairs = SUITES[manifest.get("suite", "main")][1]
         for base, arm in ([(REFERENCE, a) for a in manifest["arms"] if a != REFERENCE]
-                          + [(BASE, a) for a in manifest["arms"] if a not in (BASE, REFERENCE)] + list(PAIRS)):
+                          + [(BASE, a) for a in manifest["arms"] if a not in (BASE, REFERENCE)] + list(pairs)):
             same = [r for r in group if r["runs"][base]["tokens"] == r["runs"][arm]["tokens"]]
             contrasts[f"{arm}_vs_{base}"] = dict(all=paired(group, base, arm), exact_only=paired(same, base, arm),
                                                  exact_count=len(same))
@@ -159,7 +202,7 @@ def write_results(out, manifest, rows, paired, finished=False):
         archive.writestr("summary.json", json.dumps(summary, indent=2))
         archive.writestr("manifest.json", canonical(manifest))
         archive.writestr("per_prompt.csv", buf.getvalue())
-        for extra in ("preflight.json", OURO_BANK):
+        for extra in ("preflight.json", STATE):
             if (out/extra).is_file():
                 archive.write(out/extra, extra)
         for row in rows:
@@ -181,26 +224,26 @@ def restore(out, manifest, source):
                 raise ValueError(f"Resume conflicts with {path}")
             if not path.exists():
                 atomic(path, row)
-        if OURO_BANK in archive.namelist() and not (out/OURO_BANK).exists():
-            (out/OURO_BANK).write_bytes(archive.read(OURO_BANK))
+        if STATE in archive.namelist() and not (out/STATE).exists():
+            (out/STATE).write_bytes(archive.read(STATE))
 
 
-def evaluate(out, manifest, banks, infer, paired, *, handoff=None, ouro=None, diagnose=None,
+def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, diagnose=None,
              deadline=None, clock=perf_counter):
-    """Run or resume all prompts. `ouro` is a dict holding the shared Ouroboros pool under "bank";
-    its pickled state is saved after every prompt together with the position it belongs to."""
+    """Run or resume all prompts. `state` (RunState) holds cross-prompt method state; it is pickled
+    after every prompt together with the position it belongs to and restored on resume."""
     signature = sha256(canonical(manifest)).hexdigest()
     rows = []
     files = sorted((out/"rows").glob("*.json"))
     if [p.name for p in files] != [f"{i:03d}.json" for i in range(len(files))]:
         raise ValueError("Checkpoint rows must be a contiguous prefix")
-    if ouro is not None and files and (out/OURO_BANK).is_file():
-        saved = pickle.loads((out/OURO_BANK).read_bytes())
+    if state is not None and files and (out/STATE).is_file():
+        saved = pickle.loads((out/STATE).read_bytes())
         if saved["position"] != len(files) - 1:
-            raise ValueError("Ouroboros history pool does not match the checkpoint")
-        ouro["bank"].token_map = saved["token_map"]
-    elif ouro is not None and files:
-        raise ValueError("Checkpoint lacks the Ouroboros history pool")
+            raise ValueError("Saved method state does not match the checkpoint")
+        state.load(saved["state"])
+    elif state is not None and files:
+        raise ValueError("Checkpoint lacks the saved method state")
     for i, prompt in enumerate(manifest["prompts"]):
         path = out/"rows"/f"{i:03d}.json"
         if path.exists():
@@ -212,15 +255,15 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, ouro=None, di
                 banks[arm].append([], run["tokens"])
             if handoff is not None:
                 from frontier_e2e_core import Handoff
-                for arm, state in row.get("handoff", {}).items():
-                    handoff[arm] = Handoff().load(state)
+                for arm, saved_handoff in row.get("handoff", {}).items():
+                    handoff[arm] = Handoff().load(saved_handoff)
             rows.append(row)
             continue
         if deadline is not None and clock() > deadline:
             write_results(out, manifest, rows, paired)
             print(f"Time budget reached after {len(rows)} prompts; resume from {out/ARCHIVE}", flush=True)
             return rows, False
-        order = arm_order(i)
+        order = arm_order(i, manifest["arms"])
         runs = {}
         for arm in order:
             run = infer(prompt["prompt_tokens"], banks[arm], arm)
@@ -239,9 +282,9 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, ouro=None, di
         row = dict(position=i, signature=signature, prompt=prompt["id"], dataset=prompt["dataset"], order=order,
                    runs=runs, exact=exact, first_difference=diff, mismatch=mismatch)
         if handoff:
-            row["handoff"] = {arm: state.state() for arm, state in handoff.items()}
-        if ouro is not None:
-            atomic_bytes(out/OURO_BANK, pickle.dumps(dict(position=i, token_map=ouro["bank"].token_map)))
+            row["handoff"] = {arm: h.state() for arm, h in handoff.items()}
+        if state is not None:
+            atomic_bytes(out/STATE, pickle.dumps(dict(position=i, state=state.dump())))
         atomic(path, row)
         rows.append(row)
         if len(rows) % 5 == 0 or len(rows) == len(manifest["prompts"]):
@@ -256,14 +299,16 @@ def atomic_bytes(path, data):
     tmp.replace(path)
 
 
-def make_infer(q, p, eos, limit, data, ouro, measure=True):
-    """One callable for every arm; all timings include prefill and are GPU-synchronised."""
+def make_infer(q, p, eos, limit, state, rest=None, measure=True):
+    """One callable for every arm; all timings include prefill and are GPU-synchronised.
+    `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm."""
     import torch
     from benchmark_dllm_ar32 import CachedTarget
     from benchmark_retrieval_alignment import rollout
     from consensus_tree_core import sync
     from frontier_e2e_core import Index, run
     from ouro_qwen import ouroboros_rollout
+    from related_baselines import hf_generate, target_only
 
     def target_ar(prompt, limit):
         sync()
@@ -287,10 +332,20 @@ def make_infer(q, p, eos, limit, data, ouro, measure=True):
             return rollout(q, p, list(prompt), eos, limit, "A", Index(), None)
         if arm in ("ouro4_reset", "ouro4_hist"):
             res = ouroboros_rollout(q, p, list(prompt), eos, limit, 4,
-                                    shared_bank=ouro["bank"] if arm == "ouro4_hist" else None)
+                                    shared_bank=state.ouro if arm == "ouro4_hist" else None)
             counts = dict(res["counts"])
             counts.update(rounds=counts.get("verify_rounds", 0), accepted=counts.get("accept", 0))
             return dict(tokens=res["token_ids"], counts=counts, rounds=res["rounds"])
+        if arm == "hf_assisted":
+            return hf_generate(p, prompt, eos, limit, assistant=q)
+        if arm == "hf_pld":
+            return hf_generate(p, prompt, eos, limit, lookup=10)
+        if arm == "suffix_decoding":
+            return target_only(p, prompt, eos, limit, state.suffix)
+        if arm == "token_recycling":
+            return target_only(p, prompt, eos, limit, state.recycling)
+        if arm == "rest":
+            return target_only(p, prompt, eos, limit, rest)
         return run(q, p, list(prompt), bank, eos, limit, arm)
 
     def infer(prompt, bank, arm, limit=limit):
@@ -307,11 +362,34 @@ def make_infer(q, p, eos, limit, data, ouro, measure=True):
     return infer
 
 
+def build_state(suite, p, data, seed_docs, suffix_build):
+    from ouroboros_reference.cache_engine import CacheEngine
+    from ouro_qwen import LEVEL, WINDOW
+
+    if suite == "main":
+        return RunState(ouro=CacheEngine(LEVEL, WINDOW))
+    from build_suffix_decoding import load as load_suffix
+    from related_baselines import SuffixProposer, TokenRecyclingProposer
+    return RunState(recycling=TokenRecyclingProposer(p.config.vocab_size),
+                    suffix=SuffixProposer(load_suffix(suffix_build), seed_documents=seed_docs))
+
+
+def seed_documents(data):
+    docs, seen = [], Counter()
+    for record in data["corpus"]:
+        domain = record["id"].split(":")[0]
+        if seen[domain] < 8:
+            seen[domain] += 1
+            docs.append(record["token_ids"])
+    return docs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--suite", choices=tuple(SUITES), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0,
@@ -321,12 +399,12 @@ def main():
     data = load_data(args.input)
 
     import torch
-    from huggingface_hub import snapshot_download
+    import transformers
+    from huggingface_hub import HfApi, snapshot_download
     from threadpoolctl import threadpool_limits
     from benchmark_dllm_ar32 import decode_ar
-    from frontier_e2e_core import ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
+    from frontier_e2e_core import ADAEDL, ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
     from frontier_e2e_core import Index
-    from ouroboros_reference.cache_engine import CacheEngine
     from ouro_qwen import LEVEL, WINDOW
     from retrieval_ouro_report import paired
     from suffix_lab.assets import AR, TARGET
@@ -348,29 +426,52 @@ def main():
                                               exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
     config = json.loads(CONFIG.read_text())
+    arms, _ = SUITES[args.suite]
+    out = args.output
+    (out/"rows").mkdir(parents=True, exist_ok=True)
+    rest, extra = None, {}
+    if args.suite == "related":
+        from related_baselines import RestDatastore, RestProposer, build_rest_tokens
+        stream, sources = build_rest_tokens(tokenizer, lock["datasets"])
+        sources["EleutherAI/hendrycks_math"]["revision"] = HfApi().dataset_info("EleutherAI/hendrycks_math").sha
+        start = perf_counter()
+        rest = RestProposer(RestDatastore(stream))
+        extra = dict(rest_datastore=dict(tokens=len(stream), sha256=sha256(np.asarray(stream, np.int64).tobytes()).hexdigest(),
+                                         sources=sources, build_s=round(perf_counter() - start, 1),
+                                         search="spans 16..2, k=5000, continuation 10, top-64, cut_to_choices"),
+                     suffix_decoding=dict(source="ArcticInference 0.3.0 suffix tree core (vendored)", max_tree_depth=64,
+                                          max_spec_tokens=64, max_spec_factor=1.0, max_spec_offset=0.0,
+                                          min_token_prob=.1, use_tree_spec=True, seed_documents=16,
+                                          global_tree="kept across prompts"),
+                     token_recycling=dict(source="Luowaterbi/TokenRecycling@1b4c05c ported", topk=8, template="2.2.2",
+                                          matrix="kept across prompts"),
+                     hf=dict(transformers=transformers.__version__, pld=dict(prompt_lookup_num_tokens=10,
+                             max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
+                             assistant_confidence_threshold=.4)),
+                     adaedl=ADAEDL)
     manifest = json.loads(canonical(dict(
-        revision=args.revision, arms=list(ARMS), reference=REFERENCE, base=BASE, method=METHOD, prompts=prompts,
-        prompt_config_sha256=sha256(CONFIG.read_bytes()).hexdigest(), historical_sha256=config["historical_sha256"],
-        settings={arm: asdict(FRONTIER_ARMS[arm]) for arm in FRONTIER},
+        revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
+        prompts=prompts, prompt_config_sha256=sha256(CONFIG.read_bytes()).hexdigest(),
+        historical_sha256=config["historical_sha256"],
+        settings={arm: asdict(FRONTIER_ARMS[arm]) for arm in arms if arm in FRONTIER_ARMS},
         baselines=dict(target_ar="greedy P with KV cache, one token per call",
                        vanilla_sd="Q drafts 16 tokens one per call, P verifies the chain (rollout arm A)",
                        ouro4_reset=dict(gamma=4, level=LEVEL, window=WINDOW, pool="reset per prompt"),
-                       ouro4_hist=dict(gamma=4, level=LEVEL, window=WINDOW, pool="kept across prompts")),
+                       ouro4_hist=dict(gamma=4, level=LEVEL, window=WINDOW, pool="kept across prompts"), **extra),
         tuning="hazard prior, static tau 0.55 and confidence tau 0.5 chosen on the earlier 100-prompt trace set",
         max_new=args.max_new, draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
         hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=DATA_SHA256, eos=sorted(eos),
         seed_documents=16, datasets=lock["datasets"], models={name: lock["models"][name] for name in paths},
         placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
-    out = args.output
-    (out/"rows").mkdir(parents=True, exist_ok=True)
     path = out/"manifest.json"
     if path.exists() and json.loads(path.read_bytes()) != manifest:
         raise ValueError("Output directory already contains a different experiment")
     atomic(path, manifest)
     if args.resume:
         restore(out, manifest, args.resume)
-    ouro = {"bank": CacheEngine(LEVEL, WINDOW)}
+    docs = seed_documents(data)
+    state = build_state(args.suite, p, data, docs, out/"suffix_build")
 
     def diagnose(prompt, reference, other, position):
         return p_choice(p, prompt, reference, other, position)
@@ -379,9 +480,10 @@ def main():
         warm = tokenizer.apply_chat_template([{"role": "user", "content": "What is 5 + 7?"}],
                                              tokenize=True, add_generation_prompt=True)
         gold = decode_ar(p, warm, eos, 24)["token_ids"]
-        warm_infer = make_infer(q, p, eos, 24, data, {"bank": CacheEngine(LEVEL, WINDOW)}, measure=False)
+        warm_state = build_state(args.suite, p, data, docs, out/"suffix_build")
+        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False)
         report = {}
-        for arm in ARMS:
+        for arm in arms:
             res = warm_infer(warm, seed_index(Index, data), arm, 24)
             report[arm] = dict(first_difference=first_difference(gold, res["tokens"]),
                                wall_ms=res["counts"]["wall_ms"])
@@ -389,9 +491,9 @@ def main():
         HANDOFF.clear()
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
-        infer = make_infer(q, p, eos, args.max_new, data, ouro)
-        rows, finished = evaluate(out, manifest, {arm: seed_index(Index, data) for arm in ARMS}, infer, paired,
-                                  handoff=HANDOFF, ouro=ouro, diagnose=diagnose,
+        infer = make_infer(q, p, eos, args.max_new, state, rest)
+        rows, finished = evaluate(out, manifest, {arm: seed_index(Index, data) for arm in arms}, infer, paired,
+                                  handoff=HANDOFF, state=state, diagnose=diagnose,
                                   deadline=started + 3600*args.hours)
     print(f"{'Completed' if finished else 'Paused after'} {len(rows)} prompts. Results at {out/ARCHIVE}", flush=True)
     if not finished:

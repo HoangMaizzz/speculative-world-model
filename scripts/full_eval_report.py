@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 
-from benchmark_full_eval import BASE, METHOD, PAIRS, REFERENCE
+from benchmark_full_eval import BASE, METHOD, REFERENCE, SUITES
 
 DOMAINS = ("math500", "gsm8k")
 LABELS = {
@@ -24,8 +24,13 @@ LABELS = {
     "fuse_static": "fuse + ngưỡng hazard cố định (SpecDec++)", "fuse_qconf": "fuse + ngưỡng confidence Q",
     "fuse_stop": "fuse + dừng theo chi phí", "fixed2": "lane fixed2, không dừng",
     "roots_stop": "runner-up roots + dừng", "fixed2_stop": "lane fixed2 + dừng (method)",
-    "fixed2_qconf": "lane fixed2 + ngưỡng confidence Q", "top4_budgeted_stop": "top4_budgeted + dừng (best cũ)"}
+    "fixed2_qconf": "lane fixed2 + ngưỡng confidence Q", "top4_budgeted_stop": "top4_budgeted + dừng (best cũ)",
+    "fuse_adaedl": "fuse + AdaEDL (entropy, λ thích nghi)", "hf_assisted": "HF assisted generation (Q, 20 token, conf 0.4)",
+    "hf_pld": "HF prompt lookup decoding (10 token)", "suffix_decoding": "SuffixDecoding (ArcticInference, tree)",
+    "token_recycling": "Token Recycling (port, template 2.2.2)", "rest": "REST (port, datastore GSM8K+MATH train)"}
 STOP_RULES = ("fuse_only", "fuse_len8", "fuse_static", "fuse_qconf", "fuse_stop")
+RELATED_TABLE = ("w32_backoff", "hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest", "fuse_adaedl",
+                 "fuse_stop", "fixed2_stop")
 HEDGING = ("fuse_stop", "roots_stop", "fixed2", "fixed2_stop", "fixed2_qconf", "top4_budgeted_stop")
 
 
@@ -81,7 +86,7 @@ def arm_table(rows, arms):
             decode_tok_per_s=round(1000 * tokens / (c["wall_ms"] - c["prefill_ms"]), 3) if c["prefill_ms"] else None,
             exact_vs_target=sum(r["exact"][arm] for r in rows), n=len(rows),
             q_calls_per_token=round(q_calls / tokens, 4), p_calls_per_token=round(c["rounds"] / tokens, 4),
-            committed_per_p_call=round(tokens / rounds, 3), draft_tokens_per_round=round(c["draft_tokens"] / rounds, 2)
+            committed_per_p_call=round(tokens / rounds, 3) if c["rounds"] else None, draft_tokens_per_round=round(c["draft_tokens"] / rounds, 2)
             if c["draft_tokens"] else None, verify_ms_per_p_call=round(c["verify_ms"] / rounds, 2),
             draft_ms_per_token=round(c["draft_ms"] / tokens, 2), branch_wins=c["p_branch_wins"],
             handoff_early=c["handoff_early"])
@@ -98,7 +103,7 @@ def cost_model(rows, arms):
                 continue
             qx.append([c.get("draft_forwards", 0) + c.get("q_fill_calls", 0), c.get("q_candidate_nodes", c.get("tree_nodes", 0))])
             qy.append(c.get("draft_ms", 0))
-            px.append([c["rounds"], c.get("draft_tokens", 0), c.get("verifier_branch_nodes", 0)])
+            px.append([c["rounds"], c.get("draft_tokens", 0), c.get("verifier_branch_nodes", 0)])  # noqa
             py.append(c.get("verify_ms", 0))
 
     def fit(x, y, names):
@@ -140,7 +145,7 @@ def verdicts(contrasts, table, n):
     def line(key, text):
         c = contrasts.get(key)
         if not c:
-            return f"- {text}: không có dữ liệu"
+            return None
         lo, hi = c["ci95"]
         sign = "tốt hơn" if lo > 1 else ("kém hơn" if hi < 1 else "không khác biệt rõ")
         return f"- {text}: {c['speedup']:.3f}× [{lo:.3f}; {hi:.3f}] → {sign}"
@@ -155,7 +160,14 @@ def verdicts(contrasts, table, n):
            line("top4_budgeted_stop_vs_fixed2_stop", "top-4 + budgeted so với bản sạch"),
            line("fixed2_stop_vs_ouro4_hist", "Method so với Ouroboros history reuse"),
            line("fixed2_stop_vs_vanilla_sd", "Method so với vanilla SD"),
-           line(f"{METHOD}_vs_{REFERENCE}", "Method so với target-only P")]
+           line(f"{METHOD}_vs_{REFERENCE}", "Method so với target-only P"),
+           line("fuse_stop_vs_fuse_adaedl", "Cost-aware so với AdaEDL"),
+           line("fixed2_stop_vs_hf_assisted", "Method so với HF assisted generation"),
+           line("fixed2_stop_vs_hf_pld", "Method so với prompt lookup decoding"),
+           line("fixed2_stop_vs_suffix_decoding", "Method so với SuffixDecoding"),
+           line("fixed2_stop_vs_token_recycling", "Method so với Token Recycling"),
+           line("fixed2_stop_vs_rest", "Method so với REST")]
+    out = [x for x in out if x]
     lossless = ", ".join(f"{a} {t['exact_vs_target']}/{n}" for a, t in table.items() if a != REFERENCE)
     out.append(f"- Khớp token với target-only P: {lossless}")
     return out
@@ -168,14 +180,17 @@ def fmt_ci(c):
 def build(path):
     manifest, rows = load(path)
     arms = manifest["arms"]
-    frontier = [a for a in arms if a not in ("target_ar", "vanilla_sd", "ouro4_reset", "ouro4_hist")]
+    pairs = SUITES[manifest.get("suite", "main")][1]
+    from frontier_e2e_core import ARMS as FRONTIER_ARMS
+    frontier = [a for a in arms if a in FRONTIER_ARMS]
     groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in DOMAINS}}
     result = dict(completed=len(rows), planned=len(manifest["prompts"]), groups={})
     for name, group in groups.items():
         if not group:
             continue
         keys = ([(REFERENCE, a) for a in arms if a != REFERENCE] + [(BASE, a) for a in arms if a not in (BASE, REFERENCE)]
-                + list(PAIRS))
+                + list(pairs) + [(a, METHOD) for a in arms if a not in (METHOD, REFERENCE)]
+                + ([("fuse_adaedl", "fuse_stop")] if "fuse_adaedl" in arms else []))
         contrasts = {f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in keys}
         result["groups"][name] = dict(arms=arm_table(group, arms), contrasts=contrasts)
     result["cost_model"] = cost_model(rows, frontier)
@@ -197,6 +212,8 @@ def build(path):
                   f"{fmt_ci(vs_base) if arm != BASE else '1'} | {t['exact_vs_target']}/{t['n']} | {t['q_calls_per_token']} | "
                   f"{t['p_calls_per_token']} | {t['committed_per_p_call']} | {t['verify_ms_per_p_call']} |")
     for title, arms_ in (("Quy tắc dừng (so với fuse_only)", STOP_RULES), ("Hedging (so với fuse_stop)", HEDGING)):
+        if not all(a in arms for a in arms_):
+            continue
         ref = arms_[0]
         md += ["", f"## {title}", "", "| Cấu hình | × tham chiếu | CI block | Token draft/round | Dừng sớm | Thắng/câu |",
                "|---|---|---|---|---|---|"]
@@ -205,6 +222,19 @@ def build(path):
             t = all_["arms"][arm]
             md.append(f"| {LABELS.get(arm, arm)} | {fmt_ci(c)} | [{c['ci95_block'][0]:.3f}; {c['ci95_block'][1]:.3f}] | "
                       f"{t['draft_tokens_per_round']} | {t['handoff_early']} | {c['prompt_wins']}/{c['n']} |")
+    if all(a in arms for a in RELATED_TABLE):
+        md += ["", "## Các bài liên quan (cùng cặp model, cùng câu, cùng phiên)", "",
+               "| Cấu hình | × target-only P | × W32 | Method nhanh hơn | Khớp P | Lượt P/token | Token/lượt P |",
+               "|---|---|---|---|---|---|---|"]
+        for arm in RELATED_TABLE:
+            t = all_["arms"][arm]
+            vs_m = all_["contrasts"].get(f"{METHOD}_vs_{arm}")
+            md.append(f"| {LABELS.get(arm, arm)} | {fmt_ci(all_['contrasts'].get(f'{arm}_vs_{REFERENCE}'))} | "
+                      f"{fmt_ci(all_['contrasts'].get(f'{arm}_vs_{BASE}')) if arm != BASE else '1'} | "
+                      f"{fmt_ci(vs_m) if arm != METHOD else '—'} | {t['exact_vs_target']}/{t['n']} | "
+                      f"{t['p_calls_per_token'] if t['p_calls_per_token'] else '—'} | {t['committed_per_p_call'] if t['p_calls_per_token'] else '—'} |")
+        md.append("")
+        md.append("HF generate không trả về số lượt gọi model, nên các cột lượt P để trống cho hai cấu hình HF.")
     md += ["", "## Theo domain (× W32)", "", "| Cấu hình | MATH-500 | GSM8K |", "|---|---|---|"]
     for arm in arms:
         if arm == BASE:
@@ -213,7 +243,7 @@ def build(path):
                  for d in DOMAINS]
         md.append(f"| {LABELS.get(arm, arm)} | {cells[0]} | {cells[1]} |")
     md += ["", "## Các cặp đối chứng", "", "| Cặp | Tất cả câu | CI block | Chỉ câu cùng output |", "|---|---|---|---|"]
-    for b, a in PAIRS:
+    for b, a in pairs:
         c = all_["contrasts"][f"{a}_vs_{b}"]
         same = [r for r in rows if r["runs"][a]["tokens"] == r["runs"][b]["tokens"]]
         cs = ratio_ci(same, b, a)

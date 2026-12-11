@@ -66,12 +66,17 @@ ARMS = {
     "roots_stop": Arm(routing="roots", stop="cost"),
     "fixed2_stop": Arm(routing="fixed2", stop="cost"),
     "fixed2_qconf": Arm(routing="fixed2", stop="qconf", stop_tau=.5),
+    "fuse_adaedl": Arm(routing="fuse", stop="adaedl"),
 }
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
 CALL_BOUND_PRESET = (BASE, "fuse_only", "fuse_stop", "top4_budgeted", "top4_budgeted_stop",
                      "top4_budgeted_rlane", "call_bound", "top4_budgeted_draft8",
                      "top4_budgeted_draft12", "top4_budgeted_margin", "top4_budgeted_rlane_w32")
+
+
+# AdaEDL settings from the paper (gamma, beta1, beta2, eps, alpha); the paper gives no initial lambda.
+ADAEDL = dict(gamma=.2, beta1=.5, beta2=.9, eps=.01, alpha=.9, lam0=.5)
 
 
 class Handoff:
@@ -91,16 +96,19 @@ class Handoff:
         self.lr = lr
         self.features = []
         self.survival = 1.
+        # AdaEDL (Agrawal et al. 2024): stop when 1 - sqrt(gamma * H) < lam, lam adapted after verify
+        self.lam, self.ar, self.triggered = ADAEDL["lam0"], ADAEDL["alpha"], False
 
     def state(self):
         return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate,
-                    mode=self.mode, tau=self.tau)
+                    mode=self.mode, tau=self.tau, lam=self.lam, ar=self.ar)
 
     def load(self, state):
         self.mode = state.get("mode", "cost")
         self.tau = state.get("tau", .5)
         self.w = list(state["w"])
         self.q_ms, self.p_ms, self.ybar, self.rate = (state[k] for k in ("q_ms", "p_ms", "ybar", "rate"))
+        self.lam, self.ar = state.get("lam", ADAEDL["lam0"]), state.get("ar", ADAEDL["alpha"])
         return self
 
     @staticmethod
@@ -116,13 +124,17 @@ class Handoff:
         return 1 / (1 + math.exp(-max(-30., min(30., z))))
 
     def start_round(self):
-        self.features, self.survival = [], 1.
+        self.features, self.survival, self.triggered = [], 1., False
 
     def add_token(self, x):
         self.features.append(x)
         self.survival *= 1 - self.hazard(x)
+        if self.mode == "adaedl" and 1 - math.sqrt(ADAEDL["gamma"] * max(x[2], 0.)) < self.lam:
+            self.triggered = True
 
     def keep_drafting(self):
+        if self.mode == "adaedl":                # checked after each Q packet (a packet may add several tokens)
+            return not self.triggered
         if self.mode in ("static", "qconf"):     # fixed-threshold baselines (SpecDec++ / confidence style)
             return self.survival >= self.tau
         return self.survival * self.ybar >= self.rate * self.q_ms
@@ -132,7 +144,17 @@ class Handoff:
         self.ybar = .97 * self.ybar + .03 * produced
 
     def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
-        frozen = self.mode in ("static", "qconf")
+        if self.mode == "adaedl":                # Algorithm 1 of AdaEDL
+            c = ADAEDL
+            self.ar = c["beta1"] * self.ar + (1 - c["beta1"]) * min(common, drafted) / max(drafted, 1)
+            if self.ar < c["alpha"]:
+                target = self.lam + c["eps"]
+            elif min(common, drafted) != DRAFT:
+                target = self.lam - c["eps"]
+            else:
+                target = self.lam
+            self.lam = c["beta2"] * self.lam + (1 - c["beta2"]) * target
+        frozen = self.mode in ("static", "qconf", "adaedl")
         for t, x in enumerate([] if frozen else self.features[:drafted]):
             if t > common:
                 break

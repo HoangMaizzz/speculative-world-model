@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--suite", choices=("main", "related"), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)
@@ -37,7 +38,7 @@ def main():
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
-    out = Path("/kaggle/working") / f"full_eval_200_{args.max_new}_{revision[:10]}"
+    out = Path("/kaggle/working") / f"full_eval_200_{args.suite}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"
@@ -48,12 +49,15 @@ def main():
                        "https://download.pytorch.org/whl/cu126"], log)
         setup_command([str(python), "-m", "pip", "install", "-r", str(repo/"requirements-kaggle.txt")], log)
         setup_command([str(python), "-m", "pip", "install", "--no-deps", "-e", str(repo)], log)
+        # Build tools for the vendored SuffixDecoding core (related suite)
+        setup_command([str(python), "-m", "pip", "install", "nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4"], log)
         marker.write_text(revision)
     env = child_environment(os.environ)
     env.setdefault("HF_HOME", "/tmp/frontier-e2e-hf")
     env["OMP_NUM_THREADS"] = "2"
+    env["PATH"] = f"{python.parent}:{env.get('PATH', '')}"   # cmake/ninja from the venv
     command = [str(python), "-u", str(repo/"scripts/benchmark_full_eval.py"), "--input", args.input,
-               "--output", str(out), "--revision", revision, "--max-new", str(args.max_new),
+               "--output", str(out), "--revision", revision, "--suite", args.suite, "--max-new", str(args.max_new),
                "--hours", str(args.hours)]
     if args.resume:
         command.extend(("--resume", str(args.resume)))
