@@ -35,6 +35,7 @@ class Arm:
     lane_tree: int = 0    # retrieval nodes grown under each shadow lane inside the same Q packet
     lane_within_width: bool = False
     draft_limit: int = DRAFT
+    stop_tau: float = .5  # "static": stop when S < tau (frozen hazard); "qconf": stop when prod p_top1 < tau
 
 
 ARMS = {
@@ -58,6 +59,13 @@ ARMS = {
     "top4_budgeted_draft12": Arm("top4", "budgeted", draft_limit=12),
     "top4_budgeted_margin": Arm("top4", "budgeted", stop="margin"),
     "top4_budgeted_rlane_w32": Arm("top4", "budgeted", lane_tree=8, lane_within_width=True),
+    # Full 200-prompt evaluation: stop-rule baselines and the clean hedging method (no top-4, no budgeting).
+    "fuse_len8": Arm(routing="fuse", draft_limit=8),
+    "fuse_static": Arm(routing="fuse", stop="static", stop_tau=.55),
+    "fuse_qconf": Arm(routing="fuse", stop="qconf", stop_tau=.5),
+    "roots_stop": Arm(routing="roots", stop="cost"),
+    "fixed2_stop": Arm(routing="fixed2", stop="cost"),
+    "fixed2_qconf": Arm(routing="fixed2", stop="qconf", stop_tau=.5),
 }
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
@@ -75,8 +83,9 @@ class Handoff:
     is measured online; the hazard weights start from HAZARD_PRIOR and take one SGD step per verified
     token. The state lives for the whole process so later prompts start from calibrated values."""
 
-    def __init__(self, lr=.02, mode="cost"):
+    def __init__(self, lr=.02, mode="cost", tau=.5):
         self.mode = mode
+        self.tau = tau
         self.w = list(MARGIN_PRIOR if mode == "margin" else HAZARD_PRIOR)
         self.q_ms, self.p_ms, self.ybar, self.rate = COST_PRIOR
         self.lr = lr
@@ -85,10 +94,11 @@ class Handoff:
 
     def state(self):
         return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate,
-                    mode=self.mode)
+                    mode=self.mode, tau=self.tau)
 
     def load(self, state):
         self.mode = state.get("mode", "cost")
+        self.tau = state.get("tau", .5)
         self.w = list(state["w"])
         self.q_ms, self.p_ms, self.ybar, self.rate = (state[k] for k in ("q_ms", "p_ms", "ybar", "rate"))
         return self
@@ -100,6 +110,8 @@ class Handoff:
         return (lp, logprobs[0] - logprobs[1], entropy)
 
     def hazard(self, x):
+        if self.mode == "qconf":                 # training-free confidence of Q: 1 - p(drafted token)
+            return 1 - math.exp(min(0., x[0]))
         z = self.w[0] + sum(w * v for w, v in zip(self.w[1:], x, strict=True))
         return 1 / (1 + math.exp(-max(-30., min(30., z))))
 
@@ -111,6 +123,8 @@ class Handoff:
         self.survival *= 1 - self.hazard(x)
 
     def keep_drafting(self):
+        if self.mode in ("static", "qconf"):     # fixed-threshold baselines (SpecDec++ / confidence style)
+            return self.survival >= self.tau
         return self.survival * self.ybar >= self.rate * self.q_ms
 
     def observe_packet(self, ms, produced):
@@ -118,7 +132,8 @@ class Handoff:
         self.ybar = .97 * self.ybar + .03 * produced
 
     def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
-        for t, x in enumerate(self.features[:drafted]):
+        frozen = self.mode in ("static", "qconf")
+        for t, x in enumerate([] if frozen else self.features[:drafted]):
             if t > common:
                 break
             label = 1. if t == common and common < min(drafted, emitted) else 0.
@@ -479,7 +494,7 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
     history = Index()
     recent = deque(maxlen=4)
     feedback = Feedback(cfg.feedback)
-    handoff = HANDOFF.setdefault(name, Handoff(mode=cfg.stop)) if cfg.stop else None
+    handoff = HANDOFF.setdefault(name, Handoff(mode=cfg.stop, tau=cfg.stop_tau)) if cfg.stop else None
     lane_policy = TreePolicy(replace(TREE_ARMS[BASE], width=cfg.lane_tree)) if cfg.lane_tree else None
     history.append((), prefix)
     cache = q.model(ids_tensor(q, prefix[:-1]), use_cache=True).past_key_values

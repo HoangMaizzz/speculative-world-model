@@ -150,10 +150,12 @@ def verify(target, cache, prefix, draft, phrases, eos, remaining):
     return emitted, accepted, branch_accepted, corrections, pred, len(ids)
 
 
-def ouroboros_rollout(q, target, prompt, eos, limit, gamma, seed_bank=None):
+def ouroboros_rollout(q, target, prompt, eos, limit, gamma, seed_bank=None, shared_bank=None):
+    """shared_bank: a CacheEngine kept by the caller across prompts (Ouroboros with history reuse).
+    It is updated in place; when omitted the phrase pool starts empty for every prompt."""
     sync()
     start = perf_counter()
-    bank = CacheEngine(LEVEL, WINDOW)
+    bank = shared_bank if shared_bank is not None else CacheEngine(LEVEL, WINDOW)
     if seed_bank is not None:
         bank.token_map = {key: list(phrases) for key, phrases in seed_bank.token_map.items()}
     small = LookaheadDraft(q, bank, prompt)
