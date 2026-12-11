@@ -23,16 +23,20 @@ COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "
            "main_accepted", "branch_accepted", "p_tree_calls", "tree_nodes", "q_zero_hit", "shadow_nodes",
            "displaced_nodes", "reused_shadow_kv", "q_packets_with_shadow", "p_branch_wins",
            "p_branch_extra_committed", "verifier_branch_nodes", "peak_packet_cache_rows",
-           "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes")
+           "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes", "draft_tokens", "handoff_early",
+           "lane_tree_nodes", "lane_tree_hits")
 PAIRS = (("fuse_only", "roots"), ("roots", "reuse"), ("roots", "fixed2"),
          ("roots", "budgeted"), ("fixed2", "budgeted"), ("budgeted", "top4_budgeted"),
-         ("q_top4", "top4_budgeted"))
+         ("q_top4", "top4_budgeted"), ("fuse_only", "fuse_stop"), ("top4_budgeted", "top4_budgeted_stop"),
+         ("top4_budgeted", "top4_budgeted_rlane"), ("top4_budgeted", "call_bound"),
+         ("top4_budgeted_stop", "call_bound"), ("top4_budgeted_rlane", "call_bound"))
+PRESETS = ("verifier-budget", "call-bound")
 
 
 def arm_order(manifest, index):
     arms = list(manifest["arms"])
-    if manifest.get("preset") == "verifier-budget":
-        Random("verifier-budget-v1").shuffle(arms)
+    if manifest.get("preset") in PRESETS:
+        Random(manifest["preset"] + "-v1").shuffle(arms)
         rotation = index % len(arms)
         return arms[rotation:] + arms[:rotation]
     Random("frontier-e2e-v1/" + manifest["prompts"][index]["id"]).shuffle(arms)
@@ -74,6 +78,29 @@ def budget_effect(rows, paired):
     return dict(n=len(rows), exact_count=len(exact), exact_only=metrics(exact), all=metrics(rows))
 
 
+def call_bound_effect(rows, paired):
+    """Decompose call_bound against top4_budgeted (the previous best real E2E arm) per mechanism."""
+    old, new = "top4_budgeted", "call_bound"
+    exact = [row for row in rows if row["runs"][old]["tokens"] == row["runs"][new]["tokens"]]
+
+    def read(counts):
+        return dict(wall_ms=counts["wall_ms"], draft_ms=counts["draft_ms"], verify_ms=counts["verify_ms"],
+                    q_forward=counts["draft_forwards"] + counts["q_fill_calls"], p_forward=counts["rounds"],
+                    draft_tokens=counts["draft_tokens"], accepted=counts["accepted"],
+                    handoff_early=counts["handoff_early"], lane_tree_nodes=counts["lane_tree_nodes"],
+                    lane_tree_hits=counts["lane_tree_hits"], p_extra_committed=counts["p_branch_extra_committed"])
+
+    def metrics(group):
+        if not group:
+            return None
+        before, after = (read(sum_counts(group, arm)) for arm in (old, new))
+        wins = sum(row["runs"][new]["counts"]["wall_ms"] < row["runs"][old]["counts"]["wall_ms"] for row in group)
+        return {old: before, new: after, "change": {k: after[k]-v for k, v in before.items()},
+                "timed_wins": wins, "paired": paired(group, old, new)}
+
+    return dict(n=len(rows), exact_count=len(exact), exact_only=metrics(exact), all=metrics(rows))
+
+
 def write_results(out, manifest, rows, paired):
     groups = {"all": rows}
     groups.update({domain: [row for row in rows if row["dataset"] == domain]
@@ -107,6 +134,9 @@ def write_results(out, manifest, rows, paired):
                   complete=len(rows)==len(manifest["prompts"]), groups=summaries)
     if manifest.get("preset") == "verifier-budget":
         report["primary_comparison"] = {name:budget_effect(group, paired)
+                                        for name, group in groups.items() if group}
+    if manifest.get("preset") == "call-bound":
+        report["primary_comparison"] = {name:call_bound_effect(group, paired)
                                         for name, group in groups.items() if group}
     buf = StringIO(newline="")
     writer = csv.writer(buf)
@@ -148,7 +178,8 @@ def restore(out, manifest, source):
                 atomic(path, row)
 
 
-def evaluate(out, manifest, banks, infer, paired):
+def evaluate(out, manifest, banks, infer, paired, handoff=None):
+    """handoff: the process-wide cost-aware handoff states, saved per row so a resumed run continues them."""
     signature = sha256(canonical(manifest)).hexdigest()
     rows = []
     files = sorted((out/"rows").glob("*.json"))
@@ -163,6 +194,10 @@ def evaluate(out, manifest, banks, infer, paired):
                 raise ValueError(f"Incompatible checkpoint {path}")
             for arm, run in row["runs"].items():
                 banks[arm].append([], run["tokens"])
+            if handoff is not None:
+                from frontier_e2e_core import Handoff
+                for arm, state in row.get("handoff", {}).items():
+                    handoff[arm] = Handoff().load(state)
         else:
             order = arm_order(manifest, i)
             runs = {}
@@ -180,6 +215,8 @@ def evaluate(out, manifest, banks, infer, paired):
             row = dict(position=i, signature=signature, prompt=prompt["id"], dataset=prompt["dataset"],
                        order=order, runs=runs, comparisons={arm:compare(runs[BASE], run)
                                                           for arm, run in runs.items()})
+            if handoff:
+                row["handoff"] = {arm: state.state() for arm, state in handoff.items()}
             atomic(path, row)
         rows.append(row)
         if len(rows) == 1 or len(rows) % 5 == 0 or len(rows) == len(manifest["prompts"]):
@@ -196,7 +233,7 @@ def main():
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     study = parser.add_mutually_exclusive_group()
     study.add_argument("--arms", nargs="+")
-    study.add_argument("--preset", choices=("verifier-budget",))
+    study.add_argument("--preset", choices=PRESETS)
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
     data = load_data(args.input)
@@ -206,13 +243,15 @@ def main():
     from threadpoolctl import threadpool_limits
     from benchmark_dllm_ar32 import decode_ar
     from benchmark_retrieval_ouro import plan
-    from frontier_e2e_core import ARMS, BUDGET_PRESET, DEFAULT, DRAFT, EXTRA, WIDTH, Index, run
+    from frontier_e2e_core import (ARMS, BUDGET_PRESET, CALL_BOUND_PRESET, COST_PRIOR, DEFAULT, DRAFT, EXTRA,
+                                   HANDOFF, HAZARD_PRIOR, WIDTH, Index, run)
     from retrieval_ouro_report import paired
     from suffix_lab.assets import AR, ROOT, TARGET
     from suffix_lab.runtime import load_model, load_target, tokenizers
 
     offset = BUDGET_PRESET_OFFSET if args.preset else 0
-    arms = args.arms or list(BUDGET_PRESET if args.preset else DEFAULT)
+    preset_arms = {"verifier-budget": BUDGET_PRESET, "call-bound": CALL_BOUND_PRESET}
+    arms = args.arms or list(preset_arms.get(args.preset, DEFAULT))
     if BASE not in arms or len(set(arms)) != len(arms) or any(arm not in ARMS for arm in arms):
         parser.error(f"Select {BASE} once and use distinct arms from {', '.join(ARMS)}")
     if torch.cuda.device_count() != 2 or any("T4" not in torch.cuda.get_device_name(i) for i in (0, 1)):
@@ -236,6 +275,7 @@ def main():
         preset=args.preset, per_domain_offset=offset,
         settings={arm: asdict(ARMS[arm]) for arm in arms}, max_new=args.max_new,
         draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
+        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR,
         corpus_sha256=DATA_SHA256, eos=sorted(eos), seed_documents=16, datasets=lock["datasets"],
         models={name: lock["models"][name] for name in paths}, placement=p.hf_device_map,
         devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
@@ -270,7 +310,7 @@ def main():
                 result["counts"][f"peak_extra_gpu{i}_bytes"] = torch.cuda.max_memory_allocated(i)-before[i]
             return result
 
-        rows = evaluate(out, manifest, {arm:seed_index(Index, data) for arm in arms}, infer, paired)
+        rows = evaluate(out, manifest, {arm:seed_index(Index, data) for arm in arms}, infer, paired, HANDOFF)
     print(f"Completed {len(rows)} prompts. Results at {out/ARCHIVE}", flush=True)
 
 

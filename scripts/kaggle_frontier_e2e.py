@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     study = parser.add_mutually_exclusive_group()
     study.add_argument("--arms", nargs="+")
-    study.add_argument("--preset", choices=("verifier-budget",))
+    study.add_argument("--preset", choices=("verifier-budget", "call-bound"))
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]

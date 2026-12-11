@@ -1,8 +1,9 @@
 """Run live retrieval packets and bounded verifier branches with causal KV."""
 
 from collections import Counter, defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
+import math
 from time import perf_counter
 
 import torch
@@ -14,12 +15,22 @@ from retrieval_tree_policy import ARMS as TREE_ARMS, TreePolicy
 BASE = "w32_backoff"
 WIDTH, DRAFT, EXTRA = 32, 16, 8
 DECAY = .76
+# Logistic hazard of the first P rejection at a drafted token, from Q's own top-8 log-probabilities:
+# (intercept, log p(drafted token), top-1 minus top-2 log-prob margin, entropy over the top 8).
+# Fitted on the 100-prompt W32 + Soft Backoff trace (AUC 0.95); that trace is disjoint from the
+# offset-50 prompts of the presets below. Runs keep adapting it online from P's verdicts.
+HAZARD_PRIOR = (-1.1241, -0.1438, -0.9046, 1.0231)
+# Cost priors (ms per Q packet, ms per P call, tokens per Q packet, committed tokens per ms) from the
+# T4x2 W32 benchmark; each run replaces them with online measurements.
+COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
 
 
 @dataclass(frozen=True)
 class Arm:
     feedback: str = ""
     routing: str = ""
+    stop: str = ""        # "cost": hand the draft to P once another Q packet is not worth its time
+    lane_tree: int = 0    # retrieval nodes grown under each shadow lane inside the same Q packet
 
 
 ARMS = {
@@ -35,9 +46,81 @@ ARMS = {
     "fixed2": Arm(routing="fixed2"),
     "budgeted": Arm(routing="budgeted"),
     "top4_budgeted": Arm("top4", "budgeted"),
+    "fuse_stop": Arm(routing="fuse", stop="cost"),
+    "top4_budgeted_stop": Arm("top4", "budgeted", stop="cost"),
+    "top4_budgeted_rlane": Arm("top4", "budgeted", lane_tree=8),
+    "call_bound": Arm("top4", "budgeted", stop="cost", lane_tree=8),
 }
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
+CALL_BOUND_PRESET = (BASE, "fuse_only", "fuse_stop", "top4_budgeted", "top4_budgeted_stop",
+                     "top4_budgeted_rlane", "call_bound")
+
+
+class Handoff:
+    """Cost-aware handoff from Q to P.
+
+    After each Q packet the drafted prefix survives P with probability S = prod(1 - h_t). One more
+    packet adds about S * ybar useful tokens and costs one Q packet, while the run as a whole earns
+    `rate` committed tokens per ms. Drafting continues while S * ybar >= rate * q_ms. Every quantity
+    is measured online; the hazard weights start from HAZARD_PRIOR and take one SGD step per verified
+    token. The state lives for the whole process so later prompts start from calibrated values."""
+
+    def __init__(self, lr=.02):
+        self.w = list(HAZARD_PRIOR)
+        self.q_ms, self.p_ms, self.ybar, self.rate = COST_PRIOR
+        self.lr = lr
+        self.features = []
+        self.survival = 1.
+
+    def state(self):
+        return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate)
+
+    def load(self, state):
+        self.w = list(state["w"])
+        self.q_ms, self.p_ms, self.ybar, self.rate = (state[k] for k in ("q_ms", "p_ms", "ybar", "rate"))
+        return self
+
+    @staticmethod
+    def features_of(token, ids, logprobs):
+        lp = logprobs[ids.index(token)] if token in ids else logprobs[-1]
+        entropy = -sum(math.exp(v) * v for v in logprobs)
+        return (lp, logprobs[0] - logprobs[1], entropy)
+
+    def hazard(self, x):
+        z = self.w[0] + sum(w * v for w, v in zip(self.w[1:], x, strict=True))
+        return 1 / (1 + math.exp(-max(-30., min(30., z))))
+
+    def start_round(self):
+        self.features, self.survival = [], 1.
+
+    def add_token(self, x):
+        self.features.append(x)
+        self.survival *= 1 - self.hazard(x)
+
+    def keep_drafting(self):
+        return self.survival * self.ybar >= self.rate * self.q_ms
+
+    def observe_packet(self, ms, produced):
+        self.q_ms = .9 * self.q_ms + .1 * ms
+        self.ybar = .97 * self.ybar + .03 * produced
+
+    def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
+        for t, x in enumerate(self.features[:drafted]):
+            if t > common:
+                break
+            label = 1. if t == common and common < min(drafted, emitted) else 0.
+            if t == common and not label:
+                break
+            g = label - self.hazard(x)
+            self.w[0] += self.lr * g
+            for i, v in enumerate(x, 1):
+                self.w[i] += self.lr * g * v
+        self.p_ms = .9 * self.p_ms + .1 * verify_ms
+        self.rate = .95 * self.rate + .05 * emitted / max(round_ms, 1e-3)
+
+
+HANDOFF = {}
 
 
 class Feedback:
@@ -85,7 +168,7 @@ def compact(cache, base, rows):
     cache.crop(base + len(rows))
 
 
-def packed(model, cache, physical_base, tokens, positions, ancestors, linear=False):
+def packed(model, cache, physical_base, tokens, positions, ancestors, linear=False, hidden=False):
     kwargs = {}
     if not linear:
         mask = torch.full((len(tokens), cache.get_seq_length() + len(tokens)),
@@ -95,7 +178,11 @@ def packed(model, cache, physical_base, tokens, positions, ancestors, linear=Fal
             mask[row, [physical_base + j for j in parents]] = 0
         kwargs = dict(attention_mask=mask[None, None].to(model.device),
                       position_ids=ids_tensor(model, positions))
-    return model(ids_tensor(model, tokens), past_key_values=cache, use_cache=True, **kwargs).logits[0]
+    out = model(ids_tensor(model, tokens), past_key_values=cache, use_cache=True,
+                output_hidden_states=hidden, **kwargs)
+    if hidden:
+        return out.logits[0], out.hidden_states[-1][0]
+    return out.logits[0]
 
 
 def verify(verifier, draft, branches, eos, remaining, counts):
@@ -185,7 +272,8 @@ def reuse_branches(draft, alternatives, known, horizon, eos):
     return chosen
 
 
-def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy, counts):
+def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy, counts,
+                handoff=None, lane_policy=None, states=None):
     base = cache.get_seq_length()
     trunk = prefix[base:]
     assert trunk
@@ -199,7 +287,10 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
     probabilities = []
     survival = 1.
     delayed = mode in ("fixed2", "budgeted")
-    need_prob = feedback == "top4" or mode in ("roots", "reuse", "fixed2", "budgeted")
+    need_prob = (feedback == "top4" or mode in ("roots", "reuse", "fixed2", "budgeted")
+                 or handoff is not None)
+    if handoff is not None:
+        handoff.start_round()
 
     while len(draft) < horizon and (not draft or draft[-1] not in eos):
         construction = perf_counter()
@@ -233,13 +324,48 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
             prior = lane_rows[j, token]
             ancestors.append(anchors + main[:j] + prior + [offset + i])
             positions.append(len(prefix) + j + len(prior))
+        # Retrieval-accelerated lanes: under each lane's newest token, pack a small retrieval subtree
+        # so one Q packet can extend the lane by several Q-greedy tokens instead of one.
+        sub_locations = []
+        if lane_policy is not None:
+            extra = []
+            row = first + len(paths) + len(lanes)
+            for lane_row, (_, j, token) in enumerate(lanes, first + len(paths)):
+                cont = continuations[j, token]
+                prior = lane_rows[j, token]
+                depth = horizon - j - len(cont)
+                sub = lane_policy.build((prefix + draft[:j] + cont)[-8:], sources, depth,
+                                        len(prefix) + j + len(cont) - 1, Counter()) if depth > 0 else []
+                local = {}
+                for path in sorted(sub, key=lambda p: (len(p), p)):
+                    local[path] = row
+                    row += 1
+                    extra.append(path[-1])
+                    ancestors.append(anchors + main[:j] + prior + [offset + lane_row] +
+                                     [offset + local[path[:i]] for i in range(1, len(path) + 1)])
+                    positions.append(len(prefix) + j + len(prior) + len(path))
+                sub_locations.append(local)
+            tokens += tuple(extra)
+            counts["lane_tree_nodes"] += len(extra)
         counts["q_build_ms"] += (perf_counter() - construction)*1000
         logits = packed(q, cache, base, tokens, positions, ancestors,
-                        linear=not paths and not lanes and offset == 0)
+                        linear=not paths and not lanes and offset == 0, hidden=states is not None)
+        if states is not None:
+            logits, hidden_rows = logits
         top1 = logits.argmax(-1).tolist()
-        for i, (_, j, token) in enumerate(lanes, first + len(paths)):
+        for lane, (i, (_, j, token)) in enumerate(enumerate(lanes, first + len(paths))):
             lane_rows[j, token].append(offset + i)
             continuations[j, token] += (top1[i],)
+            if not sub_locations:
+                continue
+            local, walk = sub_locations[lane], (top1[i],)
+            while (walk in local and continuations[j, token][-1] not in eos
+                   and j + len(continuations[j, token]) < horizon):
+                r = local[walk]
+                lane_rows[j, token].append(offset + r)
+                continuations[j, token] += (top1[r],)
+                walk += (top1[r],)
+                counts["lane_tree_hits"] += 1
         path = ()
         used = []
         keep = anchors.copy()
@@ -254,15 +380,22 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
             row = locations[path]
             main.append(offset + row)
             keep.append(row)
+        if states is not None:
+            # Final hidden state of every row that produced a draft token, in draft order.
+            states.append(hidden_rows[used].to(torch.float16).cpu())
         if mode == "reuse":
             known.update({draft[:start] + path: top1[row] for path, row in locations.items()})
         if need_prob:
             raw = logits[used].float()
-            values, ids = raw.topk(EXTRA if mode else 4, dim=-1)
-            probs = (values - raw.logsumexp(dim=-1, keepdim=True)).exp().tolist()
-            for j, (row_ids, row_probs) in enumerate(zip(ids.tolist(), probs, strict=True), start):
+            values, ids = raw.topk(EXTRA if mode or handoff is not None else 4, dim=-1)
+            logprobs = values - raw.logsumexp(dim=-1, keepdim=True)
+            probs = logprobs.exp().tolist()
+            for j, (row_ids, row_probs, row_lps) in enumerate(zip(ids.tolist(), probs, logprobs.tolist(),
+                                                                  strict=True), start):
                 row_prob = dict(zip(row_ids, row_probs, strict=True))
                 probabilities.append(row_prob)
+                if handoff is not None:
+                    handoff.add_token(Handoff.features_of(draft[j], row_ids, row_lps))
                 if mode in ("roots", "reuse", "fixed2", "budgeted"):
                     for token, probability in row_prob.items():
                         if token != draft[j] and token not in eos:
@@ -279,6 +412,11 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
                       q_zero_hit=bool(paths) and len(used)==1)
         counts["peak_packet_cache_rows"] = max(counts["peak_packet_cache_rows"],
                                                 cache.get_seq_length() - base)
+        if handoff is not None:
+            handoff.observe_packet((perf_counter() - construction) * 1000, len(used))
+            if draft[-1] not in eos and len(draft) < horizon and not handoff.keep_drafting():
+                counts["handoff_early"] += 1
+                break
     if mode == "reuse":
         branches = reuse_branches(draft, alternatives, known, horizon, eos)
     else:
@@ -304,10 +442,13 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
     return draft, branches, probabilities, commit
 
 
-def run(q, p, prompt, corpus, eos, limit, name):
+def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
+    """state_log: optional list; when given, each round appends the drafter's final hidden states
+    (one fp16 row per draft token) so the state-keyed lookahead memory can be replayed offline."""
     cfg = ARMS[name]
     policy = TreePolicy(TREE_ARMS[BASE])
     if name == BASE:
+        assert state_log is None, "state logging needs the frontier drafting path"
         return original_run(q, p, list(prompt), corpus, eos, limit, "base", tree_width=WIDTH, policy=policy)
     sync()
     start = perf_counter()
@@ -315,6 +456,8 @@ def run(q, p, prompt, corpus, eos, limit, name):
     history = Index()
     recent = deque(maxlen=4)
     feedback = Feedback(cfg.feedback)
+    handoff = HANDOFF.setdefault(name, Handoff()) if cfg.stop == "cost" else None
+    lane_policy = TreePolicy(replace(TREE_ARMS[BASE], width=cfg.lane_tree)) if cfg.lane_tree else None
     history.append((), prefix)
     cache = q.model(ids_tensor(q, prefix[:-1]), use_cache=True).past_key_values
     verifier = LiveTarget(p, list(prefix))
@@ -332,8 +475,10 @@ def run(q, p, prompt, corpus, eos, limit, name):
         sources = [(history, 1.), (corpus, .75)]
         sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
         sources += feedback.sources()
+        packet_states = [] if state_log is not None else None
         draft, branches, probs, commit = draft_round(q, cache, prefix, min(DRAFT, remaining), eos,
-                                                     sources, cfg.feedback, cfg.routing, policy, counts)
+                                                     sources, cfg.feedback, cfg.routing, policy, counts,
+                                                     handoff, lane_policy, packet_states)
         sync()
         drafted = perf_counter()
         emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
@@ -341,6 +486,14 @@ def run(q, p, prompt, corpus, eos, limit, name):
         verified = perf_counter()
         common = longest_prefix(draft, emitted)
         commit(emitted, common)
+        if handoff is not None:
+            handoff.observe_round(common, len(draft), len(emitted), (verified - tick) * 1000,
+                                  (verified - drafted) * 1000)
+        counts["draft_tokens"] += len(draft)
+        if state_log is not None:
+            hidden = torch.cat(packet_states)
+            assert hidden.shape[0] == len(draft)
+            state_log.append(hidden)
         if common < min(len(draft), len(emitted)):
             suffix = []
             for token in draft[common+1:]:
