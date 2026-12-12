@@ -8,6 +8,10 @@
     "openai/gsm8k": "740312add88f781978c0658806c59bc2815b9866",
     "HuggingFaceH4/MATH-500": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
   },
+  "drafter_models": {
+    "Qwen/Qwen2.5-0.5B-Instruct": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "Qwen/Qwen2.5-3B-Instruct": "aa8e72537993ba99e69dfaafa59ed015b17504d1"
+  },
   "rest_datasets": {
     "EleutherAI/hendrycks_math": "21a5633873b6a120296cce3e2df9d5550074f4a3"
   },

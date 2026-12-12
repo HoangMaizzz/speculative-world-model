@@ -7,10 +7,8 @@ khớp sau. `scripts/full_eval_report.py` chấm tự động năm dự đoán d
 
 - Target P: Qwen2.5-7B-Instruct, giống run 200 câu. 16 layer đầu trên cuda:0 (run chính dùng 18) để cân bộ nhớ:
   khoảng 12,7 GB trọng số mỗi GPU; bộ nhớ phụ đỉnh ở run chính dưới 0,11 GB.
-- Drafter: Qwen2.5-0.5B-Instruct (`q05`, cuda:0), Qwen2.5-1.5B-Instruct (`q15`, cuda:0, revision đã pin, làm mốc)
-  và Qwen2.5-3B-Instruct (`q3`, cuda:1). Cả ba dùng chung tokenizer với 7B; driver kiểm tra và dừng nếu khác. Revision được resolve lúc chạy và ghi vào manifest
-  (`baselines.drafters`). Muốn pin trước thì thêm `"drafter_models": {"Qwen/Qwen2.5-0.5B-Instruct": "<sha>", ...}`
-  vào `source-lock.json`.
+- Drafter gồm Qwen2.5-0.5B-Instruct và Qwen2.5-1.5B-Instruct trên cuda:0, cùng Qwen2.5-3B-Instruct trên
+  cuda:1. Driver kiểm tra vocab với verifier 7B. Revision ghim trong `source-lock.json` và ghi vào manifest.
 - Câu hỏi: 100 câu **mới** trong `configs/drafter_swap_100.json`: 50 MATH-500 + 50 GSM8K, không trùng với mọi run
   trước (danh sách historical) và không trùng 200 câu của run chính. Rút bằng `Random('drafter-swap-100-v1')`
   từ 129 câu MATH-500 và 920 câu GSM8K còn lại; xen kẽ MATH, GSM8K, ...
@@ -54,6 +52,11 @@ khoảng, không dùng giá trị tuyệt đối của mô phỏng.
   và giá trị của 3B và 0.5B khác nhau không quá 3%. Mô phỏng cho rằng lợi ích hedge do acceptance quyết định, không do chi phí Q.
 
 ## Đọc kết quả
+
+Báo cáo checkpoint hiển thị tiến độ và số liệu tạm, kể cả ở mốc 0 câu. Các dự đoán chỉ được chấm khi đủ số câu.
+Cell `kaggle/cell_drafter_swap_100.py` chạy bộ 100 câu mới. Cell `kaggle/cell_drafter_swap_200.py` chạy cùng
+21 cấu hình trên đúng 200 câu và thứ tự của Main, dùng suite `drafter-main`. P0 áp dụng cho bộ 100 câu mới.
+Khi chạy tiếp, điền đường dẫn `full_eval_results.zip` của cùng suite, commit và cấu hình vào `RESUME`.
 
 - P0 đạt: kết quả chính không phụ thuộc bộ 200 câu. P0 sai thì phải xem lại trước khi viết paper.
 - P1 đạt: mô hình chi phí call-bound là công cụ dự đoán dùng được cho drafter khác, không chỉ khớp một cặp model.

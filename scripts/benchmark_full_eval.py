@@ -72,12 +72,15 @@ DRAFTER_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
     ("w32_backoff", "fuse_only"), ("fuse_only", "fuse_stop"), ("fuse_static", "fuse_stop"), ("fuse_qconf", "fuse_stop"),
     ("fuse_only", "fixed2"), ("fuse_stop", "fixed2_stop"), ("w32_backoff", "fixed2_stop"))
     if a in DRAFTER_BASES[d] and b in DRAFTER_BASES[d])
-SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "drafter": (DRAFTER_ARMS, DRAFTER_PAIRS)}
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG}
+DRAFTER_SUITES = ("drafter", "drafter-main")
+SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS),
+          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
+PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "drafter": 50, "drafter-main": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, "drafter": 16}
+GPU0_LAYERS = {"main": 18, "related": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
 
 
 def drafter_of(arm):
@@ -405,7 +408,7 @@ def build_state(suite, p, data, seed_docs, suffix_build):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
-    if suite == "drafter":
+    if suite in DRAFTER_SUITES:
         return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
@@ -474,24 +477,29 @@ def main():
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
     prompt_config = SUITE_CONFIG[args.suite]
     prompts = plan(tokenizer, lock["datasets"], excluded, prompt_config)
+    per_domain = PROMPTS_PER_DOMAIN[args.suite]
+    if Counter(prompt["dataset"] for prompt in prompts) != {"math500": per_domain, "gsm8k": per_domain}:
+        raise ValueError(f"{args.suite} requires {per_domain} prompts per dataset")
     drafters, drafter_info = {}, {}
-    if args.suite == "drafter":
-        # Drafters replace the 1.5B model (which is not loaded); revisions are resolved and recorded.
+    if args.suite in DRAFTER_SUITES:
+        from transformers import AutoTokenizer
+
+        revisions = lock["models"] | lock["drafter_models"]
         for key, (name, device) in DRAFTERS.items():
+            revision = revisions[name]
             path = paths[name] if name in paths else snapshot_download(
-                name, revision=lock.get("drafter_models", {}).get(name),
+                name, revision=revision,
                 allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
-            from transformers import AutoTokenizer
-            if AutoTokenizer.from_pretrained(path).get_vocab() != tokenizer.get_vocab():
+            if AutoTokenizer.from_pretrained(path, local_files_only=True).get_vocab() != tokenizer.get_vocab():
                 raise ValueError(f"{name} does not share the target tokenizer")
             drafters[key] = load_model(path, device)
-            drafter_info[key] = dict(model=name, revision=Path(path).name, device=device,
+            drafter_info[key] = dict(model=name, revision=revision, device=device,
                                      layers=drafters[key].config.num_hidden_layers,
                                      hidden=drafters[key].config.hidden_size)
         q = None
     else:
         q = load_model(paths[AR], "cuda:1")
-    # 0.5B sits on cuda:0 and 3B on cuda:1, so the drafter suite moves two more target layers to cuda:0.
+    # Both smaller drafters share cuda:0 during a swap, and 3B sits on cuda:1.
     p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
                                               exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
@@ -529,7 +537,9 @@ def main():
         tuning="hazard prior, static tau 0.55 and confidence tau 0.5 chosen on the earlier 100-prompt trace set",
         max_new=args.max_new, draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
         hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=DATA_SHA256, eos=sorted(eos),
-        seed_documents=16, datasets=lock["datasets"], models={name: lock["models"][name] for name in paths},
+        seed_documents=16, datasets=lock["datasets"],
+        models={name: lock["models"][name] for name in paths}
+               | {info["model"]: info["revision"] for info in drafter_info.values()},
         placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
     path = out/"manifest.json"

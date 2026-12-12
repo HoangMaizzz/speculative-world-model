@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 
-from benchmark_full_eval import BASE, DRAFTER_BASES, DRAFTERS, METHOD, REFERENCE, SUITES
+from benchmark_full_eval import BASE, DRAFTER_BASES, DRAFTERS, DRAFTER_SUITES, METHOD, REFERENCE, SUITES
 
 DOMAINS = ("math500", "gsm8k")
 LABELS = {
@@ -240,8 +240,27 @@ def cost_validation(rows, drafter):
 def build_drafter(manifest, rows):
     """Report for the drafter-swap suite: per-drafter tables, out-of-sample cost check, pre-registered predictions."""
     arms = manifest["arms"]
+    suite = manifest["suite"]
+    planned = len(manifest["prompts"])
+    complete = bool(rows) and len(rows) == planned
+    predictions = PREDICTIONS if suite == "drafter" else PREDICTIONS[1:]
+    verdict = {key: "chưa đủ dữ liệu" for key, _ in predictions}
+    result = dict(suite=suite, completed=len(rows), planned=planned, complete=complete, groups={},
+                  drafters={}, cross={}, predictions=verdict, order_effect={}, mismatches=[])
+    md = [f"# Đổi drafter: {len(rows)}/{planned} câu (revision {manifest['revision'][:10]})", ""]
+    if suite == "drafter":
+        md += ["Tập test gồm 100 câu mới. Drafter 1.5B chạy lại trên cùng các câu để làm mốc."]
+    else:
+        md += ["Tập test gồm đúng 200 câu của Main theo cùng thứ tự. P0 áp dụng cho bộ 100 câu mới."]
+    md += ["Ngưỡng và prior hazard giữ nguyên như khi chỉnh cho 1.5B. "
+           "Speedup = tổng wall baseline / tổng wall cấu hình.", ""]
+    if not complete:
+        md += [f"Báo cáo checkpoint. Các dự đoán được chấm sau khi hoàn thành đủ {planned} câu.", ""]
+    if not rows:
+        md += ["Chưa có câu nào hoàn thành.", ""]
+        return manifest, rows, result, "\n".join(md)
+
     groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in DOMAINS}}
-    result = dict(suite="drafter", completed=len(rows), planned=len(manifest["prompts"]), groups={}, drafters={})
     for name, group in groups.items():
         if not group:
             continue
@@ -266,23 +285,20 @@ def build_drafter(manifest, rows):
 
     def ok(flag):
         return "đạt" if flag else "không đạt"
-    gains = [D[d]["stop_gain"]["speedup"] for d in ("q05", "q15", "q3")]
-    verdict = {
-        "P0": ok(D["q15"]["method_vs_w32"]["ci95"][0] > 1.15),
-        "P1": ok(all(D[d]["cost"] and D[d]["cost"]["max_abs_error"] <= 0.03 for d in DRAFTERS)),
-        "P2": ok(gains[0] <= gains[1] <= gains[2] and cross["stop_gain_q3_over_q05"]["ci95"][0] > 1),
-        "P3": ok(all(abs(D[d]["cost_vs_static"]["speedup"] - 1) <= 0.03 for d in DRAFTERS)
-                 and cross["static_ratio_q3_over_q05"]["value"] >= 1),
-        "P4": ok(all(1.03 <= D[d]["hedge_gain"]["speedup"] <= 1.09 for d in DRAFTERS)
-                 and abs(cross["hedge_gain_q3_over_q05"]["value"] - 1) <= 0.03),
-    }
-    result["predictions"] = verdict
-    md = [f"# Đổi drafter: {len(rows)}/{len(manifest['prompts'])} câu mới (revision {manifest['revision'][:10]})", "",
-          "100 câu chưa từng chạy (kể cả trong run 200 câu). Target P giữ nguyên; chỉ đổi drafter Q, với 1.5B chạy lại "
-          "làm mốc trên chính các câu này. Ngưỡng và prior hazard giữ nguyên như khi chỉnh cho 1.5B. "
-          "Speedup = tổng wall baseline / tổng wall cấu hình.", "",
-          "## Dự đoán đăng ký trước", "", "| | Dự đoán | Kết quả |", "|---|---|---|"]
-    md += [f"| {k} | {text} | {verdict[k]} |" for k, text in PREDICTIONS]
+    if complete:
+        gains = [D[d]["stop_gain"]["speedup"] for d in ("q05", "q15", "q3")]
+        if suite == "drafter":
+            verdict["P0"] = ok(D["q15"]["method_vs_w32"]["ci95"][0] > 1.15)
+        verdict.update({
+            "P1": ok(all(D[d]["cost"] and D[d]["cost"]["max_abs_error"] <= 0.03 for d in DRAFTERS)),
+            "P2": ok(gains[0] <= gains[1] <= gains[2] and cross["stop_gain_q3_over_q05"]["ci95"][0] > 1),
+            "P3": ok(all(abs(D[d]["cost_vs_static"]["speedup"] - 1) <= 0.03 for d in DRAFTERS)
+                     and cross["static_ratio_q3_over_q05"]["value"] >= 1),
+            "P4": ok(all(1.03 <= D[d]["hedge_gain"]["speedup"] <= 1.09 for d in DRAFTERS)
+                     and abs(cross["hedge_gain_q3_over_q05"]["value"] - 1) <= 0.03),
+        })
+    md += ["## Dự đoán đăng ký trước", "", "| | Dự đoán | Kết quả |", "|---|---|---|"]
+    md += [f"| {k} | {text} | {verdict[k]} |" for k, text in predictions]
     md += ["", "| Đại lượng | 0.5B | 1.5B | 3B | 3B / 0.5B |", "|---|---|---|---|---|"]
     for label, key, ck in (("fixed2_stop / W32", "method_vs_w32", None),
                            ("Dừng / không dừng", "stop_gain", "stop_gain_q3_over_q05"),
@@ -325,7 +341,7 @@ def build_drafter(manifest, rows):
 
 def build(path):
     manifest, rows = load(path)
-    if manifest.get("suite") == "drafter":
+    if manifest.get("suite") in DRAFTER_SUITES:
         return build_drafter(manifest, rows)
     arms = manifest["arms"]
     pairs = SUITES[manifest.get("suite", "main")][1]

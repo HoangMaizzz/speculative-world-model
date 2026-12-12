@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchmark_full_eval as E
 from benchmark_dllm_ar32 import decode_ar
 import frontier_e2e_core as F
-from full_eval_report import build, ratio_ci
+from full_eval_report import build, build_drafter, ratio_ci, tables
 from ouroboros_reference.cache_engine import CacheEngine
 from retrieval_ouro_report import paired
 from test_frontier_e2e import model
@@ -336,10 +336,6 @@ class RelatedTest(unittest.TestCase):
         self.assertAlmostEqual(F.Handoff().load(h.state()).lam, h.lam)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DrafterSuiteTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -358,6 +354,9 @@ class DrafterSuiteTest(unittest.TestCase):
         self.assertEqual(E.drafter_of("fuse_stop"), (None, "fuse_stop"))
         self.assertEqual(E.drafter_of("q3:fixed2_stop"), ("q3", "fixed2_stop"))
         self.assertEqual(E.SUITE_CONFIG["main"], E.CONFIG)
+        self.assertEqual(E.SUITE_CONFIG["drafter-main"], E.SUITE_CONFIG["main"])
+        self.assertEqual(E.SUITE_CONFIG["drafter"], E.DRAFTER_CONFIG)
+        self.assertEqual(E.SUITES["drafter-main"], E.SUITES["drafter"])
         self.assertEqual(E.GPU0_LAYERS["main"], 18)
         for slot in zip(*[E.arm_order(i, arms) for i in range(100)], strict=True):
             counts = Counter(slot)
@@ -380,7 +379,7 @@ class DrafterSuiteTest(unittest.TestCase):
                 self.assertFalse(set(ids) & set(earlier))
             self.assertTrue(set(full[domain]) <= set(hist[domain]))
 
-    def test_plan_reads_the_drafter_config(self):
+    def test_swap_suites_use_their_selected_prompt_plans(self):
         class Tok:
             def apply_chat_template(self, messages, **_):
                 return [len(messages[0]["content"])]
@@ -393,11 +392,30 @@ class DrafterSuiteTest(unittest.TestCase):
             return data
 
         with patch.dict(sys.modules, datasets=SimpleNamespace(load_dataset=fake_load)):
-            prompts = E.plan(Tok(), {"HuggingFaceH4/MATH-500": "x", "openai/gsm8k": "y"}, set(), E.DRAFTER_CONFIG)
-        config = json.loads(E.DRAFTER_CONFIG.read_text())
-        self.assertEqual(len(prompts), 100)
-        self.assertEqual([p["dataset"] for p in prompts[:4]], ["math500", "gsm8k", "math500", "gsm8k"])
-        self.assertEqual(prompts[0]["id"], f"math500:{config['math500'][0]}")
+            for suite, per_domain in (("drafter", 50), ("drafter-main", 100)):
+                config_path = E.SUITE_CONFIG[suite]
+                prompts = E.plan(Tok(), {"HuggingFaceH4/MATH-500": "x", "openai/gsm8k": "y"}, set(), config_path)
+                self.assertEqual(E.PROMPTS_PER_DOMAIN[suite], per_domain)
+                self.assertEqual(Counter(p["dataset"] for p in prompts), {"math500": per_domain, "gsm8k": per_domain})
+                config = json.loads(config_path.read_bytes())
+                pairs = zip(config["math500"], config["gsm8k"], strict=True)
+                expected = [name for a, b in pairs for name in (f"math500:{a}", f"gsm8k:{b}")]
+                self.assertEqual([p["id"] for p in prompts], expected)
+
+    def test_drafter_report_handles_empty_checkpoint(self):
+        for suite in E.DRAFTER_SUITES:
+            with self.subTest(suite=suite), TemporaryDirectory() as tmp:
+                planned = 2 * E.PROMPTS_PER_DOMAIN[suite]
+                manifest = dict(revision="d" * 40, suite=suite, arms=list(E.DRAFTER_ARMS),
+                                prompts=list(range(planned)))
+                out = Path(tmp)
+                E.write_results(out, manifest, [], paired)
+                _, _, result, md = build(out/E.ARCHIVE)
+                self.assertEqual((result["completed"], result["planned"]), (0, planned))
+                self.assertFalse(result["complete"])
+                self.assertEqual(set(result["predictions"].values()), {"chưa đủ dữ liệu"})
+                self.assertIn("Chưa có câu nào hoàn thành.", md)
+                self.assertIn("mismatches.csv", tables(result))
 
     def test_drafter_arms_are_lossless_and_keep_separate_handoffs(self):
         p = model(3)
@@ -468,3 +486,20 @@ class DrafterSuiteTest(unittest.TestCase):
         self.assertIn("## Qwen/Qwen2.5-3B-Instruct", md)
         self.assertIn("## Dự đoán đăng ký trước", md)
         self.assertIsNotNone(result["drafters"]["q05"]["cost"])
+        self.assertTrue(result["complete"])
+
+        _, _, partial, partial_md = build_drafter(manifest, rows[:2])
+        self.assertFalse(partial["complete"])
+        self.assertEqual(partial["completed"], 2)
+        self.assertEqual(set(partial["predictions"].values()), {"chưa đủ dữ liệu"})
+        self.assertIn("sau khi hoàn thành đủ", partial_md)
+        self.assertIn("arms_all.csv", tables(partial))
+
+        _, _, main, main_md = build_drafter(dict(manifest, suite="drafter-main"), rows)
+        self.assertTrue(main["complete"])
+        self.assertEqual(set(main["predictions"]), {"P1", "P2", "P3", "P4"})
+        self.assertIn("200 câu của Main", main_md)
+
+
+if __name__ == "__main__":
+    unittest.main()

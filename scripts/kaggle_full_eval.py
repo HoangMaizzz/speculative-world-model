@@ -10,7 +10,7 @@ import re
 import subprocess
 from time import perf_counter
 
-from benchmark_full_eval import ARCHIVE
+from benchmark_full_eval import ARCHIVE, SUITES
 from benchmark_online_corpus import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
-    parser.add_argument("--suite", choices=("main", "related", "drafter"), default="main")
+    parser.add_argument("--suite", choices=tuple(SUITES), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)
@@ -42,7 +42,8 @@ def main():
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
-    out = Path("/kaggle/working") / f"full_eval_200_{args.suite}_{args.max_new}_{revision[:10]}"
+    label = args.suite.replace("-", "_")
+    out = Path("/kaggle/working") / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"

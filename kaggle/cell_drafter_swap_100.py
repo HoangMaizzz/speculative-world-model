@@ -7,10 +7,9 @@ INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")
 RESUME = None  # Điền đường dẫn full_eval_results.zip của suite drafter để chạy tiếp.
 HOURS = 7  # ước tính ~4-4,5 giờ cho 100 câu mới × 21 cấu hình
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/claude/drafter-swap"  # đổi nếu bạn push dưới tên nhánh khác
+REF = "refs/heads/codex/drafter-swap"
 
-if not INPUT.is_dir():
-    raise FileNotFoundError(f"Kaggle chưa mount dataset: {INPUT}")
+input_path = INPUT if INPUT.is_dir() else Path("/kaggle/input")
 checkpoint = Path(RESUME).resolve() if RESUME else None
 if checkpoint is not None and not checkpoint.is_file():
     raise FileNotFoundError(checkpoint)
@@ -29,6 +28,6 @@ revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=
 resume_args = ["--resume", str(checkpoint)] if checkpoint else []
 run(
     sys.executable, "-u", "scripts/kaggle_full_eval.py",
-    "--input", str(INPUT), "--revision", revision,
+    "--input", str(input_path), "--revision", revision,
     "--suite", "drafter", "--max-new", "256", "--hours", str(HOURS), *resume_args,
 )
