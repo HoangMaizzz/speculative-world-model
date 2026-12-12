@@ -501,10 +501,6 @@ class DrafterSuiteTest(unittest.TestCase):
         self.assertIn("200 câu của Main", main_md)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ThresholdStudyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -615,3 +611,7 @@ class ThresholdStudyTest(unittest.TestCase):
         _, _, partial, partial_md = build_tau(manifest, rows[:3])
         self.assertEqual(set(partial["predictions"].values()), {"chưa đủ dữ liệu"})
         self.assertIn("sau khi hoàn thành đủ", partial_md)
+
+
+if __name__ == "__main__":
+    unittest.main()
