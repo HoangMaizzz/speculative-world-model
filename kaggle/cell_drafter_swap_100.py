@@ -5,7 +5,7 @@ import tempfile
 
 INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")
 RESUME = None  # Điền đường dẫn full_eval_results.zip của suite drafter để chạy tiếp.
-HOURS = 6  # ước tính ~3,5 giờ cho 100 câu × 15 cấu hình
+HOURS = 7  # ước tính ~4-4,5 giờ cho 100 câu mới × 21 cấu hình
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
 REF = "refs/heads/claude/drafter-swap"  # đổi nếu bạn push dưới tên nhánh khác
 

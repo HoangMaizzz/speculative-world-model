@@ -179,13 +179,18 @@ def fmt_ci(c):
 
 # Pre-registered in docs/DRAFTER_PREDICTIONS.vi.md before the drafter run (commit on claude/drafter-swap).
 FIT_BASES = ("fuse_only", "fixed2")
-HELD_BASES = ("fuse_static", "fuse_qconf", "fuse_stop", "fixed2_stop")
+HELD_BASES = ("fuse_static", "fuse_qconf", "fuse_stop", "fixed2_stop")  # those a drafter has
 PREDICTIONS = (
-    ("P1", "Mô hình chi phí fit trên fuse_only + fixed2 dự đoán tổng wall của 4 cấu hình có dừng trong ±3%, cả hai drafter"),
-    ("P2", "Lợi ích của dừng (fuse_stop / fuse_only) lớn hơn với 3B so với 0.5B (tỉ số của tỉ số > 1, CI không chứa 1)"),
-    ("P3", "Cost-aware so với ngưỡng cố định τ=0,55 (chỉnh cho 1.5B): chênh lệch trong ±3% với cả hai drafter, "
+    ("P0", "Tái lập trên câu mới: với drafter 1.5B, fixed2_stop so với W32 có CI 95% nằm trên 1,15 "
+           "(run 200 câu: 1,265 [1,243; 1,286])"),
+    ("P1", "Mô hình chi phí fit trên fuse_only + fixed2 dự đoán tổng wall của các cấu hình có dừng trong ±3%, "
+           "với cả ba drafter"),
+    ("P2", "Lợi ích của dừng (fuse_stop / fuse_only) tăng theo chi phí Q: 0.5B ≤ 1.5B ≤ 3B, và tỉ số 3B / 0.5B "
+           "có CI không chứa 1"),
+    ("P3", "Cost-aware so với ngưỡng cố định τ=0,55 (chỉnh cho 1.5B): chênh lệch trong ±3% với cả ba drafter, "
            "và tỉ số cost-aware/static của 3B ≥ của 0.5B"),
-    ("P4", "Lợi ích hedge (fixed2_stop / fuse_stop) nằm trong [1,03; 1,09] với cả hai drafter và khác nhau không quá 3%"),
+    ("P4", "Lợi ích hedge (fixed2_stop / fuse_stop) nằm trong [1,03; 1,09] với cả ba drafter, 3B và 0.5B khác nhau "
+           "không quá 3%"),
 )
 
 
@@ -222,7 +227,7 @@ def cost_validation(rows, drafter):
     names = (["ms_per_q_call", "ms_per_q_node"], ["ms_per_p_call", "ms_per_draft_token", "ms_per_branch_node"],
              ["ms_per_prompt", "ms_per_round"])
     out = dict(coefficients={n: round(float(v), 4) for ns, cf in zip(names, coefs) for n, v in zip(ns, cf)}, held_out={})
-    for b in HELD_BASES:
+    for b in (b for b in HELD_BASES if f"{drafter}:{b}" in rows[0]["runs"]):
         arm = f"{drafter}:{b}"
         counts = [r["runs"][arm]["counts"] for r in rows]
         pred = sum(sum(float(np.dot(f, cf)) for f, cf in zip(feats(c), coefs)) for c in counts if c.get("rounds"))
@@ -247,8 +252,9 @@ def build_drafter(manifest, rows):
         info = dict(cost=cost_validation(rows, d))
         info["stop_gain"] = c[f"{d}:fuse_stop_vs_{d}:fuse_only"]
         info["cost_vs_static"] = c[f"{d}:fuse_stop_vs_{d}:fuse_static"]
-        info["cost_vs_qconf"] = c[f"{d}:fuse_stop_vs_{d}:fuse_qconf"]
+        info["cost_vs_qconf"] = c.get(f"{d}:fuse_stop_vs_{d}:fuse_qconf")
         info["hedge_gain"] = c[f"{d}:fixed2_stop_vs_{d}:fuse_stop"]
+        info["method_vs_w32"] = c[f"{d}:fixed2_stop_vs_{d}:{BASE}"]
         result["drafters"][d] = info
     q05, q3 = "q05", "q3"
     cross = dict(
@@ -260,35 +266,38 @@ def build_drafter(manifest, rows):
 
     def ok(flag):
         return "đạt" if flag else "không đạt"
-    costs = [D[d]["cost"] for d in DRAFTERS]
+    gains = [D[d]["stop_gain"]["speedup"] for d in ("q05", "q15", "q3")]
     verdict = {
-        "P1": ok(all(x and x["max_abs_error"] <= 0.03 for x in costs)),
-        "P2": ok(cross["stop_gain_q3_over_q05"]["ci95"][0] > 1),
+        "P0": ok(D["q15"]["method_vs_w32"]["ci95"][0] > 1.15),
+        "P1": ok(all(D[d]["cost"] and D[d]["cost"]["max_abs_error"] <= 0.03 for d in DRAFTERS)),
+        "P2": ok(gains[0] <= gains[1] <= gains[2] and cross["stop_gain_q3_over_q05"]["ci95"][0] > 1),
         "P3": ok(all(abs(D[d]["cost_vs_static"]["speedup"] - 1) <= 0.03 for d in DRAFTERS)
                  and cross["static_ratio_q3_over_q05"]["value"] >= 1),
         "P4": ok(all(1.03 <= D[d]["hedge_gain"]["speedup"] <= 1.09 for d in DRAFTERS)
                  and abs(cross["hedge_gain_q3_over_q05"]["value"] - 1) <= 0.03),
     }
     result["predictions"] = verdict
-    md = [f"# Đổi drafter: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",
-          "Target P và các câu giữ nguyên; chỉ đổi drafter Q. Ngưỡng và prior hazard giữ nguyên như khi chỉnh cho 1.5B. "
+    md = [f"# Đổi drafter: {len(rows)}/{len(manifest['prompts'])} câu mới (revision {manifest['revision'][:10]})", "",
+          "100 câu chưa từng chạy (kể cả trong run 200 câu). Target P giữ nguyên; chỉ đổi drafter Q, với 1.5B chạy lại "
+          "làm mốc trên chính các câu này. Ngưỡng và prior hazard giữ nguyên như khi chỉnh cho 1.5B. "
           "Speedup = tổng wall baseline / tổng wall cấu hình.", "",
           "## Dự đoán đăng ký trước", "", "| | Dự đoán | Kết quả |", "|---|---|---|"]
     md += [f"| {k} | {text} | {verdict[k]} |" for k, text in PREDICTIONS]
-    md += ["", "| Đại lượng | 0.5B | 3B | 3B / 0.5B |", "|---|---|---|---|"]
-    for label, key, ck in (("Dừng / không dừng", "stop_gain", "stop_gain_q3_over_q05"),
+    md += ["", "| Đại lượng | 0.5B | 1.5B | 3B | 3B / 0.5B |", "|---|---|---|---|---|"]
+    for label, key, ck in (("fixed2_stop / W32", "method_vs_w32", None),
+                           ("Dừng / không dừng", "stop_gain", "stop_gain_q3_over_q05"),
                            ("Cost-aware / static τ=0,55", "cost_vs_static", "static_ratio_q3_over_q05"),
                            ("Cost-aware / confidence Q", "cost_vs_qconf", None),
                            ("Hedge (fixed2_stop / fuse_stop)", "hedge_gain", "hedge_gain_q3_over_q05")):
         x = cross.get(ck) if ck else None
         cell = f"{x['value']:.3f} [{x['ci95'][0]:.3f}; {x['ci95'][1]:.3f}]" if x else "—"
-        md.append(f"| {label} | {fmt_ci(D['q05'][key])} | {fmt_ci(D['q3'][key])} | {cell} |")
+        md.append(f"| {label} | " + " | ".join(fmt_ci(D[d][key]) for d in ("q05", "q15", "q3")) + f" | {cell} |")
     for d in DRAFTERS:
         name = manifest.get("baselines", {}).get("drafters", {}).get(d, {}).get("model", DRAFTERS[d][0])
         md += ["", f"## {name}", "",
                f"| Cấu hình | tok/s | × target-only P | × {d}:W32 | Khớp P | Lượt Q/token | Lượt P/token | Token/lượt P |",
                "|---|---|---|---|---|---|---|---|"]
-        for b in DRAFTER_BASES:
+        for b in DRAFTER_BASES[d]:
             arm = f"{d}:{b}"
             t = result["groups"]["all"]["arms"][arm]
             vs_base = ratio_ci(rows, f"{d}:{BASE}", arm) if b != BASE else None

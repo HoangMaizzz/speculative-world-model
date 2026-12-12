@@ -63,16 +63,21 @@ PAIRS = (
     ("fixed2_qconf", "fixed2_stop"), ("fixed2_stop", "top4_budgeted_stop"),
     ("ouro4_hist", "fixed2_stop"), ("vanilla_sd", "fixed2_stop"))
 # Drafter swap: same target and prompts, drafters with other call costs (same tokenizer as 1.5B).
-DRAFTERS = {"q05": ("Qwen/Qwen2.5-0.5B-Instruct", "cuda:0"), "q3": ("Qwen/Qwen2.5-3B-Instruct", "cuda:1")}
-DRAFTER_BASES = ("w32_backoff", "fuse_only", "fuse_static", "fuse_qconf", "fuse_stop", "fixed2", "fixed2_stop")
-DRAFTER_ARMS = ("target_ar",) + tuple(f"{d}:{b}" for d in DRAFTERS for b in DRAFTER_BASES)
-DRAFTER_PAIRS = tuple(pair for d in DRAFTERS for pair in (
-    (f"{d}:w32_backoff", f"{d}:fuse_only"), (f"{d}:fuse_only", f"{d}:fuse_stop"),
-    (f"{d}:fuse_static", f"{d}:fuse_stop"), (f"{d}:fuse_qconf", f"{d}:fuse_stop"),
-    (f"{d}:fuse_only", f"{d}:fixed2"), (f"{d}:fuse_stop", f"{d}:fixed2_stop"), (f"{d}:w32_backoff", f"{d}:fixed2_stop")))
+# The 1.5B drafter runs again on the new prompts as the in-run anchor (pinned in source-lock.json).
+DRAFTERS = {"q05": ("Qwen/Qwen2.5-0.5B-Instruct", "cuda:0"), "q15": ("Qwen/Qwen2.5-1.5B-Instruct", "cuda:0"), "q3": ("Qwen/Qwen2.5-3B-Instruct", "cuda:1")}
+FULL_BASES = ("w32_backoff", "fuse_only", "fuse_static", "fuse_qconf", "fuse_stop", "fixed2", "fixed2_stop")
+DRAFTER_BASES = {"q05": FULL_BASES, "q15": tuple(b for b in FULL_BASES if b != "fuse_qconf"), "q3": FULL_BASES}
+DRAFTER_ARMS = ("target_ar",) + tuple(f"{d}:{b}" for d in DRAFTERS for b in DRAFTER_BASES[d])
+DRAFTER_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
+    ("w32_backoff", "fuse_only"), ("fuse_only", "fuse_stop"), ("fuse_static", "fuse_stop"), ("fuse_qconf", "fuse_stop"),
+    ("fuse_only", "fixed2"), ("fuse_stop", "fixed2_stop"), ("w32_backoff", "fixed2_stop"))
+    if a in DRAFTER_BASES[d] and b in DRAFTER_BASES[d])
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "drafter": (DRAFTER_ARMS, DRAFTER_PAIRS)}
-SUITE_PROMPTS = {"main": 200, "related": 200, "drafter": 100}
-GPU0_LAYERS = {"main": 18, "related": 18, "drafter": 20}
+DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG}
+# Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
+# (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
+GPU0_LAYERS = {"main": 18, "related": 18, "drafter": 16}
 
 
 def drafter_of(arm):
@@ -84,7 +89,7 @@ def register_drafter_arms():
     """Give every drafter-prefixed arm its own entry (and so its own handoff state) in the core."""
     from frontier_e2e_core import ARMS as CORE, BASE as CORE_BASE
     for d in DRAFTERS:
-        for b in DRAFTER_BASES:
+        for b in DRAFTER_BASES[d]:
             if b != CORE_BASE:
                 CORE.setdefault(f"{d}:{b}", CORE[b])
 STATE = "persistent_state.pkl"
@@ -133,17 +138,17 @@ def arm_order(index, arms=ARMS):
     return arms[rotation:] + arms[:rotation]
 
 
-def plan(tokenizer, datasets, excluded):
+def plan(tokenizer, datasets, excluded, config_path=CONFIG):
     from datasets import load_dataset
 
-    config = json.loads(CONFIG.read_text())
+    config = json.loads(config_path.read_text())
     groups = []
     for domain, name in (("math500", "HuggingFaceH4/MATH-500"), ("gsm8k", "openai/gsm8k")):
         dataset = load_dataset(name, **({"name": "main"} if domain == "gsm8k" else {}), split="test",
                                revision=datasets[name])
         ids = config[domain]
-        if len(ids) != 100 or len(set(ids)) != 100 or set(ids) & set(config["historical"][domain]):
-            raise ValueError(f"{domain}: expected 100 distinct never-used IDs")
+        if not ids or len(set(ids)) != len(ids) or set(ids) & set(config["historical"][domain]):
+            raise ValueError(f"{domain}: expected distinct never-used IDs")
         if len(dataset) != config["dataset_sizes"][domain]:
             raise ValueError(f"{domain}: dataset size changed")
         group = []
@@ -467,13 +472,15 @@ def main():
              for name in (AR, TARGET)}
     tokenizer, identity = tokenizers(paths)
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
-    prompts = plan(tokenizer, lock["datasets"], excluded)[:SUITE_PROMPTS[args.suite]]
+    prompt_config = SUITE_CONFIG[args.suite]
+    prompts = plan(tokenizer, lock["datasets"], excluded, prompt_config)
     drafters, drafter_info = {}, {}
     if args.suite == "drafter":
         # Drafters replace the 1.5B model (which is not loaded); revisions are resolved and recorded.
         for key, (name, device) in DRAFTERS.items():
-            path = snapshot_download(name, revision=lock.get("drafter_models", {}).get(name),
-                                     allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
+            path = paths[name] if name in paths else snapshot_download(
+                name, revision=lock.get("drafter_models", {}).get(name),
+                allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
             from transformers import AutoTokenizer
             if AutoTokenizer.from_pretrained(path).get_vocab() != tokenizer.get_vocab():
                 raise ValueError(f"{name} does not share the target tokenizer")
@@ -488,7 +495,7 @@ def main():
     p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
                                               exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
-    config = json.loads(CONFIG.read_text())
+    config = json.loads(prompt_config.read_text())
     arms, _ = SUITES[args.suite]
     out = args.output
     (out/"rows").mkdir(parents=True, exist_ok=True)
@@ -512,7 +519,7 @@ def main():
                                      "hazard prior unchanged from the 1.5B drafter")
     manifest = json.loads(canonical(dict(
         revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
-        prompts=prompts, prompt_config_sha256=sha256(CONFIG.read_bytes()).hexdigest(),
+        prompts=prompts, prompt_config_sha256=sha256(prompt_config.read_bytes()).hexdigest(),
         historical_sha256=config["historical_sha256"],
         settings={arm: asdict(FRONTIER_ARMS[drafter_of(arm)[1]]) for arm in arms if drafter_of(arm)[1] in FRONTIER_ARMS},
         baselines=dict(target_ar="greedy P with KV cache, one token per call",

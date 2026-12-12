@@ -347,22 +347,61 @@ class DrafterSuiteTest(unittest.TestCase):
 
     def test_suite_layout(self):
         arms, pairs = E.SUITES["drafter"]
-        self.assertEqual(len(arms), 15)
+        self.assertEqual(len(arms), 21)
         self.assertEqual(arms[0], "target_ar")
-        self.assertEqual({E.drafter_of(a)[0] for a in arms[1:]}, {"q05", "q3"})
+        self.assertEqual({E.drafter_of(a)[0] for a in arms[1:]}, {"q05", "q15", "q3"})
+        from suffix_lab.assets import AR
+        self.assertEqual(E.DRAFTERS["q15"][0], AR)    # the anchor is the pinned 1.5B
+        self.assertNotIn("q15:fuse_qconf", arms)
         self.assertTrue(all(a in arms and b in arms for a, b in pairs))
+        self.assertEqual(len(pairs), 20)
         self.assertEqual(E.drafter_of("fuse_stop"), (None, "fuse_stop"))
         self.assertEqual(E.drafter_of("q3:fixed2_stop"), ("q3", "fixed2_stop"))
-        self.assertEqual(E.SUITE_PROMPTS["drafter"], 100)
-        # the first 100 interleaved prompts are 50 MATH + 50 GSM8K, and each arm fills every slot evenly
+        self.assertEqual(E.SUITE_CONFIG["main"], E.CONFIG)
+        self.assertEqual(E.GPU0_LAYERS["main"], 18)
         for slot in zip(*[E.arm_order(i, arms) for i in range(100)], strict=True):
             counts = Counter(slot)
             self.assertEqual(set(counts), set(arms))
             self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
 
+    def test_new_prompts_are_disjoint_from_every_earlier_run(self):
+        config = json.loads(E.DRAFTER_CONFIG.read_text())
+        full = json.loads(E.CONFIG.read_text())
+        old = json.loads((ROOT/"configs/retrieval_ouro_200.json").read_text())
+        hist = config["historical"]
+        self.assertEqual(config["historical_sha256"],
+                         __import__("hashlib").sha256(json.dumps(hist, sort_keys=True).encode()).hexdigest())
+        for domain, size in config["dataset_sizes"].items():
+            ids = config[domain]
+            self.assertEqual(len(ids), 50)
+            self.assertEqual(len(set(ids)), 50)
+            self.assertTrue(all(0 <= i < size for i in ids))
+            for earlier in (hist[domain], full[domain], full["historical"][domain], old[domain]):
+                self.assertFalse(set(ids) & set(earlier))
+            self.assertTrue(set(full[domain]) <= set(hist[domain]))
+
+    def test_plan_reads_the_drafter_config(self):
+        class Tok:
+            def apply_chat_template(self, messages, **_):
+                return [len(messages[0]["content"])]
+
+        class Data(list):
+            pass
+
+        def fake_load(path, **_):
+            data = Data([{"problem": f"m{i}", "question": f"g{i}"} for i in range(500 if "MATH" in path else 1319)])
+            return data
+
+        with patch.dict(sys.modules, datasets=SimpleNamespace(load_dataset=fake_load)):
+            prompts = E.plan(Tok(), {"HuggingFaceH4/MATH-500": "x", "openai/gsm8k": "y"}, set(), E.DRAFTER_CONFIG)
+        config = json.loads(E.DRAFTER_CONFIG.read_text())
+        self.assertEqual(len(prompts), 100)
+        self.assertEqual([p["dataset"] for p in prompts[:4]], ["math500", "gsm8k", "math500", "gsm8k"])
+        self.assertEqual(prompts[0]["id"], f"math500:{config['math500'][0]}")
+
     def test_drafter_arms_are_lossless_and_keep_separate_handoffs(self):
         p = model(3)
-        drafters = {"q05": model(5), "q3": model(9)}
+        drafters = {"q05": model(5), "q15": model(7), "q3": model(9)}
         ids = [5, 8, 6, 9, 5, 8, 6, 9]
         infer = E.make_infer(None, p, {47}, 32, E.RunState(), measure=False, drafters=drafters)
         F.HANDOFF.clear()
@@ -375,8 +414,8 @@ class DrafterSuiteTest(unittest.TestCase):
                     result = infer(ids, corpus, arm)
                     self.assertEqual(result["tokens"], gold)
                     self.assertGreater(result["counts"]["rounds"], 0)
-        for d in ("q05", "q3"):
-            for b in ("fuse_static", "fuse_qconf", "fuse_stop", "fixed2_stop"):
+        for d in ("q05", "q15", "q3"):
+            for b in ("fuse_static", "fuse_stop", "fixed2_stop") + (("fuse_qconf",) if d != "q15" else ()):
                 self.assertIn(f"{d}:{b}", F.HANDOFF)
         self.assertIsNot(F.HANDOFF["q05:fuse_stop"], F.HANDOFF["q3:fuse_stop"])
         self.assertEqual(F.HANDOFF["q3:fuse_static"].mode, "static")
@@ -385,7 +424,7 @@ class DrafterSuiteTest(unittest.TestCase):
         arms = list(E.DRAFTER_ARMS)
         speed = {"w32_backoff": 1., "fuse_only": 1.05, "fuse_static": 1.2, "fuse_qconf": 1.21, "fuse_stop": 1.21,
                  "fixed2": 1.12, "fixed2_stop": 1.28}
-        stop_scale = {"q05": 1., "q3": 1.08}
+        stop_scale = {"q05": 1., "q15": 1.03, "q3": 1.08}
 
         def counts(arm, i):
             drafter, base = E.drafter_of(arm)
@@ -409,6 +448,7 @@ class DrafterSuiteTest(unittest.TestCase):
                              exact={a: True for a in arms}, mismatch={}))
         manifest = dict(revision="d" * 40, suite="drafter", arms=arms, prompts=[r["id"] for r in rows],
                         baselines=dict(drafters={"q05": dict(model="Qwen/Qwen2.5-0.5B-Instruct"),
+                                                 "q15": dict(model="Qwen/Qwen2.5-1.5B-Instruct"),
                                                  "q3": dict(model="Qwen/Qwen2.5-3B-Instruct")}))
         with TemporaryDirectory() as tmp:
             path = Path(tmp)/"r.zip"
@@ -418,7 +458,10 @@ class DrafterSuiteTest(unittest.TestCase):
                     zf.writestr(f"rows/{r['index']:04d}.json", json.dumps(r))
             _, _, result, md = build(path)
         self.assertEqual(result["suite"], "drafter")
-        self.assertEqual(set(result["predictions"]), {"P1", "P2", "P3", "P4"})
+        self.assertEqual(set(result["predictions"]), {"P0", "P1", "P2", "P3", "P4"})
+        self.assertEqual(result["predictions"]["P0"], "đạt")
+        self.assertNotIn("fuse_qconf", result["drafters"]["q15"]["cost"]["held_out"])
+        self.assertIn("## Qwen/Qwen2.5-1.5B-Instruct", md)
         self.assertAlmostEqual(result["drafters"]["q3"]["stop_gain"]["speedup"], 1.21 * 1.08 / 1.05, places=3)
         self.assertAlmostEqual(result["cross"]["stop_gain_q3_over_q05"]["value"], 1.08, places=3)
         self.assertEqual(result["predictions"]["P2"], "đạt")
