@@ -1,5 +1,7 @@
 # Suffix Reusability & Selective Redrafting
 
+**Long-CoT suffix-reuse headroom (12/12/2026):** [protocol và tiêu chí go/no-go](docs/LONGCOT_REUSE_PROTOCOL.vi.md), [one-cell Kaggle](kaggle/cell_longcot_reuse_40.py). R1-Distill-Qwen-7B greedy trên 40 bài MATH-500 (level 3–5, tối đa 4096 token), R1-Distill-Qwen-1.5B teacher-forced; phát lại trên CPU để đo giá trị của suffix, chính sách giữ/xóa và chọn bộ nhớ. Không có speculative decoding trên GPU, không claim speedup.
+
 **Verifier feature collection (28/10/2026):** [full B64 protocol](docs/VERIFIER_FEATURE_COLLECTION.vi.md), [one-cell Kaggle](docs/KAGGLE_VERIFIER_FEATURES.md), [notebook](notebooks/verifier_features_full.ipynb), [local validation](docs/VERIFIER_FEATURE_VALIDATION.json). Reuse the completed 200-prompt/4050-round guarded B64 checkpoint; collect Qwen-only FP16 features on two T4s for3847eligible rejections. Mandatory smoke20, pilot500 milestone, immutable tensor shards/resume and combined ZIP. No drafter regeneration, detector training or speedup claim; pretrained GPU replay is checked by the Kaggle smoke.
 
 **Test 4 Phase 1 (21/10/2026):** [protocol Main200/EOS](docs/TEST4_PHASE1.vi.md), [one-cell Kaggle](docs/KAGGLE_TEST4.md), [notebook](notebooks/test4_phase1.ipynb). 100 GSM8K +100 MATH, outcome-blind B24 sampling, Fresh/Oracle-All/KEEP-All; strict native Top1, FP16, checkpoint/resume. Chưa có pretrained GPU Test4 results; stress tests chạy ở phase sau.
