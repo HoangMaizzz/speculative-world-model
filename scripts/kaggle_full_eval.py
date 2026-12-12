@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
-    parser.add_argument("--suite", choices=("main", "related"), default="main")
+    parser.add_argument("--suite", choices=("main", "related", "drafter"), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)

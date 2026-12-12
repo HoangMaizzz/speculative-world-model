@@ -338,3 +338,90 @@ class RelatedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DrafterSuiteTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(1)
+
+    def test_suite_layout(self):
+        arms, pairs = E.SUITES["drafter"]
+        self.assertEqual(len(arms), 15)
+        self.assertEqual(arms[0], "target_ar")
+        self.assertEqual({E.drafter_of(a)[0] for a in arms[1:]}, {"q05", "q3"})
+        self.assertTrue(all(a in arms and b in arms for a, b in pairs))
+        self.assertEqual(E.drafter_of("fuse_stop"), (None, "fuse_stop"))
+        self.assertEqual(E.drafter_of("q3:fixed2_stop"), ("q3", "fixed2_stop"))
+        self.assertEqual(E.SUITE_PROMPTS["drafter"], 100)
+        # the first 100 interleaved prompts are 50 MATH + 50 GSM8K, and each arm fills every slot evenly
+        for slot in zip(*[E.arm_order(i, arms) for i in range(100)], strict=True):
+            counts = Counter(slot)
+            self.assertEqual(set(counts), set(arms))
+            self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+
+    def test_drafter_arms_are_lossless_and_keep_separate_handoffs(self):
+        p = model(3)
+        drafters = {"q05": model(5), "q3": model(9)}
+        ids = [5, 8, 6, 9, 5, 8, 6, 9]
+        infer = E.make_infer(None, p, {47}, 32, E.RunState(), measure=False, drafters=drafters)
+        F.HANDOFF.clear()
+        with torch.inference_mode():
+            gold = decode_ar(p, ids, {47}, 32)["token_ids"]
+            for arm in E.DRAFTER_ARMS:
+                corpus = F.Index()
+                corpus.append([], gold * 2 + ids)
+                with self.subTest(arm=arm):
+                    result = infer(ids, corpus, arm)
+                    self.assertEqual(result["tokens"], gold)
+                    self.assertGreater(result["counts"]["rounds"], 0)
+        for d in ("q05", "q3"):
+            for b in ("fuse_static", "fuse_qconf", "fuse_stop", "fixed2_stop"):
+                self.assertIn(f"{d}:{b}", F.HANDOFF)
+        self.assertIsNot(F.HANDOFF["q05:fuse_stop"], F.HANDOFF["q3:fuse_stop"])
+        self.assertEqual(F.HANDOFF["q3:fuse_static"].mode, "static")
+
+    def test_drafter_report_checks_predictions(self):
+        arms = list(E.DRAFTER_ARMS)
+        speed = {"w32_backoff": 1., "fuse_only": 1.05, "fuse_static": 1.2, "fuse_qconf": 1.21, "fuse_stop": 1.21,
+                 "fixed2": 1.12, "fixed2_stop": 1.28}
+        stop_scale = {"q05": 1., "q3": 1.08}
+
+        def counts(arm, i):
+            drafter, base = E.drafter_of(arm)
+            if drafter is None:
+                return dict(wall_ms=3000. + i, rounds=10, accepted=0)
+            s = speed[base] * (stop_scale[drafter] if "stop" in base or "static" in base or "qconf" in base else 1.)
+            calls, nodes = 40. + i, 300. + 3 * i
+            rounds = 12 + i % 3
+            draft_tokens = 8 * rounds
+            q = 30. * calls + .1 * nodes
+            v = 60. * rounds + 1.7 * draft_tokens
+            return dict(wall_ms=(q + v + 150 + .2 * rounds) / s * 1.0, draft_ms=q / s, verify_ms=v / s,
+                        rounds=rounds, draft_forwards=calls / s, q_fill_calls=0, q_candidate_nodes=nodes / s,
+                        draft_tokens=draft_tokens, verifier_branch_nodes=0, accepted=draft_tokens // 2)
+
+        rows = []
+        for i in range(12):
+            domain = "math500" if i % 2 == 0 else "gsm8k"
+            runs = {a: dict(tokens=[7, 8], counts=counts(a, i), rounds=[]) for a in arms}
+            rows.append(dict(id=f"{domain}:{i}", dataset=domain, index=i, order=arms, runs=runs,
+                             exact={a: True for a in arms}, mismatch={}))
+        manifest = dict(revision="d" * 40, suite="drafter", arms=arms, prompts=[r["id"] for r in rows],
+                        baselines=dict(drafters={"q05": dict(model="Qwen/Qwen2.5-0.5B-Instruct"),
+                                                 "q3": dict(model="Qwen/Qwen2.5-3B-Instruct")}))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"r.zip"
+            with ZipFile(path, "w") as zf:
+                zf.writestr("manifest.json", json.dumps(manifest))
+                for r in rows:
+                    zf.writestr(f"rows/{r['index']:04d}.json", json.dumps(r))
+            _, _, result, md = build(path)
+        self.assertEqual(result["suite"], "drafter")
+        self.assertEqual(set(result["predictions"]), {"P1", "P2", "P3", "P4"})
+        self.assertAlmostEqual(result["drafters"]["q3"]["stop_gain"]["speedup"], 1.21 * 1.08 / 1.05, places=3)
+        self.assertAlmostEqual(result["cross"]["stop_gain_q3_over_q05"]["value"], 1.08, places=3)
+        self.assertEqual(result["predictions"]["P2"], "đạt")
+        self.assertIn("## Qwen/Qwen2.5-3B-Instruct", md)
+        self.assertIn("## Dự đoán đăng ký trước", md)
+        self.assertIsNotNone(result["drafters"]["q05"]["cost"])

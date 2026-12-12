@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 
-from benchmark_full_eval import BASE, METHOD, REFERENCE, SUITES
+from benchmark_full_eval import BASE, DRAFTER_BASES, DRAFTERS, METHOD, REFERENCE, SUITES
 
 DOMAINS = ("math500", "gsm8k")
 LABELS = {
@@ -177,8 +177,147 @@ def fmt_ci(c):
     return f"{c['speedup']:.3f}× [{c['ci95'][0]:.3f}; {c['ci95'][1]:.3f}]" if c else "—"
 
 
+# Pre-registered in docs/DRAFTER_PREDICTIONS.vi.md before the drafter run (commit on claude/drafter-swap).
+FIT_BASES = ("fuse_only", "fixed2")
+HELD_BASES = ("fuse_static", "fuse_qconf", "fuse_stop", "fixed2_stop")
+PREDICTIONS = (
+    ("P1", "Mô hình chi phí fit trên fuse_only + fixed2 dự đoán tổng wall của 4 cấu hình có dừng trong ±3%, cả hai drafter"),
+    ("P2", "Lợi ích của dừng (fuse_stop / fuse_only) lớn hơn với 3B so với 0.5B (tỉ số của tỉ số > 1, CI không chứa 1)"),
+    ("P3", "Cost-aware so với ngưỡng cố định τ=0,55 (chỉnh cho 1.5B): chênh lệch trong ±3% với cả hai drafter, "
+           "và tỉ số cost-aware/static của 3B ≥ của 0.5B"),
+    ("P4", "Lợi ích hedge (fixed2_stop / fuse_stop) nằm trong [1,03; 1,09] với cả hai drafter và khác nhau không quá 3%"),
+)
+
+
+def ratio_of_ratios_ci(rows, num, den, draws=2000, seed=925):
+    """(den_a / num_a) / (den_b / num_b) for two (base, arm) pairs on the same prompts: e.g. the stop gain of
+    one drafter over another's. Paired bootstrap over prompts, stratified by domain."""
+    (ba, aa), (bb, ab) = num, den
+    def value(idx):
+        return (walls(rows, ba)[idx].sum() / walls(rows, aa)[idx].sum()) / (walls(rows, bb)[idx].sum() / walls(rows, ab)[idx].sum())
+    all_idx = np.arange(len(rows))
+    rng = np.random.default_rng(seed)
+    strata = [np.array([i for i, r in enumerate(rows) if r["dataset"] == d]) for d in DOMAINS]
+    strata = [s for s in strata if len(s)]
+    boots = [value(np.concatenate([rng.choice(s, len(s)) for s in strata])) for _ in range(draws)]
+    return dict(n=len(rows), value=round(float(value(all_idx)), 4),
+                ci95=[round(float(x), 4) for x in np.percentile(boots, [2.5, 97.5])])
+
+
+def cost_validation(rows, drafter):
+    """Fit per-call costs on the drafter's non-stop arms, predict the total wall of its stop arms (out of sample)."""
+    def feats(c):
+        return ([c.get("draft_forwards", 0) + c.get("q_fill_calls", 0), c.get("q_candidate_nodes", c.get("tree_nodes", 0))],
+                [c["rounds"], c.get("draft_tokens", 0), c.get("verifier_branch_nodes", 0)], [1.0, c["rounds"]])
+    fit = [r["runs"][f"{drafter}:{b}"]["counts"] for r in rows for b in FIT_BASES]
+    fit = [c for c in fit if c.get("rounds")]
+    if len(fit) < 6:
+        return None
+    coefs = []
+    for k, target in enumerate(("draft_ms", "verify_ms", None)):
+        x = np.array([feats(c)[k] for c in fit], float)
+        y = np.array([c["wall_ms"] - c.get("draft_ms", 0) - c.get("verify_ms", 0) if target is None else c.get(target, 0)
+                      for c in fit], float)
+        coefs.append(np.linalg.lstsq(x, y, rcond=None)[0])
+    names = (["ms_per_q_call", "ms_per_q_node"], ["ms_per_p_call", "ms_per_draft_token", "ms_per_branch_node"],
+             ["ms_per_prompt", "ms_per_round"])
+    out = dict(coefficients={n: round(float(v), 4) for ns, cf in zip(names, coefs) for n, v in zip(ns, cf)}, held_out={})
+    for b in HELD_BASES:
+        arm = f"{drafter}:{b}"
+        counts = [r["runs"][arm]["counts"] for r in rows]
+        pred = sum(sum(float(np.dot(f, cf)) for f, cf in zip(feats(c), coefs)) for c in counts if c.get("rounds"))
+        real = sum(c["wall_ms"] for c in counts if c.get("rounds"))
+        out["held_out"][b] = dict(predicted_ms=round(pred), measured_ms=round(real), error=round(pred / real - 1, 4))
+    out["max_abs_error"] = max(abs(v["error"]) for v in out["held_out"].values())
+    return out
+
+
+def build_drafter(manifest, rows):
+    """Report for the drafter-swap suite: per-drafter tables, out-of-sample cost check, pre-registered predictions."""
+    arms = manifest["arms"]
+    groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in DOMAINS}}
+    result = dict(suite="drafter", completed=len(rows), planned=len(manifest["prompts"]), groups={}, drafters={})
+    for name, group in groups.items():
+        if not group:
+            continue
+        keys = [(REFERENCE, a) for a in arms if a != REFERENCE] + list(SUITES["drafter"][1])
+        result["groups"][name] = dict(arms=arm_table(group, arms), contrasts={f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in keys})
+    c = result["groups"]["all"]["contrasts"]
+    for d in DRAFTERS:
+        info = dict(cost=cost_validation(rows, d))
+        info["stop_gain"] = c[f"{d}:fuse_stop_vs_{d}:fuse_only"]
+        info["cost_vs_static"] = c[f"{d}:fuse_stop_vs_{d}:fuse_static"]
+        info["cost_vs_qconf"] = c[f"{d}:fuse_stop_vs_{d}:fuse_qconf"]
+        info["hedge_gain"] = c[f"{d}:fixed2_stop_vs_{d}:fuse_stop"]
+        result["drafters"][d] = info
+    q05, q3 = "q05", "q3"
+    cross = dict(
+        stop_gain_q3_over_q05=ratio_of_ratios_ci(rows, (f"{q3}:fuse_only", f"{q3}:fuse_stop"), (f"{q05}:fuse_only", f"{q05}:fuse_stop")),
+        static_ratio_q3_over_q05=ratio_of_ratios_ci(rows, (f"{q3}:fuse_static", f"{q3}:fuse_stop"), (f"{q05}:fuse_static", f"{q05}:fuse_stop")),
+        hedge_gain_q3_over_q05=ratio_of_ratios_ci(rows, (f"{q3}:fuse_stop", f"{q3}:fixed2_stop"), (f"{q05}:fuse_stop", f"{q05}:fixed2_stop")))
+    result["cross"] = cross
+    D = result["drafters"]
+
+    def ok(flag):
+        return "đạt" if flag else "không đạt"
+    costs = [D[d]["cost"] for d in DRAFTERS]
+    verdict = {
+        "P1": ok(all(x and x["max_abs_error"] <= 0.03 for x in costs)),
+        "P2": ok(cross["stop_gain_q3_over_q05"]["ci95"][0] > 1),
+        "P3": ok(all(abs(D[d]["cost_vs_static"]["speedup"] - 1) <= 0.03 for d in DRAFTERS)
+                 and cross["static_ratio_q3_over_q05"]["value"] >= 1),
+        "P4": ok(all(1.03 <= D[d]["hedge_gain"]["speedup"] <= 1.09 for d in DRAFTERS)
+                 and abs(cross["hedge_gain_q3_over_q05"]["value"] - 1) <= 0.03),
+    }
+    result["predictions"] = verdict
+    md = [f"# Đổi drafter: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",
+          "Target P và các câu giữ nguyên; chỉ đổi drafter Q. Ngưỡng và prior hazard giữ nguyên như khi chỉnh cho 1.5B. "
+          "Speedup = tổng wall baseline / tổng wall cấu hình.", "",
+          "## Dự đoán đăng ký trước", "", "| | Dự đoán | Kết quả |", "|---|---|---|"]
+    md += [f"| {k} | {text} | {verdict[k]} |" for k, text in PREDICTIONS]
+    md += ["", "| Đại lượng | 0.5B | 3B | 3B / 0.5B |", "|---|---|---|---|"]
+    for label, key, ck in (("Dừng / không dừng", "stop_gain", "stop_gain_q3_over_q05"),
+                           ("Cost-aware / static τ=0,55", "cost_vs_static", "static_ratio_q3_over_q05"),
+                           ("Cost-aware / confidence Q", "cost_vs_qconf", None),
+                           ("Hedge (fixed2_stop / fuse_stop)", "hedge_gain", "hedge_gain_q3_over_q05")):
+        x = cross.get(ck) if ck else None
+        cell = f"{x['value']:.3f} [{x['ci95'][0]:.3f}; {x['ci95'][1]:.3f}]" if x else "—"
+        md.append(f"| {label} | {fmt_ci(D['q05'][key])} | {fmt_ci(D['q3'][key])} | {cell} |")
+    for d in DRAFTERS:
+        name = manifest.get("baselines", {}).get("drafters", {}).get(d, {}).get("model", DRAFTERS[d][0])
+        md += ["", f"## {name}", "",
+               f"| Cấu hình | tok/s | × target-only P | × {d}:W32 | Khớp P | Lượt Q/token | Lượt P/token | Token/lượt P |",
+               "|---|---|---|---|---|---|---|---|"]
+        for b in DRAFTER_BASES:
+            arm = f"{d}:{b}"
+            t = result["groups"]["all"]["arms"][arm]
+            vs_base = ratio_ci(rows, f"{d}:{BASE}", arm) if b != BASE else None
+            md.append(f"| {LABELS.get(b, b)} | {t['tok_per_s']} | {fmt_ci(c.get(f'{arm}_vs_{REFERENCE}'))} | "
+                      f"{fmt_ci(vs_base) if vs_base else '1'} | {t['exact_vs_target']}/{t['n']} | {t['q_calls_per_token']} | "
+                      f"{t['p_calls_per_token']} | {t['committed_per_p_call']} |")
+        cv = D[d]["cost"]
+        if cv:
+            md += ["", "Mô hình chi phí (fit trên fuse_only + fixed2): " +
+                   ", ".join(f"{k} {v}" for k, v in cv["coefficients"].items()), "",
+                   "| Cấu hình giữ lại | Dự đoán (s) | Đo (s) | Sai số |", "|---|---|---|---|"]
+            md += [f"| {b} | {v['predicted_ms']/1000:.1f} | {v['measured_ms']/1000:.1f} | {v['error']:+.1%} |"
+                   for b, v in cv["held_out"].items()]
+    md += ["", "## Các cặp đối chứng", "", "| Cặp | Tất cả | MATH-500 | GSM8K |", "|---|---|---|---|"]
+    for b, a in SUITES["drafter"][1]:
+        cells = [fmt_ci(result["groups"][g]["contrasts"].get(f"{a}_vs_{b}")) if g in result["groups"] else "—"
+                 for g in ("all",) + DOMAINS]
+        md.append(f"| {a} vs {b} | " + " | ".join(cells) + " |")
+    result["order_effect"] = order_effect(rows, arms)
+    result["mismatches"] = mismatches(rows)
+    md += ["", f"Lệch token so với target-only P: {len(result['mismatches'])} cặp (cấu hình, câu).", "",
+           "## Ảnh hưởng thứ tự chạy", "", "```", json.dumps(result["order_effect"], indent=1), "```"]
+    return manifest, rows, result, "\n".join(md) + "\n"
+
+
 def build(path):
     manifest, rows = load(path)
+    if manifest.get("suite") == "drafter":
+        return build_drafter(manifest, rows)
     arms = manifest["arms"]
     pairs = SUITES[manifest.get("suite", "main")][1]
     from frontier_e2e_core import ARMS as FRONTIER_ARMS

@@ -62,7 +62,31 @@ PAIRS = (
     ("fuse_stop", "fixed2_stop"), ("roots_stop", "fixed2_stop"), ("fuse_qconf", "fixed2_qconf"),
     ("fixed2_qconf", "fixed2_stop"), ("fixed2_stop", "top4_budgeted_stop"),
     ("ouro4_hist", "fixed2_stop"), ("vanilla_sd", "fixed2_stop"))
-SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS)}
+# Drafter swap: same target and prompts, drafters with other call costs (same tokenizer as 1.5B).
+DRAFTERS = {"q05": ("Qwen/Qwen2.5-0.5B-Instruct", "cuda:0"), "q3": ("Qwen/Qwen2.5-3B-Instruct", "cuda:1")}
+DRAFTER_BASES = ("w32_backoff", "fuse_only", "fuse_static", "fuse_qconf", "fuse_stop", "fixed2", "fixed2_stop")
+DRAFTER_ARMS = ("target_ar",) + tuple(f"{d}:{b}" for d in DRAFTERS for b in DRAFTER_BASES)
+DRAFTER_PAIRS = tuple(pair for d in DRAFTERS for pair in (
+    (f"{d}:w32_backoff", f"{d}:fuse_only"), (f"{d}:fuse_only", f"{d}:fuse_stop"),
+    (f"{d}:fuse_static", f"{d}:fuse_stop"), (f"{d}:fuse_qconf", f"{d}:fuse_stop"),
+    (f"{d}:fuse_only", f"{d}:fixed2"), (f"{d}:fuse_stop", f"{d}:fixed2_stop"), (f"{d}:w32_backoff", f"{d}:fixed2_stop")))
+SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "drafter": (DRAFTER_ARMS, DRAFTER_PAIRS)}
+SUITE_PROMPTS = {"main": 200, "related": 200, "drafter": 100}
+GPU0_LAYERS = {"main": 18, "related": 18, "drafter": 20}
+
+
+def drafter_of(arm):
+    """'q05:fuse_stop' -> ('q05', 'fuse_stop'); arms without a prefix use the default 1.5B drafter."""
+    return tuple(arm.split(":", 1)) if ":" in arm else (None, arm)
+
+
+def register_drafter_arms():
+    """Give every drafter-prefixed arm its own entry (and so its own handoff state) in the core."""
+    from frontier_e2e_core import ARMS as CORE, BASE as CORE_BASE
+    for d in DRAFTERS:
+        for b in DRAFTER_BASES:
+            if b != CORE_BASE:
+                CORE.setdefault(f"{d}:{b}", CORE[b])
 STATE = "persistent_state.pkl"
 REST_SETUP = "rest_setup.json"
 COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "q_build_ms", "feedback_ms",
@@ -181,8 +205,8 @@ def write_results(out, manifest, rows, paired, finished=False):
                              exact_vs_target=sum(row["exact"][arm] for row in group), counts=counts)
         contrasts = {}
         pairs = SUITES[manifest.get("suite", "main")][1]
-        for base, arm in ([(REFERENCE, a) for a in manifest["arms"] if a != REFERENCE]
-                          + [(BASE, a) for a in manifest["arms"] if a not in (BASE, REFERENCE)] + list(pairs)):
+        bases = [(BASE, a) for a in manifest["arms"] if a not in (BASE, REFERENCE)] if BASE in manifest["arms"] else []
+        for base, arm in ([(REFERENCE, a) for a in manifest["arms"] if a != REFERENCE] + bases + list(pairs)):
             same = [r for r in group if r["runs"][base]["tokens"] == r["runs"][arm]["tokens"]]
             contrasts[f"{arm}_vs_{base}"] = dict(all=paired(group, base, arm), exact_only=paired(same, base, arm),
                                                  exact_count=len(same))
@@ -302,7 +326,7 @@ def atomic_bytes(path, data):
     tmp.replace(path)
 
 
-def make_infer(q, p, eos, limit, state, rest=None, measure=True):
+def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None):
     """One callable for every arm; all timings include prefill and are GPU-synchronised.
     `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm."""
     import torch
@@ -349,6 +373,11 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True):
             return target_only(p, prompt, eos, limit, state.recycling)
         if arm == "rest":
             return target_only(p, prompt, eos, limit, rest)
+        drafter, base = drafter_of(arm)
+        if drafter is not None:
+            from frontier_e2e_core import BASE as CORE_BASE
+            register_drafter_arms()
+            return run(drafters[drafter], p, list(prompt), bank, eos, limit, CORE_BASE if base == CORE_BASE else arm)
         return run(q, p, list(prompt), bank, eos, limit, arm)
 
     def infer(prompt, bank, arm, limit=limit):
@@ -371,6 +400,8 @@ def build_state(suite, p, data, seed_docs, suffix_build):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
+    if suite == "drafter":
+        return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
     return RunState(recycling=TokenRecyclingProposer(p.config.vocab_size),
@@ -436,9 +467,25 @@ def main():
              for name in (AR, TARGET)}
     tokenizer, identity = tokenizers(paths)
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
-    prompts = plan(tokenizer, lock["datasets"], excluded)
-    q = load_model(paths[AR], "cuda:1")
-    p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=18,
+    prompts = plan(tokenizer, lock["datasets"], excluded)[:SUITE_PROMPTS[args.suite]]
+    drafters, drafter_info = {}, {}
+    if args.suite == "drafter":
+        # Drafters replace the 1.5B model (which is not loaded); revisions are resolved and recorded.
+        for key, (name, device) in DRAFTERS.items():
+            path = snapshot_download(name, revision=lock.get("drafter_models", {}).get(name),
+                                     allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
+            from transformers import AutoTokenizer
+            if AutoTokenizer.from_pretrained(path).get_vocab() != tokenizer.get_vocab():
+                raise ValueError(f"{name} does not share the target tokenizer")
+            drafters[key] = load_model(path, device)
+            drafter_info[key] = dict(model=name, revision=Path(path).name, device=device,
+                                     layers=drafters[key].config.num_hidden_layers,
+                                     hidden=drafters[key].config.hidden_size)
+        q = None
+    else:
+        q = load_model(paths[AR], "cuda:1")
+    # 0.5B sits on cuda:0 and 3B on cuda:1, so the drafter suite moves two more target layers to cuda:0.
+    p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
                                               exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
     config = json.loads(CONFIG.read_text())
@@ -459,11 +506,15 @@ def main():
                              max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
                              assistant_confidence_threshold=.4)),
                      adaedl=ADAEDL)
+    if drafter_info:
+        extra["drafters"] = drafter_info
+        extra["drafter_protocol"] = ("pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and "
+                                     "hazard prior unchanged from the 1.5B drafter")
     manifest = json.loads(canonical(dict(
         revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
         prompts=prompts, prompt_config_sha256=sha256(CONFIG.read_bytes()).hexdigest(),
         historical_sha256=config["historical_sha256"],
-        settings={arm: asdict(FRONTIER_ARMS[arm]) for arm in arms if arm in FRONTIER_ARMS},
+        settings={arm: asdict(FRONTIER_ARMS[drafter_of(arm)[1]]) for arm in arms if drafter_of(arm)[1] in FRONTIER_ARMS},
         baselines=dict(target_ar="greedy P with KV cache, one token per call",
                        vanilla_sd="Q drafts 16 tokens one per call, P verifies the chain (rollout arm A)",
                        ouro4_reset=dict(gamma=4, level=LEVEL, window=WINDOW, pool="reset per prompt"),
@@ -491,7 +542,7 @@ def main():
                                              tokenize=True, add_generation_prompt=True)
         gold = decode_ar(p, warm, eos, 24)["token_ids"]
         warm_state = build_state(args.suite, p, data, docs, out/"suffix_build")
-        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False)
+        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters)
         report = {}
         for arm in arms:
             res = warm_infer(warm, seed_index(Index, data), arm, 24)
@@ -501,7 +552,7 @@ def main():
         HANDOFF.clear()
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
-        infer = make_infer(q, p, eos, args.max_new, state, rest)
+        infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters)
         rows, finished = evaluate(out, manifest, {arm: seed_index(Index, data) for arm in arms}, infer, paired,
                                   handoff=HANDOFF, state=state, diagnose=diagnose,
                                   deadline=started + 3600*args.hours)
