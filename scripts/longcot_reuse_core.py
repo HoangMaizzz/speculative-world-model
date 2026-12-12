@@ -23,10 +23,9 @@ NGRAMS = (8, 6, 4, 3, 2)      # longest match first
 CHUNK = 64                    # memory accounting unit (tokens)
 CANDIDATES = 64               # most recent matching occurrences considered per lookup
 DECAY_PER_1K = 0.97           # utility decay per 1,000 stream tokens
-TIME_STRIDE = 1 << 20         # stream time = rank * TIME_STRIDE + position
 
 
-def detect_loop(tokens, min_period=4, max_period=512, min_tail=128, min_repeats=3):
+def detect_loop(tokens, min_period=1, max_period=512, min_tail=128, min_repeats=3):
     """Return the shortest period p such that the trajectory ends in >= min_repeats copies of a p-token block.
 
     Greedy decoding of reasoning models sometimes degenerates into such loops; they inflate suffix reuse, so the
@@ -38,7 +37,7 @@ def detect_loop(tokens, min_period=4, max_period=512, min_tail=128, min_repeats=
         while i - p >= 0 and tokens[i] == tokens[i - p]:
             run += 1
             i -= 1
-        if run >= max(min_tail, (min_repeats - 1) * p):
+        if run + p >= max(min_tail, min_repeats * p):
             return dict(looped=True, period=p, loop_tokens=run + p, start=n - run - p)
     return dict(looped=False, period=None, loop_tokens=0, start=None)
 
@@ -64,13 +63,12 @@ class StreamIndex:
 
     def __init__(self, seqs, order):
         self.seqs = seqs
-        self.rank = {s: r for r, s in enumerate(order)}
+        self.offsets = {}
         self.table = {n: defaultdict(lambda: ([], [])) for n in NGRAMS}
+        base = 0
         for s in order:
             x = seqs[s]
-            base = self.rank[s] * TIME_STRIDE
-            if len(x) >= TIME_STRIDE:
-                raise ValueError("trajectory too long for the time encoding")
+            self.offsets[s] = base
             for e in range(1, len(x)):
                 for n in NGRAMS:
                     if e - n < 0:
@@ -78,9 +76,10 @@ class StreamIndex:
                     times, ends = self.table[n][tuple(x[e - n:e])]
                     times.append(base + e)
                     ends.append((s, e))
+            base += len(x)
 
     def time(self, seq, pos):
-        return self.rank[seq] * TIME_STRIDE + pos
+        return self.offsets[seq] + pos
 
 
 class Memory:
@@ -152,15 +151,13 @@ def lookup(index, memory, seq, t, own, mem_on, select, k, truth=None):
         times, ends = entry
         cut = bisect_left(times, now)
         found = []
-        i = cut - 1
-        while i >= 0 and len(found) < CANDIDATES:
+        for i in reversed(range(max(0, cut - CANDIDATES), cut)):
             s, e = ends[i]
-            i -= 1
             if s == seq:
                 if not own or e >= t:
                     continue
                 cont = x[e:min(e + DRAFT, t)]
-                chunk = None
+                origin = None
             else:
                 if not mem_on or not memory.holds((s, e // CHUNK)):
                     continue
@@ -170,9 +167,9 @@ def lookup(index, memory, seq, t, own, mem_on, select, k, truth=None):
                 while p < len(y) and len(cont) < DRAFT and memory.holds((s, p // CHUNK)):
                     cont.append(y[p])
                     p += 1
-                chunk = (s, e // CHUNK)
+                origin = (s, e)
             if cont:
-                found.append((tuple(cont), chunk, len(found)))
+                found.append((tuple(cont), origin, len(found)))
         if found:
             return rank(found, memory, select, k, x, t, now)
     return []
@@ -187,16 +184,20 @@ def rank(found, memory, select, k, truth, t, now):
             count[cont] += 1
         ordered = sorted(found, key=lambda f: (-count[f[0]], f[2]))
     elif select == "credit":
-        ordered = sorted(found, key=lambda f: (-(memory.utility(f[1], now) if f[1] else 0.0), f[2]))
+        def credit_key(item):
+            _, origin, recency = item
+            score = memory.utility((origin[0], origin[1] // CHUNK), now) if origin else 0.
+            return -score, recency
+        ordered = sorted(found, key=credit_key)
     elif select == "oracle":
         ordered = sorted(found, key=lambda f: (-lcp(f[0], truth, t), f[2]))
     else:
         raise ValueError(select)
     picked, seen = [], set()
-    for cont, chunk, _ in ordered:
+    for cont, origin, _ in ordered:
         if cont not in seen:
             seen.add(cont)
-            picked.append((cont, chunk))
+            picked.append((cont, origin))
             if len(picked) == k:
                 break
     return picked
@@ -218,12 +219,17 @@ def simulate(index, order, q_top1=None, *, use_q=True, k=4, select="recent", own
             a_q = q_chain(x, q, t) if q is not None else 0
             best = a_q
             if k > 0:
-                for cont, chunk in lookup(index, memory, seq, t, own, budget != 0, select, k):
+                for cont, origin in lookup(index, memory, seq, t, own, budget != 0, select, k):
                     a = lcp(cont, x, t)
-                    if chunk is not None:
-                        memory.credit(chunk, a, index.time(seq, t))
-                        if a > 0:
-                            uses[chunk].append(index.time(seq, t))
+                    if origin is not None and a > 0:
+                        source, start = origin
+                        end = start + a
+                        now = index.time(seq, t)
+                        for c in range(start // CHUNK, (end - 1) // CHUNK + 1):
+                            chunk = (source, c)
+                            inside = min(end, (c + 1) * CHUNK) - max(start, c * CHUNK)
+                            memory.credit(chunk, inside, now)
+                            uses[chunk].append(now)
                     if a > best:
                         best = a
                 if best > a_q:

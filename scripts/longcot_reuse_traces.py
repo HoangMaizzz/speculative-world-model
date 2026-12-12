@@ -14,6 +14,7 @@ import argparse
 import gc
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 from random import Random
 import sys
@@ -90,7 +91,8 @@ def restore(out, archive):
 
 
 def identity(manifest):
-    keys = ("protocol", "target", "drafter", "dataset", "max_new", "prompts", "instruction", "gpu0_layers")
+    keys = ("protocol", "source_revision", "target", "drafter", "dataset", "max_new", "smoke",
+            "prompts", "instruction", "gpu0_layers", "eos", "vocab_sha256")
     return {k: manifest[k] for k in keys}
 
 
@@ -130,7 +132,10 @@ def drafter_predictions(model, prompt, output, chunk=256):
     import torch
 
     with torch.inference_mode():
-        ids = torch.tensor([list(prompt) + list(output[:-1])], device=model.device)
+        sequence = list(prompt) + list(output)
+        if not prompt or not output or min(sequence) < 0 or max(sequence) >= model.config.vocab_size:
+            raise ValueError("Trajectory is empty or contains a token outside the drafter vocabulary")
+        ids = torch.tensor([sequence[:-1]], device=model.device)
         hidden = model.model(input_ids=ids, use_cache=False).last_hidden_state[0, len(prompt) - 1:]
         truth = torch.tensor(output, device=model.device)
         top1, logp, rank, top4 = [], [], [], []
@@ -162,6 +167,10 @@ def main():
     parser.add_argument("--target-revision")
     parser.add_argument("--drafter-revision")
     args = parser.parse_args()
+    if not 1 <= args.max_new <= 4096:
+        parser.error("--max-new must be between 1 and 4096")
+    if not math.isfinite(args.hours) or args.hours <= 0:
+        parser.error("--hours must be positive and finite")
     started = perf_counter()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
@@ -200,13 +209,14 @@ def main():
                     target=dict(name=TARGET, revision=target_rev), drafter=dict(name=DRAFTER, revision=drafter_rev),
                     dataset=dict(name=DATASET, revision=lock["datasets"][DATASET]), max_new=max_new,
                     instruction=INSTRUCTION, gpu0_layers=GPU0_LAYERS, eos=eos, vocab_sha256=vocab_hash,
-                    torch=torch.__version__, gpus=[torch.cuda.get_device_name(i) for i in (0, 1)],
+                    torch=torch.__version__, gpus=[torch.cuda.get_device_name(i) for i in (0, 1)], smoke=args.smoke,
                     prompts=[dict(id=p["id"], level=p["level"], subject=p["subject"],
                                   prompt_sha256=sha256(json.dumps(p["prompt_tokens"]).encode()).hexdigest())
                              for p in prompts], finished=False)
     if old is not None and identity(old) != identity(manifest):
         raise ValueError("The output folder holds a different configuration; use a new --output")
     (out/"manifest.json").write_text(json.dumps(manifest, indent=1))
+    pack(out)
     traces = {r["id"]: r for r in read_jsonl(out/"traces.jsonl")}
     budget = args.hours * 3600
 
@@ -215,10 +225,6 @@ def main():
     if todo:
         model, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS,
                                                       exclude_inter_gpu_transfer_time=False))
-        with torch.inference_mode():
-            probe = model(torch.tensor([todo[0]["prompt_tokens"]], device=model.device), logits_to_keep=1).logits
-        if not torch.isfinite(probe).all():
-            raise FloatingPointError("Non-finite target logits in FP16; stop and report")
         spent = []
         for p in todo:
             elapsed = perf_counter() - started
@@ -230,7 +236,7 @@ def main():
                 break
             t0 = perf_counter()
             with torch.inference_mode():
-                result = decode_ar(model, p["prompt_tokens"], set(eos), max_new)
+                result = decode_ar(model, p["prompt_tokens"], set(eos), max_new, check_finite=True)
             seconds = perf_counter() - t0
             tokens = result["token_ids"]
             record = dict(id=p["id"], level=p["level"], subject=p["subject"], prompt_tokens=p["prompt_tokens"],
@@ -247,10 +253,16 @@ def main():
         gc.collect()
         torch.cuda.empty_cache()
 
-    predicted = {r["id"] for r in read_jsonl(out/"drafter.jsonl")}
+    predicted = {r["id"]: r for r in read_jsonl(out/"drafter.jsonl")}
     pending = [traces[p["id"]] for p in prompts if p["id"] in traces and p["id"] not in predicted]
     if pending:
-        drafter, precision = load_model(paths[DRAFTER], "cuda:0"), "fp16"
+        def load_fp32_drafter():
+            from transformers import AutoModelForCausalLM
+            return AutoModelForCausalLM.from_pretrained(paths[DRAFTER], local_files_only=True,
+                                                       torch_dtype=torch.float32, device_map={"": "cuda:0"}).eval()
+
+        precision = "fp32" if any(r.get("precision") == "fp32" for r in predicted.values()) else "fp16"
+        drafter = load_fp32_drafter() if precision == "fp32" else load_model(paths[DRAFTER], "cuda:0")
         for record in pending:
             try:
                 preds = drafter_predictions(drafter, record["prompt_tokens"], record["output_tokens"])
@@ -259,23 +271,22 @@ def main():
                     raise
                 # Keep the trace usable: redo this and later prompts in FP32 and record the precision.
                 print("Non-finite FP16 drafter logits: reloading the drafter in FP32", flush=True)
-                from transformers import AutoModelForCausalLM
                 del drafter
                 gc.collect()
                 torch.cuda.empty_cache()
-                drafter = AutoModelForCausalLM.from_pretrained(paths[DRAFTER], local_files_only=True,
-                                                               torch_dtype=torch.float32,
-                                                               device_map={"": "cuda:0"}).eval()
+                drafter = load_fp32_drafter()
                 precision = "fp32"
                 preds = drafter_predictions(drafter, record["prompt_tokens"], record["output_tokens"])
-            append_jsonl(out/"drafter.jsonl", dict(id=record["id"], precision=precision, **preds))
+            result = dict(id=record["id"], precision=precision, **preds)
+            append_jsonl(out/"drafter.jsonl", result)
+            predicted[record["id"]] = result
             pack(out)
             agree = sum(a == b for a, b in zip(preds["q_top1"], record["output_tokens"])) / len(preds["q_top1"])
             print(f"drafter {record['id']}: top-1 agreement {agree:.3f}", flush=True)
         del drafter
         gc.collect()
         torch.cuda.empty_cache()
-    manifest["finished"] = all(p["id"] in traces for p in prompts)
+    manifest["finished"] = all(p["id"] in traces and p["id"] in predicted for p in prompts)
     (out/"manifest.json").write_text(json.dumps(manifest, indent=1))
     pack(out)
     print(out/ARCHIVE, flush=True)

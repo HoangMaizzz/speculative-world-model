@@ -31,7 +31,9 @@ Nguồn suffix là khớp n-gram dài nhất (8, 6, 4, 3, 2), lấy từ hai ch�
 - lịch sử của chính quỹ đạo: luôn dùng được, kiểu prompt lookup, không tính vào ngân sách;
 - kho các quỹ đạo đã xong: tính theo khối 64 token, có ngân sách.
 
-Mỗi lần tra cứu xét tối đa 64 lần xuất hiện gần nhất.
+Với mỗi độ dài n-gram, lookup xét tối đa 64 lần xuất hiện gần nhất rồi lọc theo các khối còn trong kho.
+Điểm tín dụng suy giảm theo số token thực đã đi qua. Nếu phần khớp đi qua ranh giới khối, mỗi khối nhận
+tín dụng cho số token khớp thuộc khối đó.
 
 | Nhóm cấu hình | Biến thể |
 |---|---|
@@ -40,8 +42,7 @@ Mỗi lần tra cứu xét tối đa 64 lần xuất hiện gần nhất.
 | Dung lượng (`recent`, k = 4) | Ngân sách 512 đến 16384 token × xóa theo FIFO, LRU, tiện ích, Belady (biết trước thời điểm dùng lại, lấy từ lần chạy không giới hạn) |
 
 Phát lại trên 4 thứ tự luồng: thứ tự đã lập kế hoạch và 3 hoán vị có seed. Quỹ đạo kết thúc bằng vòng lặp greedy
-(đuôi tuần hoàn ≥ 3 lần lặp và ≥ 128 token) được báo riêng và **bị loại khỏi quyết định**, vì chúng thổi phồng tái
-sử dụng.
+(đuôi tuần hoàn ≥ 3 lần lặp và ≥ 128 token) được báo riêng và **bị loại khỏi replay và kho suffix dùng để quyết định**.
 
 ## Quyết định (đăng ký trước, tính trên trung bình các thứ tự)
 
@@ -56,6 +57,7 @@ sử dụng.
 hướng suffix/bộ nhớ.
 
 Báo cáo ghi kết quả từng thứ tự. Nếu các thứ tự không cùng kết luận, báo là không chắc chắn, không chọn thứ tự có lợi.
+Smoke và checkpoint chưa đủ số câu tạo báo cáo tạm thời. Chỉ lần chạy đầy đủ với bốn thứ tự mới kết luận GO/NO-GO.
 
 ## Giới hạn đã biết
 

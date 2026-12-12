@@ -38,8 +38,9 @@ def draft_once(model, prefix, block_size, mask_id):
 class CachedTarget:
     """Keep the accepted Qwen KV prefix and process the correction on the next call."""
 
-    def __init__(self, model, prompt):
+    def __init__(self, model, prompt, *, check_finite=False):
         self.model = model
+        self.check_finite = check_finite
         self.cache = None
         self.next_token = self.forward(prompt)[-1]
         self.pending = []
@@ -50,6 +51,8 @@ class CachedTarget:
         ids = torch.tensor([tokens], device=self.model.device)
         result = self.model(ids, past_key_values=self.cache, use_cache=True,
                             logits_to_keep=len(tokens) if self.cache is not None else 1)
+        if self.check_finite and not torch.isfinite(result.logits).all():
+            raise FloatingPointError("Non-finite target logits in FP16")
         self.cache = result.past_key_values
         return result.logits[0].argmax(dim=-1).tolist()
 
@@ -68,9 +71,9 @@ class CachedTarget:
         return decision
 
 
-def decode_ar(model, prompt, eos, limit):
+def decode_ar(model, prompt, eos, limit, *, check_finite=False):
     start = perf_counter()
-    target = CachedTarget(model, prompt)
+    target = CachedTarget(model, prompt, check_finite=check_finite)
     tokens = [target.next_token]
     while len(tokens) < limit and tokens[-1] not in eos:
         tokens.extend(target.forward(tokens[-1:]))

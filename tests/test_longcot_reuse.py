@@ -38,6 +38,10 @@ class LoopTest(unittest.TestCase):
     def test_no_loop_in_random_text(self):
         self.assertFalse(core.detect_loop(markov(2, 2000, vocab=200))["looped"])
 
+    def test_recognizes_a_loop_at_the_tail_threshold(self):
+        self.assertEqual(core.detect_loop([11, 12] * 64),
+                         dict(looped=True, period=2, loop_tokens=128, start=0))
+
 
 class ReplayTest(unittest.TestCase):
     def test_q_chain_stops_at_first_disagreement(self):
@@ -107,6 +111,24 @@ class ReplayTest(unittest.TestCase):
         self.assertFalse(memory.holds(("a", 0)))
         self.assertTrue(memory.holds(("b", 0)))
 
+    def test_memory_uses_token_time_and_caps_occurrence_scans(self):
+        seqs = {"old": [1, 2, 3, 4], "recent": [1, 2] * 100, "next": [1, 2, 4]}
+        index = core.StreamIndex(seqs, list(seqs))
+        self.assertEqual(index.time("next", 2), 206)
+        memory = core.Memory(budget=4, evict="fifo")
+        memory.insert("old", 4, index.time("old", 4))
+        memory.credit(("old", 0), 1, index.time("old", 4))
+        self.assertAlmostEqual(memory.utility(("old", 0), index.time("next", 2)), .97 ** .202)
+        self.assertEqual(core.lookup(index, memory, "next", 2, True, True, "recent", 4), [])
+
+    def test_reuse_credits_every_chunk_of_the_accepted_prefix(self):
+        x = list(range(90))
+        seqs = {"old": x, "next": [61, 62, 63, 64, 65, 66]}
+        index = core.StreamIndex(seqs, list(seqs))
+        _, uses, _ = core.simulate(index, list(seqs), use_q=False, k=1)
+        self.assertIn(index.time("next", 2), uses[("old", 0)])
+        self.assertIn(index.time("next", 2), uses[("old", 1)])
+
 
 class DecisionTest(unittest.TestCase):
     def metrics(self, q=2.0, hybrid=2.5, fifo=2.2, belady=2.4, oracle=2.6):
@@ -144,14 +166,15 @@ class PlanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp)/"a", Path(tmp)/"b"
             a.mkdir(); b.mkdir()
-            manifest = dict(protocol="p", target={}, drafter={}, dataset={}, max_new=8, prompts=[],
-                            instruction="i", gpu0_layers=14, finished=False)
+            manifest = dict(protocol="p", source_revision="r", target={}, drafter={}, dataset={}, max_new=8, prompts=[],
+                            instruction="i", gpu0_layers=14, eos=[1], vocab_sha256="v", smoke=False, finished=False)
             (a/"manifest.json").write_text(json.dumps(manifest))
             (a/"traces.jsonl").write_text('{"id": "x"}\n')
             pack(a)
             restore(b, a/"longcot_reuse_traces.zip")
             self.assertEqual((b/"traces.jsonl").read_text(), '{"id": "x"}\n')
             self.assertEqual(identity(manifest), identity(dict(manifest, finished=True)))
+            self.assertNotEqual(identity(manifest), identity(dict(manifest, source_revision="other")))
 
 
 class EndToEndTest(unittest.TestCase):
@@ -165,7 +188,11 @@ class EndToEndTest(unittest.TestCase):
             q = [t if rng.random() < 0.7 else -1 for t in x]
             traces.append(dict(id=i, level=5, subject="s", prompt_tokens=[1, 2], output_tokens=x, hit_eos=True))
             drafter.append(dict(id=i, q_top1=q))
-        manifest = dict(protocol="longcot-reuse-v1", target=dict(name="t", revision="0" * 40),
+        ids.append("math500:loop")
+        loop = [1, 2] * 128
+        traces.append(dict(id=ids[-1], output_tokens=loop, hit_eos=False))
+        drafter.append(dict(id=ids[-1], q_top1=loop))
+        manifest = dict(protocol="longcot-reuse-v1", finished=True, target=dict(name="t", revision="0" * 40),
                         drafter=dict(name="d", revision="1" * 40), max_new=4096,
                         prompts=[dict(id=i) for i in ids])
         with tempfile.TemporaryDirectory() as tmp:
@@ -176,15 +203,32 @@ class EndToEndTest(unittest.TestCase):
                 z.writestr("drafter.jsonl", "\n".join(json.dumps(d) for d in drafter))
             out = Path(tmp)/"out"
             subprocess.run([sys.executable, str(ROOT/"scripts/longcot_reuse_analysis.py"), str(archive),
-                            "--output", str(out), "--orders", "2"], check=True, capture_output=True,
+                            "--output", str(out), "--orders", "4"], check=True, capture_output=True,
                            cwd=ROOT/"scripts")
             summary = json.loads((out/"longcot_reuse_summary.json").read_text())
-            self.assertIn(summary["decision"]["go"], (True, False))
-            self.assertEqual(len(summary["per_order_decision"]), 2)
+            self.assertIn(summary["decision"]["go"], (True, False, None))
+            self.assertEqual(len(summary["per_order_decision"]), 4)
+            self.assertEqual(summary["usable"], 4)
+            self.assertIn("math500:loop", summary["loops"])
             m = summary["mean_metrics"]
             self.assertGreaterEqual(m["selection"]["oracle"], m["selection"]["recent"] - 1e-9)
             self.assertGreaterEqual(m["hybrid_unbounded_recent_k4"], m["q_only"] - 1e-9)
             self.assertTrue((out/"longcot_reuse_report.md").read_text().startswith("# Long-CoT"))
+
+    def test_empty_and_smoke_checkpoints_do_not_issue_a_verdict(self):
+        manifest = dict(protocol="longcot-reuse-v1", target=dict(name="t", revision="0" * 40),
+                        drafter=dict(name="d", revision="1" * 40), max_new=256, prompts=[dict(id="p")])
+        with tempfile.TemporaryDirectory() as tmp:
+            for smoke, verdict in ((False, "PARTIAL"), (True, "SMOKE")):
+                archive = Path(tmp)/"checkpoint.zip"
+                with ZipFile(archive, "w") as z:
+                    z.writestr("manifest.json", json.dumps(dict(manifest, finished=smoke, smoke=smoke)))
+                out = Path(tmp)/verdict
+                subprocess.run([sys.executable, str(ROOT/"scripts/longcot_reuse_analysis.py"), str(archive),
+                                "--output", str(out)], check=True, capture_output=True, cwd=ROOT/"scripts")
+                summary = json.loads((out/"longcot_reuse_summary.json").read_text())
+                self.assertEqual(summary["verdict"], verdict)
+                self.assertIsNone(summary["decision"])
 
 
 if __name__ == "__main__":

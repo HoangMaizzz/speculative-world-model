@@ -8,7 +8,7 @@ HOURS = 9       # ước tính ~2,5 giờ sinh cho 40 câu × tối đa 4096 tok
 MAX_NEW = 4096
 SMOKE = False   # True: 2 câu × 256 token để kiểm tra môi trường trước
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/claude/longcot-reuse"  # đổi nếu bạn push dưới tên khác
+REF = "refs/heads/codex/longcot-reuse"
 
 checkpoint = Path(RESUME).resolve() if RESUME else None
 if checkpoint is not None and not checkpoint.is_file():

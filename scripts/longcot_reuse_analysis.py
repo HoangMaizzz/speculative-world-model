@@ -31,14 +31,15 @@ def read_jsonl(raw):
 
 def load(path):
     path = Path(path)
+    names = ("manifest.json", "traces.jsonl", "drafter.jsonl")
     if path.is_dir():
-        get = lambda name: (path/name).read_text(encoding="utf-8")
+        raw = {name: (path/name).read_text(encoding="utf-8") for name in names if (path/name).is_file()}
     else:
-        archive = ZipFile(path)
-        get = lambda name: archive.read(name).decode("utf-8")
-    manifest = json.loads(get("manifest.json"))
-    traces = {r["id"]: r for r in read_jsonl(get("traces.jsonl"))}
-    drafter = {r["id"]: r for r in read_jsonl(get("drafter.jsonl"))}
+        with ZipFile(path) as archive:
+            raw = {name: archive.read(name).decode("utf-8") for name in names if name in archive.namelist()}
+    manifest = json.loads(raw["manifest.json"])
+    traces = {r["id"]: r for r in read_jsonl(raw.get("traces.jsonl", ""))}
+    drafter = {r["id"]: r for r in read_jsonl(raw.get("drafter.jsonl", ""))}
     return manifest, traces, drafter
 
 
@@ -53,13 +54,13 @@ def stream_orders(ids, count):
     return orders
 
 
-def run_order(seqs, q_top1, order, clean, log):
+def run_order(seqs, q_top1, order, log):
     index = StreamIndex(seqs, order)
     m, rows = {}, []
 
     def go(name, **kw):
         started = perf_counter()
-        result, uses, _ = simulate(index, order, q_top1, seqs_mask=clean, **kw)
+        result, uses, _ = simulate(index, order, q_top1, **kw)
         rows.append(dict(config=name, **{k: v for k, v in kw.items() if k != "future"},
                          tokens_per_step=result["tokens_per_step"], steps=result["steps"],
                          suffix_win_steps=result["suffix_win_steps"], seconds=round(perf_counter() - started, 1)))
@@ -110,10 +111,10 @@ def describe(manifest, traces, drafter, loops):
     for i in traces:
         p = drafter[i].get("precision", "fp16")
         precision[p] = precision.get(p, 0) + 1
-    return dict(trajectories=len(traces), tokens=sum(lengths), mean_length=mean(lengths),
-                max_length=max(lengths), hit_eos=eos, truncated=len(traces) - eos,
+    return dict(trajectories=len(traces), tokens=sum(lengths), mean_length=mean(lengths) if lengths else 0,
+                max_length=max(lengths, default=0), hit_eos=eos, truncated=len(traces) - eos,
                 looped=sum(l["looped"] for l in loops.values()),
-                q_top1_agreement=mean(agree), drafter_precision=precision,
+                q_top1_agreement=mean(agree) if agree else 0, drafter_precision=precision,
                 target=manifest.get("target"), drafter=manifest.get("drafter"), max_new=manifest.get("max_new"))
 
 
@@ -125,8 +126,14 @@ def report(summary):
              f"@ {s['drafter']['revision'][:12]}, max_new {s['max_new']}.",
              f"{s['trajectories']} trajectories, {s['tokens']} output tokens (mean {s['mean_length']:.0f}, "
              f"max {s['max_length']}); EOS reached {s['hit_eos']}, truncated {s['truncated']}; "
-             f"ending in a greedy loop {s['looped']} (excluded from the decision). "
+             f"ending in a greedy loop {s['looped']} (excluded from replay and the suffix store). "
              f"Q top-1 agreement with the target: {s['q_top1_agreement']:.3f}.", "",
+             f"Trajectories with drafter predictions: {s['trajectories']}/{summary['planned']}. "
+             f"Usable for replay: {summary['usable']}. Verdict: **{summary['verdict']}**.",
+             summary["status_detail"], ""]
+    if m is None:
+        return "\n".join(lines) + "\n"
+    lines += [
              f"Stream orders: {summary['orders']}. Values are committed tokens per verification step "
              "(mean over orders, non-looped trajectories).", "",
              "| Configuration | tok/step |", "|---|---|",
@@ -141,6 +148,8 @@ def report(summary):
               "|---|" + "---|" * len(EVICTIONS)]
     for budget, row in m["capacity"].items():
         lines.append(f"| {budget} | " + " | ".join(f"{row[e]:.3f}" for e in EVICTIONS) + " |")
+    if d is None:
+        return "\n".join(lines) + "\n"
     lines += ["", "## Pre-registered decision", "",
               f"- G1 reuse gain (Q + suffix, unbounded, recent, k=4 vs Q only): {d['G1_reuse_gain']:+.3%} "
               f"(needs >= {THRESHOLDS['reuse']:.0%}) -> {'PASS' if d['passed']['G1'] else 'FAIL'}",
@@ -152,7 +161,7 @@ def report(summary):
                      f"best online/FIFO {c['online_gap']:+.2%}")
     lines += [f"- G2b selection gap (oracle vs best heuristic, k=4): {d['G2b_selection_gap']:+.3%} "
               f"(needs >= {THRESHOLDS['selection']:.0%}) -> {'PASS' if d['passed']['G2b'] else 'FAIL'}", "",
-              f"**Verdict: {'GO' if d['go'] else 'NO-GO'}** (GO = G1 and (G2a or G2b)).", "",
+              f"**Verdict: {summary['verdict']}** (GO = G1 and (G2a or G2b), with agreement across orders).", "",
               "Per-order decisions: " + ", ".join(('GO' if o['go'] else 'NO-GO') for o in summary["per_order_decision"]),
               "", f"Memory unit: {CHUNK}-token chunks of finished trajectories. The trajectory's own history is always "
               "usable (prompt-lookup style) and is not counted in the budget."]
@@ -165,39 +174,57 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--orders", type=int, default=4)
     args = parser.parse_args()
+    if args.orders < 1:
+        parser.error("--orders must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
     manifest, traces, drafter = load(args.traces)
     ids = [p["id"] for p in manifest["prompts"] if p["id"] in traces and p["id"] in drafter]
-    if len(ids) < 2:
-        raise SystemExit("Need at least two trajectories with drafter predictions")
     seqs = {i: traces[i]["output_tokens"] for i in ids}
     q_top1 = {i: drafter[i]["q_top1"] for i in ids}
     for i in ids:
         if len(q_top1[i]) != len(seqs[i]):
             raise ValueError(f"{i}: drafter predictions do not cover the trajectory")
     loops = {i: detect_loop(seqs[i]) for i in ids}
-    clean = {i for i in ids if not loops[i]["looped"]}
-    if len(clean) < 2:
-        raise SystemExit("Fewer than two trajectories without a repetition loop; inspect the traces")
+    clean = [i for i in ids if len(seqs[i]) > 1 and not loops[i]["looped"]]
     log = lambda text: print(text, flush=True)
     per_order, rows = [], []
-    for n, order in enumerate(stream_orders(ids, args.orders)):
-        log(f"order {n}")
-        m, r = run_order(seqs, q_top1, order, clean, log)
-        per_order.append(m)
-        rows += [dict(order=n, **row) for row in r]
-    mean_metrics = average(per_order)
+    if len(clean) >= 2:
+        for n, order in enumerate(stream_orders(clean, args.orders)):
+            log(f"order {n}")
+            m, r = run_order(seqs, q_top1, order, log)
+            per_order.append(m)
+            rows += [dict(order=n, **row) for row in r]
+    mean_metrics = average(per_order) if per_order else None
+    planned = len(manifest["prompts"])
+    decision, per_order_decision = None, []
+    if manifest.get("smoke", False):
+        verdict, detail = "SMOKE", "Smoke run. The pre-registered decision requires the full run."
+    elif not manifest.get("finished", False) or len(ids) != planned:
+        verdict, detail = "PARTIAL", "Checkpoint results are provisional until all planned trajectories are ready."
+    elif mean_metrics is None:
+        verdict, detail = "INCONCLUSIVE", "Fewer than two usable trajectories after filtering."
+    elif args.orders != 4:
+        verdict, detail = "EXPLORATORY", "The pre-registered decision uses four stream orders."
+    else:
+        decision = decide(mean_metrics, THRESHOLDS)
+        per_order_decision = [decide(m, THRESHOLDS) for m in per_order]
+        if len({d["go"] for d in per_order_decision}) != 1:
+            decision["mean_go"], decision["go"] = decision["go"], None
+            verdict, detail = "INCONCLUSIVE", "The stream orders disagree."
+        else:
+            verdict = "GO" if decision["go"] else "NO-GO"
+            detail = "Decision evaluated on the complete run."
     summary = dict(protocol="longcot-reuse-v1", thresholds=THRESHOLDS, orders=args.orders,
+                   planned=planned, usable=len(clean), verdict=verdict, status_detail=detail,
                    data=describe(manifest, {i: traces[i] for i in ids}, drafter, loops),
                    loops={i: loops[i] for i in ids if loops[i]["looped"]},
                    mean_metrics=mean_metrics, per_order=per_order,
-                   per_order_decision=[decide(m, THRESHOLDS) for m in per_order],
-                   decision=decide(mean_metrics, THRESHOLDS))
+                   per_order_decision=per_order_decision, decision=decision)
     text = report(summary)
-    (args.output/"longcot_reuse_summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    (args.output/"longcot_reuse_summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False))
     (args.output/"longcot_reuse_report.md").write_text(text, encoding="utf-8")
     buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=sorted({k for row in rows for k in row}))
+    writer = csv.DictWriter(buffer, fieldnames=sorted({k for row in rows for k in row}) or ["order", "config"])
     writer.writeheader()
     writer.writerows(rows)
     (args.output/"longcot_reuse_runs.csv").write_text(buffer.getvalue())
