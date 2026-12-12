@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchmark_full_eval as E
 from benchmark_dllm_ar32 import decode_ar
 import frontier_e2e_core as F
-from full_eval_report import build, build_drafter, ratio_ci, tables
+from full_eval_report import build, build_drafter, build_tau, ratio_ci, tables
 from ouroboros_reference.cache_engine import CacheEngine
 from retrieval_ouro_report import paired
 from test_frontier_e2e import model
@@ -503,3 +503,115 @@ class DrafterSuiteTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThresholdStudyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        torch.set_num_threads(1)
+
+    def test_suite_layout(self):
+        arms, pairs = E.SUITES[E.TAU_SUITE]
+        self.assertEqual(len(arms), 25)
+        self.assertEqual(E.SUITE_CONFIG[E.TAU_SUITE], E.DRAFTER_CONFIG)
+        self.assertEqual(E.PROMPTS_PER_DOMAIN[E.TAU_SUITE], 50)
+        self.assertEqual(E.GPU0_LAYERS[E.TAU_SUITE], 16)
+        self.assertIn(E.TAU_SUITE, E.MODEL_SUITES)
+        self.assertTrue(all(a in arms and b in arms for a, b in pairs))
+        self.assertEqual({F.ARMS[b].stop_tau for b in E.TAU_STATIC}, set(E.TAU_STATIC.values()))
+        self.assertEqual(F.ARMS["fuse_full"].stop, "cost_full")
+        # existing suites keep their arms, so their checkpoints stay resumable
+        self.assertEqual(len(E.SUITES["drafter"][0]), 21)
+        self.assertEqual(E.GPU0_LAYERS["main"], 18)
+        for slot in zip(*[E.arm_order(i, arms) for i in range(100)], strict=True):
+            counts = Counter(slot)
+            self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+
+    def test_cost_full_charges_verify_time_and_learns_its_slope(self):
+        h = F.Handoff(mode="cost_full")
+        self.assertEqual(h.b_p, F.B_P_PRIOR)
+        for i in range(80):
+            drafted = 2 + i % 14
+            h.observe_round(common=drafted, drafted=drafted, emitted=drafted + 1, round_ms=200., verify_ms=60. + 2.5 * drafted)
+        self.assertAlmostEqual(h.b_p, 2.5, places=3)
+        h.survival, h.ybar, h.rate, h.q_ms = .6, 2.5, .04, 35.
+        cost = F.Handoff(mode="cost").load(dict(h.state(), mode="cost"))
+        self.assertTrue(cost.keep_drafting())             # .6 * 2.5 = 1.5 >= .04 * 35 = 1.4
+        self.assertFalse(h.keep_drafting())               # 1.5 < .04 * (35 + 2.5 * 2.5) = 1.65
+        again = F.Handoff().load(h.state())
+        self.assertEqual((again.mode, again.b_p, again.reg), ("cost_full", h.b_p, h.reg))
+        self.assertNotIn("b_p", F.Handoff(mode="cost").state())   # other modes keep their saved state unchanged
+
+    def test_threshold_arms_are_lossless(self):
+        p = model(3)
+        drafters = {"q05": model(5), "q15": model(7), "q3": model(9)}
+        ids = [5, 8, 6, 9, 5, 8, 6, 9]
+        infer = E.make_infer(None, p, {47}, 32, E.RunState(), measure=False, drafters=drafters)
+        F.HANDOFF.clear()
+        with torch.inference_mode():
+            gold = decode_ar(p, ids, {47}, 32)["token_ids"]
+            for arm in E.TAU_ARMS:
+                corpus = F.Index()
+                corpus.append([], gold * 2 + ids)
+                with self.subTest(arm=arm):
+                    self.assertEqual(infer(ids, corpus, arm)["tokens"], gold)
+        self.assertEqual(F.HANDOFF["q3:fuse_full"].mode, "cost_full")
+        self.assertEqual(F.HANDOFF["q05:fuse_t85"].tau, .85)
+        self.assertIsNot(F.HANDOFF["q05:fixed2_full"], F.HANDOFF["q3:fixed2_full"])
+
+    def test_report_scores_the_predictions(self):
+        arms = list(E.TAU_ARMS)
+        curve = {"q05": {"fuse_t40": .97, "fuse_static": 1., "fuse_t70": .99, "fuse_t85": .96},
+                 "q15": {"fuse_t40": .96, "fuse_static": 1., "fuse_t70": 1.02, "fuse_t85": 1.},
+                 "q3": {"fuse_t40": .94, "fuse_static": 1., "fuse_t70": 1.03, "fuse_t85": 1.04}}
+
+        def speed(d, b):
+            full = max(curve[d].values())
+            return {**curve[d], "fuse_full": full, "fuse_stop": full / 1.03, "fixed2_stop": full / 1.03 * 1.05,
+                    "fixed2_full": full * 1.06}[b]
+
+        def counts(arm, i):
+            d, b = E.drafter_of(arm)
+            if d is None:
+                return dict(wall_ms=9000. + i, rounds=10, accepted=0)
+            s = speed(d, b)
+            calls, nodes, rounds = 40. + i, 300. + 7 * (i % 4), 12 + i % 3
+            tokens = (8 + i % 4) * rounds
+            q, v = 30. * calls + .1 * nodes, 60. * rounds + 1.7 * tokens
+            hedge = b.startswith("fixed2")
+            return dict(wall_ms=(q + v + 150) / s, draft_ms=q, verify_ms=v, rounds=rounds, draft_forwards=calls,
+                        q_fill_calls=0, q_candidate_nodes=nodes, draft_tokens=tokens,
+                        verifier_branch_nodes=8 * rounds if hedge else 0, p_branch_wins=4 if hedge else 0,
+                        p_branch_extra_committed=6 if hedge else 0, accepted=tokens // 2)
+
+        rows = []
+        for i in range(12):
+            domain = "math500" if i % 2 == 0 else "gsm8k"
+            runs = {a: dict(tokens=list(range(40)), counts=counts(a, i), rounds=[]) for a in arms}
+            rows.append(dict(id=f"{domain}:{i}", dataset=domain, index=i, order=arms, runs=runs,
+                             exact={a: True for a in arms}, mismatch={}))
+        manifest = dict(revision="t" * 40, suite=E.TAU_SUITE, arms=arms, prompts=[r["id"] for r in rows])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"r.zip"
+            with ZipFile(path, "w") as zf:
+                zf.writestr("manifest.json", json.dumps(manifest))
+                for r in rows:
+                    zf.writestr(f"rows/{r['index']:04d}.json", json.dumps(r))
+            _, _, result, md = build(path)
+        self.assertEqual(result["suite"], E.TAU_SUITE)
+        D = result["drafters"]
+        self.assertEqual([D[d]["best_tau"] for d in ("q05", "q15", "q3")], [.55, .70, .85])
+        self.assertAlmostEqual(result["pooled_full_vs_stop"]["value"], 1.03, places=3)
+        for key in ("T1", "T2", "T4", "T5"):
+            self.assertEqual(result["predictions"][key], "đạt", key)
+        self.assertIn(result["predictions"]["T3"], ("đạt", "không đạt"))
+        tq = D["q15"]["tau"]
+        self.assertAlmostEqual(tq["ms_per_q_call"], 30., places=1)
+        self.assertAlmostEqual(tq["ms_per_draft_token"], 1.7, places=2)
+        self.assertGreater(tq["tau_full"], tq["tau_q_only"])
+        self.assertAlmostEqual(D["q3"]["hedge_full"]["speedup"], 1.06, places=3)
+        self.assertIn("## Quét ngưỡng", md)
+        self.assertIn("arms_all.csv", tables(result))
+        _, _, partial, partial_md = build_tau(manifest, rows[:3])
+        self.assertEqual(set(partial["predictions"].values()), {"chưa đủ dữ liệu"})
+        self.assertIn("sau khi hoàn thành đủ", partial_md)

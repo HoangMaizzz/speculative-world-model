@@ -14,7 +14,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 
-from benchmark_full_eval import BASE, DRAFTER_BASES, DRAFTERS, DRAFTER_SUITES, METHOD, REFERENCE, SUITES
+from benchmark_full_eval import (BASE, DRAFTER_BASES, DRAFTERS, DRAFTER_SUITES, METHOD, REFERENCE, SUITES, TAU_STATIC,
+                                 TAU_SUITE)
 
 DOMAINS = ("math500", "gsm8k")
 LABELS = {
@@ -339,8 +340,164 @@ def build_drafter(manifest, rows):
     return manifest, rows, result, "\n".join(md) + "\n"
 
 
+# P's cost per extra branch node from the 200-prompt cost fit (static arms carry no branch nodes to refit it).
+BRANCH_NODE_MS = .35
+# Pre-registered in docs/DRAFTER_TAU_PREDICTIONS.vi.md before the drafter-tau run.
+TAU_PREDICTIONS = (
+    ("T1", "Quy tắc cost_full (tính cả chi phí P theo token) nhanh hơn cost hiện tại: gộp ba drafter, CI 95% nằm trên 1"),
+    ("T2", "Ngưỡng cố định tốt nhất trong {0,40; 0,55; 0,70; 0,85} dịch sang phải theo chi phí drafter "
+           "(0.5B ≤ 1.5B ≤ 3B), và với 3B là 0,70 trở lên"),
+    ("T3", "τ* tính từ λ, C_Q, ȳ và chi phí P theo token chỉ đúng đỉnh: ngưỡng lưới gần τ* nhất chậm hơn "
+           "ngưỡng tốt nhất không quá 1%, cả ba drafter"),
+    ("T4", "cost_full tự thích nghi đạt ít nhất 99% tốc độ của ngưỡng cố định tốt nhất (chọn sau khi biết kết quả), cả ba drafter"),
+    ("T5", "Hedge vẫn cộng thêm trên cost_full: fixed2_full / fuse_full trong [1,03; 1,10] và fixed2_full ≥ 0,995 × "
+           "fixed2_stop, cả ba drafter"),
+)
+
+
+def tau_quantities(rows, d):
+    """Per-drafter call-cost fit on the static-threshold arms and the predicted threshold tau* (Theorem 1)."""
+    qx, qy, px, py = [], [], [], []
+    for r in rows:
+        for b in TAU_STATIC:
+            c = r["runs"][f"{d}:{b}"]["counts"]
+            if not c.get("rounds"):
+                continue
+            qx.append([c.get("draft_forwards", 0) + c.get("q_fill_calls", 0), c.get("q_candidate_nodes", 0)])
+            qy.append(c.get("draft_ms", 0))
+            px.append([c["rounds"], c.get("draft_tokens", 0), c.get("verifier_branch_nodes", 0)])
+            py.append(c.get("verify_ms", 0))
+    if len(qy) < 8:
+        return None
+    a_q, b_n = np.linalg.lstsq(np.array(qx, float), np.array(qy, float), rcond=None)[0]
+    a_p, b_p, _ = np.linalg.lstsq(np.array(px, float), np.array(py, float), rcond=None)[0]
+
+    def tot(arm, k):
+        return sum(r["runs"][arm]["counts"].get(k, 0) or 0 for r in rows)
+    arm = f"{d}:fuse_full"
+    calls = tot(arm, "draft_forwards") + tot(arm, "q_fill_calls")
+    lam = sum(len(r["runs"][arm]["tokens"]) for r in rows) / tot(arm, "wall_ms")
+    ybar = tot(arm, "draft_tokens") / max(tot(arm, "draft_forwards"), 1)
+    c_q = a_q + max(b_n, 0.) * tot(arm, "q_candidate_nodes") / max(calls, 1)
+    return dict(ms_per_q_call=round(float(a_q), 2), ms_per_q_node=round(float(b_n), 4), ms_per_p_call=round(float(a_p), 2),
+                ms_per_draft_token=round(float(b_p), 3), lam_tok_per_ms=round(lam, 5), ybar=round(ybar, 3),
+                c_q=round(float(c_q), 2), tau_q_only=round(float(lam * c_q / ybar), 3),
+                tau_full=round(float(lam * (c_q + max(b_p, 0.) * ybar) / ybar), 3))
+
+
+def hedge_accounting(rows, d, a="fuse_full", b="fixed2_full", node_ms=None):
+    """Proposition 2: predicted hedge gain from per-round extra tokens and extra verify nodes."""
+    def tot(arm, k):
+        return sum(r["runs"][arm]["counts"].get(k, 0) or 0 for r in rows)
+    A, B = f"{d}:{a}", f"{d}:{b}"
+    ra, rb = tot(A, "rounds"), tot(B, "rounds")
+    y = sum(len(r["runs"][A]["tokens"]) for r in rows) / ra
+    t = tot(A, "wall_ms") / ra
+    dy = tot(B, "p_branch_extra_committed") / rb
+    dt = (node_ms or 0.) * tot(B, "verifier_branch_nodes") / rb
+    meas = (tot(A, "wall_ms") / sum(len(r["runs"][A]["tokens"]) for r in rows)) / (
+        tot(B, "wall_ms") / sum(len(r["runs"][B]["tokens"]) for r in rows))
+    return dict(win_rate=round(tot(B, "p_branch_wins") / rb, 3), extra_tokens_per_round=round(dy, 3),
+                predicted=round(((y + dy) / y) / ((t + dt) / t), 4), measured=round(meas, 4))
+
+
+def build_tau(manifest, rows):
+    """Report for the threshold study: sweep curves, tau*, cost_full and the pre-registered T1-T5."""
+    arms = manifest["arms"]
+    planned = len(manifest["prompts"])
+    complete = bool(rows) and len(rows) == planned
+    verdict = {k: "chưa đủ dữ liệu" for k, _ in TAU_PREDICTIONS}
+    result = dict(suite=TAU_SUITE, completed=len(rows), planned=planned, complete=complete, groups={}, drafters={},
+                  predictions=verdict, order_effect={}, mismatches=[])
+    md = [f"# Ngưỡng dừng tối ưu: {len(rows)}/{planned} câu (revision {manifest['revision'][:10]})", "",
+          "Kiểm định Định lý 1: quét ngưỡng cố định 0,40 / 0,55 / 0,70 / 0,85, quy tắc cost hiện tại và cost_full "
+          "(tính cả chi phí P theo token) cho ba drafter, trên 100 câu của bộ đổi drafter. "
+          "Speedup = tổng wall baseline / tổng wall cấu hình.", ""]
+    if not complete:
+        md += [f"Báo cáo checkpoint. Các dự đoán được chấm sau khi hoàn thành đủ {planned} câu.", ""]
+    if not rows:
+        return manifest, rows, result, "\n".join(md + ["Chưa có câu nào hoàn thành.", ""])
+    groups = {"all": rows, **{g: [r for r in rows if r["dataset"] == g] for g in DOMAINS}}
+    for name, group in groups.items():
+        if group:
+            keys = [(REFERENCE, a) for a in arms if a != REFERENCE] + list(SUITES[TAU_SUITE][1])
+            result["groups"][name] = dict(arms=arm_table(group, arms),
+                                          contrasts={f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in keys})
+    c = result["groups"]["all"]["contrasts"]
+    for d in DRAFTERS:
+        speed = {b: ratio_ci(rows, f"{d}:fuse_static", f"{d}:{b}") for b in (*TAU_STATIC, "fuse_stop", "fuse_full")}
+        best = max(TAU_STATIC, key=lambda b: speed[b]["speedup"])
+        tq = tau_quantities(rows, d)
+        near = min(TAU_STATIC, key=lambda b: abs(TAU_STATIC[b] - tq["tau_full"])) if tq else None
+        result["drafters"][d] = dict(
+            vs_static=speed, best_static=best, best_tau=TAU_STATIC[best], tau=tq, nearest_static=near,
+            full_vs_stop=c[f"{d}:fuse_full_vs_{d}:fuse_stop"], hedge_full=c[f"{d}:fixed2_full_vs_{d}:fuse_full"],
+            full_hedge_vs_stop_hedge=c[f"{d}:fixed2_full_vs_{d}:fixed2_stop"],
+            hedge_accounting=hedge_accounting(rows, d, node_ms=BRANCH_NODE_MS))
+    D = result["drafters"]
+    pooled_stop = [f"{d}:fuse_stop" for d in DRAFTERS]
+    pooled_full = [f"{d}:fuse_full" for d in DRAFTERS]
+
+    def pooled(idx):
+        return sum(walls(rows, a)[idx].sum() for a in pooled_stop) / sum(walls(rows, a)[idx].sum() for a in pooled_full)
+    rng = np.random.default_rng(925)
+    strata = [np.array([i for i, r in enumerate(rows) if r["dataset"] == g]) for g in DOMAINS]
+    strata = [x for x in strata if len(x)]
+    boots = [pooled(np.concatenate([rng.choice(x, len(x)) for x in strata])) for _ in range(2000)]
+    result["pooled_full_vs_stop"] = dict(value=round(float(pooled(np.arange(len(rows)))), 4),
+                                         ci95=[round(float(v), 4) for v in np.percentile(boots, [2.5, 97.5])])
+    if complete:
+        def ok(flag):
+            return "đạt" if flag else "không đạt"
+        bt = [D[d]["best_tau"] for d in ("q05", "q15", "q3")]
+        sp = lambda d, b: D[d]["vs_static"][b]["speedup"]
+        verdict.update(
+            T1=ok(result["pooled_full_vs_stop"]["ci95"][0] > 1),
+            T2=ok(bt[0] <= bt[1] <= bt[2] and bt[2] >= .70),
+            T3=ok(all(D[d]["nearest_static"] and sp(d, D[d]["nearest_static"]) >= .99 * sp(d, D[d]["best_static"])
+                      for d in DRAFTERS)),
+            T4=ok(all(sp(d, "fuse_full") >= .99 * sp(d, D[d]["best_static"]) for d in DRAFTERS)),
+            T5=ok(all(1.03 <= D[d]["hedge_full"]["speedup"] <= 1.10 and D[d]["full_hedge_vs_stop_hedge"]["speedup"] >= .995
+                      for d in DRAFTERS)))
+    md += ["## Dự đoán đăng ký trước", "", "| | Dự đoán | Kết quả |", "|---|---|---|"]
+    md += [f"| {k} | {text} | {verdict[k]} |" for k, text in TAU_PREDICTIONS]
+    pf = result["pooled_full_vs_stop"]
+    md += ["", f"cost_full so với cost, gộp ba drafter: {pf['value']:.3f}× [{pf['ci95'][0]:.3f}; {pf['ci95'][1]:.3f}]", "",
+           "## Quét ngưỡng (× ngưỡng cố định 0,55 của cùng drafter)", "",
+           "| Drafter | τ 0,40 | τ 0,55 | τ 0,70 | τ 0,85 | cost | cost_full | Ngưỡng tốt nhất | τ* (chỉ Q) | τ* (đủ) |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for d in DRAFTERS:
+        x, tq = D[d], D[d]["tau"] or {}
+        cells = [fmt_ci(x["vs_static"][b]) if b != "fuse_static" else "1" for b in (*TAU_STATIC, "fuse_stop", "fuse_full")]
+        md.append(f"| {d} | " + " | ".join(cells) + f" | {x['best_tau']:.2f} | {tq.get('tau_q_only', '—')} | {tq.get('tau_full', '—')} |")
+    md += ["", "## Chi phí đo được và hedge", "",
+           "| Drafter | ms/lượt Q | ms/lượt P | ms/token nháp P | λ (token/ms) | ȳ | cost_full / cost | "
+           "Hedge trên cost_full | Hedge dự đoán (Mệnh đề 2) | Tỉ lệ thắng |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for d in DRAFTERS:
+        x, tq, h = D[d], D[d]["tau"] or {}, D[d]["hedge_accounting"]
+        md.append(f"| {d} | {tq.get('c_q', '—')} | {tq.get('ms_per_p_call', '—')} | {tq.get('ms_per_draft_token', '—')} | "
+                  f"{tq.get('lam_tok_per_ms', '—')} | {tq.get('ybar', '—')} | {fmt_ci(x['full_vs_stop'])} | "
+                  f"{fmt_ci(x['hedge_full'])} | {h['predicted']:.3f}× | {h['win_rate']:.1%} |")
+    md += ["", "## Bảng cấu hình", "", "| Cấu hình | tok/s | × target-only P | Khớp P | Lượt Q/token | Token/lượt P |",
+           "|---|---|---|---|---|---|"]
+    for arm in arms:
+        t = result["groups"]["all"]["arms"][arm]
+        md.append(f"| {arm} | {t['tok_per_s']} | {fmt_ci(c.get(f'{arm}_vs_{REFERENCE}')) if arm != REFERENCE else '1'} | "
+                  f"{t['exact_vs_target']}/{t['n']} | {t['q_calls_per_token']} | {t['committed_per_p_call']} |")
+    result["order_effect"] = order_effect(rows, arms)
+    result["mismatches"] = mismatches(rows)
+    gaps = [m["top1_minus_top2"] for m in result["mismatches"]]
+    md += ["", f"Lệch token so với target-only P: {len(gaps)} cặp; khoảng cách logit top-1/top-2 lớn nhất "
+           f"{max(gaps) if gaps else 0:.4f}.", "", "## Ảnh hưởng thứ tự chạy", "", "```",
+           json.dumps(result["order_effect"], indent=1), "```"]
+    return manifest, rows, result, "\n".join(md) + "\n"
+
+
 def build(path):
     manifest, rows = load(path)
+    if manifest.get("suite") == TAU_SUITE:
+        return build_tau(manifest, rows)
     if manifest.get("suite") in DRAFTER_SUITES:
         return build_drafter(manifest, rows)
     arms = manifest["arms"]

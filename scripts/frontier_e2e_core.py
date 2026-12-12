@@ -25,13 +25,15 @@ MARGIN_PRIOR = (0.18505821, 0., -1.21619561, 0.)
 # Cost priors (ms per Q packet, ms per P call, tokens per Q packet, committed tokens per ms) from the
 # T4x2 W32 benchmark; each run replaces them with online measurements.
 COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
+# P's verify time per drafted token (ms), from the 200-prompt cost fit; "cost_full" re-estimates it online.
+B_P_PRIOR = 1.68
 
 
 @dataclass(frozen=True)
 class Arm:
     feedback: str = ""
     routing: str = ""
-    stop: str = ""        # "cost" or "margin": compare one more Q packet with its expected yield
+    stop: str = ""        # "cost"/"cost_full"/"margin": compare one more Q packet with its expected yield
     lane_tree: int = 0    # retrieval nodes grown under each shadow lane inside the same Q packet
     lane_within_width: bool = False
     draft_limit: int = DRAFT
@@ -67,6 +69,13 @@ ARMS = {
     "fixed2_stop": Arm(routing="fixed2", stop="cost"),
     "fixed2_qconf": Arm(routing="fixed2", stop="qconf", stop_tau=.5),
     "fuse_adaedl": Arm(routing="fuse", stop="adaedl"),
+    # Threshold study (Theorem 1): marginal cost of a packet = one Q call + P's verify time for its tokens,
+    # and a static-threshold sweep around the predicted optimum.
+    "fuse_full": Arm(routing="fuse", stop="cost_full"),
+    "fixed2_full": Arm(routing="fixed2", stop="cost_full"),
+    "fuse_t40": Arm(routing="fuse", stop="static", stop_tau=.40),
+    "fuse_t70": Arm(routing="fuse", stop="static", stop_tau=.70),
+    "fuse_t85": Arm(routing="fuse", stop="static", stop_tau=.85),
 }
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
@@ -86,7 +95,11 @@ class Handoff:
     packet adds about S * ybar useful tokens and costs one Q packet, while the run as a whole earns
     `rate` committed tokens per ms. Drafting continues while S * ybar >= rate * q_ms. Every quantity
     is measured online; the hazard weights start from HAZARD_PRIOR and take one SGD step per verified
-    token. The state lives for the whole process so later prompts start from calibrated values."""
+    token. The state lives for the whole process so later prompts start from calibrated values.
+
+    mode "cost_full" also charges P's verify time for the packet's tokens: draft while
+    S * ybar >= rate * (q_ms + b_p * ybar), with b_p (ms per drafted token) fitted online by an
+    exponentially weighted regression of P's verify time on the number of drafted tokens."""
 
     def __init__(self, lr=.02, mode="cost", tau=.5):
         self.mode = mode
@@ -98,10 +111,14 @@ class Handoff:
         self.survival = 1.
         # AdaEDL (Agrawal et al. 2024): stop when 1 - sqrt(gamma * H) < lam, lam adapted after verify
         self.lam, self.ar, self.triggered = ADAEDL["lam0"], ADAEDL["alpha"], False
+        self.b_p, self.reg = B_P_PRIOR, [0.] * 5     # weight, sum x, sum y, sum x^2, sum xy
 
     def state(self):
-        return dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate,
-                    mode=self.mode, tau=self.tau, lam=self.lam, ar=self.ar)
+        out = dict(w=list(self.w), q_ms=self.q_ms, p_ms=self.p_ms, ybar=self.ybar, rate=self.rate,
+                   mode=self.mode, tau=self.tau, lam=self.lam, ar=self.ar)
+        if self.mode == "cost_full":
+            out.update(b_p=self.b_p, reg=list(self.reg))
+        return out
 
     def load(self, state):
         self.mode = state.get("mode", "cost")
@@ -109,6 +126,7 @@ class Handoff:
         self.w = list(state["w"])
         self.q_ms, self.p_ms, self.ybar, self.rate = (state[k] for k in ("q_ms", "p_ms", "ybar", "rate"))
         self.lam, self.ar = state.get("lam", ADAEDL["lam0"]), state.get("ar", ADAEDL["alpha"])
+        self.b_p, self.reg = state.get("b_p", B_P_PRIOR), list(state.get("reg", [0.] * 5))
         return self
 
     @staticmethod
@@ -137,7 +155,20 @@ class Handoff:
             return not self.triggered
         if self.mode in ("static", "qconf"):     # fixed-threshold baselines (SpecDec++ / confidence style)
             return self.survival >= self.tau
+        if self.mode == "cost_full":
+            return self.survival * self.ybar >= self.rate * (self.q_ms + self.b_p * self.ybar)
         return self.survival * self.ybar >= self.rate * self.q_ms
+
+    def observe_verify(self, drafted, verify_ms, decay=.995, warmup=30):
+        """Online slope of P's verify time on the drafted length (kept at the prior until it is identifiable)."""
+        r = [decay * v for v in self.reg]
+        x, y = float(drafted), float(verify_ms)
+        r[0] += 1; r[1] += x; r[2] += y; r[3] += x * x; r[4] += x * y
+        self.reg = r
+        mx, my = r[1] / r[0], r[2] / r[0]
+        var = r[3] / r[0] - mx * mx
+        if r[0] >= warmup and var > 1.:
+            self.b_p = min(4., max(0., (r[4] / r[0] - mx * my) / var))
 
     def observe_packet(self, ms, produced):
         self.q_ms = .9 * self.q_ms + .1 * ms
@@ -168,6 +199,8 @@ class Handoff:
                     self.w[i] += self.lr * g * v
         self.p_ms = .9 * self.p_ms + .1 * verify_ms
         self.rate = .95 * self.rate + .05 * emitted / max(round_ms, 1e-3)
+        if self.mode == "cost_full":
+            self.observe_verify(drafted, verify_ms)
 
 
 HANDOFF = {}

@@ -74,13 +74,24 @@ DRAFTER_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
     if a in DRAFTER_BASES[d] and b in DRAFTER_BASES[d])
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
+# Threshold study (Theorem 1, docs/DRAFTER_TAU_PREDICTIONS.vi.md): the cost rule with P's per-token verify cost
+# (cost_full), a static-threshold sweep 0.40/0.55/0.70/0.85, and in-run anchors, for all three drafters.
+TAU_SUITE = "drafter-tau"
+TAU_STATIC = {"fuse_t40": .40, "fuse_static": .55, "fuse_t70": .70, "fuse_t85": .85}
+TAU_BASES = (*TAU_STATIC, "fuse_stop", "fuse_full", "fixed2_stop", "fixed2_full")
+TAU_ARMS = ("target_ar",) + tuple(f"{d}:{b}" for d in DRAFTERS for b in TAU_BASES)
+TAU_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
+    ("fuse_stop", "fuse_full"), ("fixed2_stop", "fixed2_full"), ("fuse_static", "fuse_full"),
+    ("fuse_static", "fuse_t40"), ("fuse_static", "fuse_t70"), ("fuse_static", "fuse_t85"), ("fuse_full", "fixed2_full")))
+MODEL_SUITES = (*DRAFTER_SUITES, TAU_SUITE)    # suites that load the three drafters instead of the default Q
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS),
-          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
-PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "drafter": 50, "drafter-main": 100}
+          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}, TAU_SUITE: (TAU_ARMS, TAU_PAIRS)}
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG,
+                TAU_SUITE: DRAFTER_CONFIG}
+PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "drafter": 50, "drafter-main": 100, TAU_SUITE: 50}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
+GPU0_LAYERS = {"main": 18, "related": 18, **dict.fromkeys(MODEL_SUITES, 16)}
 
 
 def drafter_of(arm):
@@ -385,6 +396,9 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None):
         if drafter is not None:
             from frontier_e2e_core import BASE as CORE_BASE
             register_drafter_arms()
+            if base != CORE_BASE:
+                from frontier_e2e_core import ARMS as CORE
+                CORE.setdefault(arm, CORE[base])
             return run(drafters[drafter], p, list(prompt), bank, eos, limit, CORE_BASE if base == CORE_BASE else arm)
         return run(q, p, list(prompt), bank, eos, limit, arm)
 
@@ -408,7 +422,7 @@ def build_state(suite, p, data, seed_docs, suffix_build):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
-    if suite in DRAFTER_SUITES:
+    if suite in MODEL_SUITES:
         return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
@@ -458,7 +472,8 @@ def main():
     from huggingface_hub import snapshot_download
     from threadpoolctl import threadpool_limits
     from benchmark_dllm_ar32 import decode_ar
-    from frontier_e2e_core import ADAEDL, ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
+    from frontier_e2e_core import (ADAEDL, ARMS as FRONTIER_ARMS, B_P_PRIOR, COST_PRIOR, DRAFT, EXTRA, HANDOFF,
+                                   HAZARD_PRIOR, WIDTH)
     from frontier_e2e_core import Index
     from ouro_qwen import LEVEL, WINDOW
     from retrieval_ouro_report import paired
@@ -481,7 +496,7 @@ def main():
     if Counter(prompt["dataset"] for prompt in prompts) != {"math500": per_domain, "gsm8k": per_domain}:
         raise ValueError(f"{args.suite} requires {per_domain} prompts per dataset")
     drafters, drafter_info = {}, {}
-    if args.suite in DRAFTER_SUITES:
+    if args.suite in MODEL_SUITES:
         from transformers import AutoTokenizer
 
         revisions = lock["models"] | lock["drafter_models"]
@@ -523,8 +538,12 @@ def main():
                      adaedl=ADAEDL)
     if drafter_info:
         extra["drafters"] = drafter_info
-        extra["drafter_protocol"] = ("pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and "
-                                     "hazard prior unchanged from the 1.5B drafter")
+        extra["drafter_protocol"] = (
+            ("pre-registered predictions in docs/DRAFTER_TAU_PREDICTIONS.vi.md; static thresholds "
+             f"{TAU_STATIC}, cost_full charges P's per-token verify time (prior {B_P_PRIOR} ms, fitted online)")
+            if args.suite == TAU_SUITE else
+            "pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and hazard prior unchanged "
+            "from the 1.5B drafter")
     manifest = json.loads(canonical(dict(
         revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
         prompts=prompts, prompt_config_sha256=sha256(prompt_config.read_bytes()).hexdigest(),
