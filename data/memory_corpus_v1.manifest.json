@@ -1,0 +1,37 @@
+{
+ "protocol": "memory-scaling-corpus-v1",
+ "source_revision": "b890b98f1a55d46db193f964eed1ccf6606e6350",
+ "target": {
+  "name": "Qwen/Qwen2.5-7B-Instruct",
+  "revision": "a09a35458c702b33eeacc393d103063234e8bc28"
+ },
+ "datasets": {
+  "openai/gsm8k": "740312add88f781978c0658806c59bc2815b9866",
+  "EleutherAI/hendrycks_math": "21a5633873b6a120296cce3e2df9d5550074f4a3",
+  "google-research-datasets/mbpp": "4bb6404fdc6cacfda99d4ac4205087b89d32030c"
+ },
+ "max_new": 256,
+ "seed": "memory-scaling-corpus-v1",
+ "counts": {
+  "gsm8k_train": 1500,
+  "math_train": 1500
+ },
+ "smoke": false,
+ "gpu0_layers": 14,
+ "eos": [
+  151643,
+  151645
+ ],
+ "pad": 151643,
+ "decoding": "greedy, left-padded batches (FP16 near-ties may differ from unbatched greedy)",
+ "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+ "torch": "2.9.0+cu126",
+ "gpus": [
+  "Tesla T4",
+  "Tesla T4"
+ ],
+ "finished": true,
+ "records": 3474,
+ "jsonl_sha256": "c94725d5df191743df8d30981322a357cfba9894eb08dff308270d9c92f44e84",
+ "source_zip_sha256": "c89a9c9b2b20ad8bf98435dbd045772c7264f145eec2927c71bcbaf4c2590c5f"
+}

@@ -1,5 +1,7 @@
 # Suffix Reusability & Selective Redrafting
 
+**Online-memory E2E (13/12/2026):** [dự đoán đăng ký trước](docs/MEMORY_E2E_PREDICTIONS.vi.md), [one-cell Kaggle](kaggle/cell_memory_e2e_200.py). `benchmark_full_eval.py --suite memory`: fuse_stop và fixed2_stop với corpus nạp sẵn 3.000 output GSM8K/MATH (`data/memory_corpus_v1.jsonl.gz`) hoặc 128 tài liệu giống nhất mỗi câu, trên 200 câu Main; báo cáo bởi `scripts/memory_e2e_report.py`.
+
 **Online-memory scaling (13/12/2026):** [protocol và tiêu chí go/no-go](docs/MEMORY_SCALING_PROTOCOL.vi.md), [one-cell Kaggle](kaggle/cell_memory_corpus.py). Qwen2.5-7B sinh greedy ~3.000 output GSM8K/MATH train (G1) và ~470 output MBPP (G1b) làm bộ nhớ; `scripts/memory_scaling_analysis.py` replay chính xác 200 câu Main trên CPU để đo giá trị bộ nhớ theo kích thước và theo cách chọn tài liệu. Không có speculative decoding trên GPU, không claim speedup.
 
 **Long-CoT suffix-reuse headroom (12/12/2026):** [protocol và tiêu chí go/no-go](docs/LONGCOT_REUSE_PROTOCOL.vi.md), [one-cell Kaggle](kaggle/cell_longcot_reuse_40.py). R1-Distill-Qwen-7B greedy trên 40 bài MATH-500 (level 3–5, tối đa 4096 token), R1-Distill-Qwen-1.5B teacher-forced; phát lại trên CPU để đo giá trị của suffix, chính sách giữ/xóa và chọn bộ nhớ. Không có speculative decoding trên GPU, không claim speedup.

@@ -33,6 +33,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from benchmark_retrieval_tree_100 import first_difference, seed_index
+from memory_bank import MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SELECT_K, SelectBank, common_tokens, load_corpus, memory_base
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT/"configs/full_eval_200.json"
@@ -72,15 +73,23 @@ DRAFTER_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
     ("w32_backoff", "fuse_only"), ("fuse_only", "fuse_stop"), ("fuse_static", "fuse_stop"), ("fuse_qconf", "fuse_stop"),
     ("fuse_only", "fixed2"), ("fuse_stop", "fixed2_stop"), ("w32_backoff", "fixed2_stop"))
     if a in DRAFTER_BASES[d] and b in DRAFTER_BASES[d])
+# Memory suite: the method and its stop-only ablation, with the corpus pre-seeded by the pinned memory corpus
+# (all GSM8K/MATH outputs) or rebuilt per prompt from the 128 most similar documents. See
+# docs/MEMORY_E2E_PREDICTIONS.vi.md for the pre-registered predictions.
+MEMORY_ARMS = ("target_ar", "fuse_stop", "fuse_stop+mem_all", "fixed2_stop", "fixed2_stop+mem_all",
+               "fixed2_stop+mem_sim128")
+MEMORY_PAIRS = (("fuse_stop", "fuse_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_all"),
+                ("fixed2_stop", "fixed2_stop+mem_sim128"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
+                ("fuse_stop", "fixed2_stop"))
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
-SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS),
+SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": (MEMORY_ARMS, MEMORY_PAIRS),
           **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
-PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "drafter": 50, "drafter-main": 100}
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
+PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "drafter": 50, "drafter-main": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
+GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
 
 
 def drafter_of(arm):
@@ -95,13 +104,35 @@ def register_drafter_arms():
         for b in DRAFTER_BASES[d]:
             if b != CORE_BASE:
                 CORE.setdefault(f"{d}:{b}", CORE[b])
+
+
+def register_memory_arms():
+    """Give every memory arm its own core entry (and so its own stop/handoff state), same settings as its base."""
+    from frontier_e2e_core import ARMS as CORE
+    for arm in MEMORY_ARMS:
+        base, mode = memory_base(arm)
+        if mode:
+            CORE.setdefault(arm, CORE[base])
+
+
+def settings_name(arm):
+    return memory_base(drafter_of(arm)[1])[0]
+
+
+def remember(bank, prompt, tokens):
+    if hasattr(bank, "add_output"):
+        bank.add_output(prompt, tokens)
+    else:
+        bank.append([], tokens)
+
+
 STATE = "persistent_state.pkl"
 REST_SETUP = "rest_setup.json"
 COLUMNS = ("wall_ms", "prefill_ms", "draft_ms", "verify_ms", "maintenance_ms", "q_build_ms", "feedback_ms",
            "index_update_ms", "draft_forwards", "q_fill_calls", "rounds", "accepted", "main_accepted",
            "branch_accepted", "tree_nodes", "shadow_nodes", "q_candidate_nodes", "draft_tokens",
            "handoff_early", "verifier_branch_nodes", "p_branch_wins", "p_branch_extra_committed",
-           "reused_shadow_kv", "draft_query_tokens", "draft_phrase_nodes", "accept_phrase",
+           "reused_shadow_kv", "draft_query_tokens", "draft_phrase_nodes", "accept_phrase", "memory_select_ms",
            "verify_query_tokens", "peak_extra_gpu0_bytes", "peak_extra_gpu1_bytes")
 
 
@@ -287,7 +318,7 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
                     signature, i, prompt["id"], set(manifest["arms"])):
                 raise ValueError(f"Incompatible checkpoint {path}")
             for arm, run in row["runs"].items():
-                banks[arm].append([], run["tokens"])
+                remember(banks[arm], prompt["prompt_tokens"], run["tokens"])
             if handoff is not None:
                 from frontier_e2e_core import Handoff
                 for arm, saved_handoff in row.get("handoff", {}).items():
@@ -301,12 +332,20 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
         order = arm_order(i, manifest["arms"])
         runs = {}
         for arm in order:
-            run = infer(prompt["prompt_tokens"], banks[arm], arm)
+            bank, select_ms = banks[arm], 0.
+            if hasattr(bank, "for_prompt"):
+                start = perf_counter()
+                bank = bank.for_prompt(prompt["prompt_tokens"])
+                select_ms = 1000*(perf_counter()-start)
+            run = infer(prompt["prompt_tokens"], bank, arm)
             counts = run["counts"]
+            if select_ms:
+                counts["memory_select_ms"] = select_ms
+                counts["wall_ms"] += select_ms
             if not 0 < len(run["tokens"]) <= manifest["max_new"]:
                 raise ValueError(f"Invalid output length: {prompt['id']} {arm}")
             start = perf_counter()
-            banks[arm].append([], run["tokens"])
+            remember(banks[arm], prompt["prompt_tokens"], run["tokens"])
             counts["index_update_ms"] = 1000*(perf_counter()-start)
             counts["wall_ms"] += counts["index_update_ms"]
             runs[arm] = run
@@ -408,7 +447,7 @@ def build_state(suite, p, data, seed_docs, suffix_build):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
-    if suite in DRAFTER_SUITES:
+    if suite in DRAFTER_SUITES or suite == "memory":
         return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
@@ -521,6 +560,19 @@ def main():
                              max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
                              assistant_confidence_threshold=.4)),
                      adaedl=ADAEDL)
+    corpus, common = [], frozenset()
+    if args.suite == "memory":
+        register_memory_arms()
+        corpus = load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256)
+        common = common_tokens([d["prompt_tokens"] for d in corpus] + [p_["prompt_tokens"] for p_ in prompts])
+        extra["memory"] = dict(corpus="data/memory_corpus_v1.jsonl.gz", corpus_sha256=MEMORY_CORPUS_SHA256,
+                               documents=len(corpus), domains=sorted({d["dataset"] for d in corpus}),
+                               mem_all="seed documents + every corpus output, then the arm's own outputs",
+                               mem_sim128=f"per prompt: seeds + {SELECT_K} most similar documents (prompt token-set "
+                                          "Jaccard, tokens in >30% of prompts removed) among corpus + own outputs; "
+                                          "selection and rebuild inside wall time",
+                               common_tokens_sha256=sha256(json.dumps(sorted(common)).encode()).hexdigest(),
+                               predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md")
     if drafter_info:
         extra["drafters"] = drafter_info
         extra["drafter_protocol"] = ("pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and "
@@ -529,7 +581,7 @@ def main():
         revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
         prompts=prompts, prompt_config_sha256=sha256(prompt_config.read_bytes()).hexdigest(),
         historical_sha256=config["historical_sha256"],
-        settings={arm: asdict(FRONTIER_ARMS[drafter_of(arm)[1]]) for arm in arms if drafter_of(arm)[1] in FRONTIER_ARMS},
+        settings={arm: asdict(FRONTIER_ARMS[settings_name(arm)]) for arm in arms if settings_name(arm) in FRONTIER_ARMS},
         baselines=dict(target_ar="greedy P with KV cache, one token per call",
                        vanilla_sd="Q drafts 16 tokens one per call, P verifies the chain (rollout arm A)",
                        ouro4_reset=dict(gamma=4, level=LEVEL, window=WINDOW, pool="reset per prompt"),
@@ -570,7 +622,19 @@ def main():
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
         infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters)
-        rows, finished = evaluate(out, manifest, {arm: seed_index(Index, data) for arm in arms}, infer, paired,
+        def make_bank(arm):
+            mode = memory_base(arm)[1]
+            if mode == "mem_sim128":
+                return SelectBank(Index, docs, corpus, common)
+            bank = seed_index(Index, data)
+            if mode == "mem_all":
+                for record in corpus:
+                    bank.append([], record["output_tokens"])
+                for key in bank.table:
+                    bank.hits(key)
+            return bank
+
+        rows, finished = evaluate(out, manifest, {arm: make_bank(arm) for arm in arms}, infer, paired,
                                   handoff=HANDOFF, state=state, diagnose=diagnose,
                                   deadline=started + 3600*args.hours)
     print(f"{'Completed' if finished else 'Paused after'} {len(rows)} prompts. Results at {out/ARCHIVE}", flush=True)

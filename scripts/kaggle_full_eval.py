@@ -75,11 +75,12 @@ def main():
     if code not in (0, 3):
         raise SystemExit(code)
     if (out/ARCHIVE).is_file():
-        report = [str(python), "-u", str(repo/"scripts/full_eval_report.py"), str(out/ARCHIVE), "--output", str(out)]
+        reporter = "memory_e2e_report.py" if args.suite == "memory" else "full_eval_report.py"
+        report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]
         report_code = run_streamed(report, cwd=repo, env=env, log_path=out/"report.log")
         if report_code:
             raise SystemExit(report_code)
-    print(out/ARCHIVE, out/"full_eval_analysis.zip", flush=True)
+    print(out/ARCHIVE, out/("memory_e2e_analysis.zip" if args.suite == "memory" else "full_eval_analysis.zip"), flush=True)
     if code == 3:
         print("Paused before finishing: save the output, then rerun with RESUME set to the ZIP above.", flush=True)
 
