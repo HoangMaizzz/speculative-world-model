@@ -278,6 +278,15 @@ def test_code_runs_before_llama_and_access_is_polled():
     assert naps == [K.POLL_SECONDS]
     assert not K.wait_for_access("t", lambda: 1.0, sleep=naps.append, check=lambda repo, token: False)
     assert naps == [K.POLL_SECONDS]
+    now = [0.0]
+    naps = []
+
+    def nap(seconds):
+        naps.append(seconds)
+        now[0] += seconds
+    assert not K.wait_for_access("t", lambda: 10.0, sleep=nap, check=lambda repo, token: False, max_wait=1.0,
+                                 clock=lambda: now[0])
+    assert len(naps) == 6                       # one hour waited; one more poll would pass it
 
 
 def test_can_read_maps_http_answers():

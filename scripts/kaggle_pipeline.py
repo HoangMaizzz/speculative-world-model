@@ -57,14 +57,19 @@ def can_read(repo, token, opener=urlopen):
         return False
 
 
-def wait_for_access(token, left_hours, sleep=time.sleep, check=can_read, poll=POLL_SECONDS):
-    """Poll until every Llama repository is readable; False once fewer than WAIT_HOURS remain."""
+def wait_for_access(token, left_hours, sleep=time.sleep, check=can_read, poll=POLL_SECONDS, max_wait=None,
+                    clock=time.monotonic):
+    """Poll until every Llama repository is readable; False once fewer than WAIT_HOURS remain in the session or
+    after `max_wait` hours of waiting (an idle GPU session still uses Kaggle GPU quota)."""
+    start = clock()
     while True:
         missing = [r for r in LLAMA_REPOS if not check(r, token)]
         if not missing:
             print("Llama access granted for", ", ".join(LLAMA_REPOS), flush=True)
             return True
         if left_hours() - poll / 3600 < WAIT_HOURS:
+            return False
+        if max_wait is not None and (clock() - start + poll) / 3600 > max_wait:
             return False
         print(f"No access yet to {', '.join(missing)}; checking again in {poll // 60} min "
               f"({left_hours():.1f} h left in this session)", flush=True)
@@ -170,6 +175,7 @@ def main():
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--resume", type=Path, help="an earlier session's output folder")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
+    parser.add_argument("--max-wait-hours", type=float, help="stop waiting for Llama access after this long")
     args = parser.parse_args()
     args.started = perf_counter()
     stages = expand(args.stages)
@@ -198,7 +204,7 @@ def main():
         if previous is not None and (previous in GATED) != (stage in GATED):
             drop_weights(os.environ["HF_HOME"], "Qwen" if stage in GATED else "meta-llama")
         left_hours = lambda: args.hours - (perf_counter() - args.started) / 3600  # noqa: E731
-        if stage in GATED and not wait_for_access(token, left_hours):
+        if stage in GATED and not wait_for_access(token, left_hours, max_wait=args.max_wait_hours):
             print(f"Stopping before {stage}: Llama access is still missing and {left_hours():.2f} h are left. "
                   "Finished stages are saved; run the cell again with RESUME once access is granted.", flush=True)
             return

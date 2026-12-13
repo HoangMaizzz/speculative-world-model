@@ -5,12 +5,13 @@ import sys
 import tempfile
 
 # Kiểm tra tính tổng quát (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9–P18). GPU T4 x2, Internet On.
-# Notebook 1: STAGES = "A,B"  (Qwen code trước, rồi Llama toán khi token đọc được meta-llama; ~7 giờ)
-# Notebook 2: STAGES = "C"    (related_mem: SuffixDecoding/REST có cùng bộ nhớ, ~4,5–5 giờ)
-STAGES = "A,B"
+# Notebook "chạy ngay": STAGES = "B,C" (Qwen code rồi related_mem, ~8–8,5 giờ, không cần token)
+# Notebook "tự theo dõi": STAGES = "A" (chờ đến khi token đọc được meta-llama rồi chạy Llama, ~4 giờ)
+STAGES = "B,C"
 INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")  # cùng dataset với các run trước
 RESUME = None  # Phiên trước hết giờ: gắn output của phiên đó làm input rồi điền thư mục của nó ở đây.
 HOURS = 11
+MAX_WAIT_HOURS = 3  # nhóm A: chờ quyền Llama tối đa bấy nhiêu giờ (GPU chờ vẫn tốn quota Kaggle)
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
 REF = "refs/heads/claude/memory-scaling"  # thay bằng commit SHA đầy đủ để mọi phiên dùng cùng code
 
@@ -38,4 +39,4 @@ run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 resume_args = ["--resume", str(Path(RESUME).resolve())] if RESUME else []
 run(sys.executable, "-u", "scripts/kaggle_pipeline.py", "--revision", revision, "--input", str(INPUT),
-    "--stages", STAGES, "--hours", str(HOURS), *resume_args)
+    "--stages", STAGES, "--hours", str(HOURS), "--max-wait-hours", str(MAX_WAIT_HOURS), *resume_args)
