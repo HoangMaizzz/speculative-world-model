@@ -7,7 +7,7 @@ most similar to the current prompt (token-set Jaccard, template tokens removed),
 and the arm's own earlier outputs. The selection and rebuild run inside the measured wall time.
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 import gzip
 from hashlib import sha256
 import json
@@ -25,6 +25,11 @@ def memory_base(arm):
     """'fixed2_stop+mem_all' -> ('fixed2_stop', 'mem_all'); other arms -> (arm, None)."""
     base, _, mode = arm.partition("+")
     return base, (mode or None)
+
+
+def select_k(mode):
+    """'mem_sim128' -> 128; None for other modes."""
+    return int(mode[len("mem_sim"):]) if mode and mode.startswith("mem_sim") else None
 
 
 def load_corpus(path=MEMORY_CORPUS, expected=MEMORY_CORPUS_SHA256, domains=DOMAINS):
@@ -46,20 +51,101 @@ def jaccard(a, b):
     return len(a & b) / max(1, len(a | b))
 
 
+def doc_table(ids):
+    """The (context key -> next tokens) entries that Index.append([], ids) would add, kept per document."""
+    table, ctx = defaultdict(list), []
+    for token in ids:
+        for n in range(1, len(ctx) + 1):
+            table[tuple(ctx[-n:])].append(token)
+        ctx = (ctx + [token])[-4:]
+    return {k: tuple(v) for k, v in table.items()}
+
+
+class LazyTable:
+    """Read-only union of per-document tables, merged one key at a time on first use. A key's Counter has the
+    same counts and the same first-seen order as an Index built by appending the documents in the same order,
+    so retrieval (including most_common tie-breaks) is identical; only the keys a decode touches are merged."""
+
+    def __init__(self, docs):
+        self.docs, self.memo = docs, {}
+
+    def get(self, key, default=None):
+        counts = self.memo.get(key)
+        if counts is None:
+            counts = Counter()
+            for doc in self.docs:
+                tokens = doc.get(key)
+                if tokens:
+                    counts.update(tokens)
+            self.memo[key] = counts
+        return counts if counts else default
+
+    def __contains__(self, key):
+        return self.get(key) is not None
+
+    def __getitem__(self, key):
+        counts = self.get(key)
+        return counts if counts is not None else Counter()
+
+
+class LazyIndex:
+    """Index-compatible view (hits, table, cache) over a selection of per-document tables."""
+
+    def __init__(self, docs):
+        self.table, self.cache = LazyTable(docs), {}
+
+    def hits(self, ctx):
+        for n in range(min(4, len(ctx)), 0, -1):
+            k = ctx[-n:]
+            if k not in self.table:
+                continue
+            if k not in self.cache:
+                counts = self.table[k]
+                den = sum(counts.values()) + 1
+                self.cache[k] = [(token, count / den) for token, count in counts.most_common(8)]
+            return n, self.cache[k]
+        return 0, ()
+
+    def append(self, left, ids):
+        raise TypeError("LazyIndex is read-only")
+
+
 class SelectBank:
     """Per-prompt corpus: seeds + the k most similar documents (memory corpus + this arm's earlier outputs)."""
 
-    def __init__(self, index_factory, seeds, corpus, common, k=SELECT_K):
-        self.factory, self.seeds, self.common, self.k = index_factory, [list(s) for s in seeds], common, k
+    def __init__(self, index_factory, seeds, corpus, common, k=SELECT_K, lazy=True):
+        self.factory, self.seeds, self.common, self.k, self.lazy = index_factory, [list(s) for s in seeds], common, k, lazy
         self.items = [(self.signature(d["prompt_tokens"]), list(d["output_tokens"])) for d in corpus]
+        self.seed_tables = [doc_table(s) for s in self.seeds] if lazy else []
+        self.tables = [doc_table(o) for _, o in self.items] if lazy else []
+        self.postings = defaultdict(list)
+        for i, (sig, _) in enumerate(self.items):
+            for t in sig:
+                self.postings[t].append(i)
         self.last = None
 
     def signature(self, prompt):
         return frozenset(set(prompt) - self.common)
 
-    def for_prompt(self, prompt):
+    def rank(self, prompt):
+        """Indices of the k most similar documents (Jaccard of prompt signatures, ties by index). Documents that
+        share no signature token score 0 and fill the remainder in index order, as a full sort would."""
         s = self.signature(prompt)
-        ranked = sorted(range(len(self.items)), key=lambda i: (-jaccard(s, self.items[i][0]), i))[:self.k]
+        shared = Counter()
+        for t in s:
+            shared.update(self.postings.get(t, ()))
+        score = {i: c / (len(s) + len(self.items[i][0]) - c) for i, c in shared.items()}
+        ranked = sorted(score, key=lambda i: (-score[i], i))[:self.k]
+        if len(ranked) < self.k:
+            chosen = set(ranked)
+            ranked += [i for i in range(len(self.items)) if i not in chosen][:self.k - len(ranked)]
+        return ranked
+
+    def for_prompt(self, prompt):
+        ranked = self.rank(prompt)
+        self.last = ranked
+        if self.lazy:
+            return LazyIndex(self.seed_tables + [self.tables[i] for i in ranked])
         bank = self.factory()
         for doc in self.seeds:
             bank.append([], doc)
@@ -69,7 +155,12 @@ class SelectBank:
         return bank
 
     def add_output(self, prompt, tokens):
-        self.items.append((self.signature(prompt), list(tokens)))
+        sig = self.signature(prompt)
+        for t in sig:
+            self.postings[t].append(len(self.items))
+        self.items.append((sig, list(tokens)))
+        if self.lazy:
+            self.tables.append(doc_table(tokens))
 
     def append(self, left, ids):  # outputs always arrive through add_output
         raise TypeError("SelectBank needs add_output(prompt, tokens)")

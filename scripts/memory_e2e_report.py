@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from benchmark_full_eval import MEMORY_PAIRS
+from benchmark_full_eval import SUITES
 from full_eval_report import fmt_ci, load, ratio_ci
 
 DOMAINS = ("math500", "gsm8k")
@@ -50,17 +50,36 @@ def predictions(rows, stats):
     ]
 
 
+def predictions_sel(rows, stats):
+    s = lambda b, a: ratio_ci(rows, b, a)  # noqa: E731
+    all_, s128, s64 = (s("fixed2_stop", f"fixed2_stop+{m}") for m in ("mem_all", "mem_sim128", "mem_sim64"))
+    gain_all = all_["speedup"] - 1
+    select = {a: stats[a]["select_ms_per_prompt"] for a in stats if "mem_sim" in a}
+    return [
+        check("P5", "fixed2_stop+mem_sim128 nhanh hơn fixed2_stop ≥ 5% (CI 95% > 1) và giữ ≥ 60% mức lợi của mem_all",
+              s128["ci95"][0] > 1 and s128["speedup"] >= 1.05 and gain_all > 0
+              and s128["speedup"] - 1 >= 0.6 * gain_all, fmt_ci(s128)),
+        check("P6", "fixed2_stop+mem_sim64 nhanh hơn fixed2_stop ≥ 3% (CI 95% > 1)",
+              s64["ci95"][0] > 1 and s64["speedup"] >= 1.03, fmt_ci(s64)),
+        check("P7", "Chọn bộ nhớ tốn ≤ 10 ms mỗi câu", all(v <= 10 for v in select.values()), select),
+        check("P8", "fixed2_stop+mem_all lặp lại kết quả lần trước (1,086×): CI 95% > 1,00", all_["ci95"][0] > 1,
+              fmt_ci(all_)),
+    ]
+
+
 def build(path):
     manifest, rows = load(path)
     arms = manifest["arms"]
+    pairs = SUITES[manifest["suite"]][1]
     groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in DOMAINS}}
     result = dict(completed=len(rows), planned=len(manifest["prompts"]), groups={})
     for name, group in groups.items():
         if group:
             result["groups"][name] = dict(arms={a: arm_stats(group, a) for a in arms},
-                                          contrasts={f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in MEMORY_PAIRS})
+                                          contrasts={f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in pairs})
     stats = result["groups"]["all"]["arms"]
-    result["predictions"] = predictions(rows, stats) if len(rows) == len(manifest["prompts"]) else []
+    judge = predictions_sel if manifest["suite"] == "memory_sel" else predictions
+    result["predictions"] = judge(rows, stats) if len(rows) == len(manifest["prompts"]) else []
     md = [f"# E2E bộ nhớ online: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",
           f"Corpus: {manifest['baselines']['memory']['documents']} output GSM8K/MATH (data/memory_corpus_v1.jsonl.gz).", "",
           "| Cấu hình | tok/s | Lượt Q/token | Lượt P/token | Chọn bộ nhớ ms/câu | Cập nhật ms/câu | Khớp P |",
@@ -70,7 +89,7 @@ def build(path):
         md.append(f"| {a} | {t['tok_per_s']} | {t['q_calls_per_token']} | {t['p_calls_per_token']} | "
                   f"{t['select_ms_per_prompt']} | {t['index_update_ms_per_prompt']} | {t['exact_vs_target']}/{t['n']} |")
     md += ["", "| Cặp | Tất cả | CI block | MATH-500 | GSM8K |", "|---|---|---|---|---|"]
-    for b, a in MEMORY_PAIRS:
+    for b, a in pairs:
         c = result["groups"]["all"]["contrasts"][f"{a}_vs_{b}"]
         cells = [fmt_ci(result["groups"][d]["contrasts"][f"{a}_vs_{b}"]) if d in result["groups"] else "—" for d in DOMAINS]
         md.append(f"| {a} vs {b} | {fmt_ci(c)} | [{c['ci95_block'][0]:.3f}; {c['ci95_block'][1]:.3f}] | "

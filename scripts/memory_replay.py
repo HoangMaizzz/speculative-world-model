@@ -83,14 +83,16 @@ def packets(prefix, draft, horizon, sources, eos, policy=POLICY):
 
 
 def replay(manifest, data, seeds, *, own_recent=4, cross=True, draft_limit=None, extra_docs=(), select=None,
-           policy=POLICY):
+           policy=POLICY, select_bank=None):
     """Total Q packets of the logged drafts under one memory configuration.
 
     own_recent: how many recent rejected suffixes the request keeps (production 4).
     cross: whether earlier requests' outputs join the corpus (production True).
     extra_docs: documents added to the corpus before the stream starts.
     select: if given, a function request_index -> documents; the corpus of that request is then the seeds plus
-            exactly those documents (earlier outputs join only through it)."""
+            exactly those documents (earlier outputs join only through it).
+    select_bank: if given, an object with for_prompt(prompt) -> index and add_output(prompt, tokens), used as
+            the E2E memory suite uses memory_bank.SelectBank."""
     eos = set(manifest["eos"])
     limit = draft_limit or manifest["draft_length"]
     bank = Index()
@@ -98,7 +100,9 @@ def replay(manifest, data, seeds, *, own_recent=4, cross=True, draft_limit=None,
         bank.append((), doc)
     total = 0
     for ri, ex in enumerate(data):
-        if select is not None:
+        if select_bank is not None:
+            bank = select_bank.for_prompt(list(ex["pre"]))
+        elif select is not None:
             bank = Index()
             for doc in seeds:
                 bank.append((), doc)
@@ -123,7 +127,9 @@ def replay(manifest, data, seeds, *, own_recent=4, cross=True, draft_limit=None,
             suffix = rejected_suffix(pre, y, rd, eos)
             if recent is not None and suffix[1]:
                 recent.append(suffix)
-        if select is None and cross:
+        if select_bank is not None:
+            select_bank.add_output(list(pre), list(y))
+        elif select is None and cross:
             bank.append((), y)
     return total
 

@@ -1,6 +1,6 @@
 # Suffix Reusability & Selective Redrafting
 
-**Online-memory E2E (13/12/2026):** [dự đoán đăng ký trước](docs/MEMORY_E2E_PREDICTIONS.vi.md), [one-cell Kaggle](kaggle/cell_memory_e2e_200.py). `benchmark_full_eval.py --suite memory`: fuse_stop và fixed2_stop với corpus nạp sẵn 3.000 output GSM8K/MATH (`data/memory_corpus_v1.jsonl.gz`) hoặc 128 tài liệu giống nhất mỗi câu, trên 200 câu Main; báo cáo bởi `scripts/memory_e2e_report.py`.
+**Online-memory E2E (13/12/2026):** lần 1 (`--suite memory`): method + 3.000 tài liệu nhanh hơn 1,086× [1,076; 1,097]; lần chạy lại bộ nhớ giới hạn với chọn lười: [one-cell Kaggle](kaggle/cell_memory_sel_200.py). [dự đoán đăng ký trước](docs/MEMORY_E2E_PREDICTIONS.vi.md), [one-cell Kaggle](kaggle/cell_memory_e2e_200.py). `benchmark_full_eval.py --suite memory`: fuse_stop và fixed2_stop với corpus nạp sẵn 3.000 output GSM8K/MATH (`data/memory_corpus_v1.jsonl.gz`) hoặc 128 tài liệu giống nhất mỗi câu, trên 200 câu Main; báo cáo bởi `scripts/memory_e2e_report.py`.
 
 **Online-memory scaling (13/12/2026):** [protocol và tiêu chí go/no-go](docs/MEMORY_SCALING_PROTOCOL.vi.md), [one-cell Kaggle](kaggle/cell_memory_corpus.py). Qwen2.5-7B sinh greedy ~3.000 output GSM8K/MATH train (G1) và ~470 output MBPP (G1b) làm bộ nhớ; `scripts/memory_scaling_analysis.py` replay chính xác 200 câu Main trên CPU để đo giá trị bộ nhớ theo kích thước và theo cách chọn tài liệu. Không có speculative decoding trên GPU, không claim speedup.
 

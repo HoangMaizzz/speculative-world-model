@@ -33,7 +33,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from benchmark_retrieval_tree_100 import first_difference, seed_index
-from memory_bank import MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SELECT_K, SelectBank, common_tokens, load_corpus, memory_base
+from memory_bank import MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SelectBank, common_tokens, load_corpus, memory_base, select_k
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT/"configs/full_eval_200.json"
@@ -81,15 +81,22 @@ MEMORY_ARMS = ("target_ar", "fuse_stop", "fuse_stop+mem_all", "fixed2_stop", "fi
 MEMORY_PAIRS = (("fuse_stop", "fuse_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_all"),
                 ("fixed2_stop", "fixed2_stop+mem_sim128"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
                 ("fuse_stop", "fixed2_stop"))
+# Re-run of the bounded-memory arms with the lazy selection bank (memory_bank.LazyIndex), docs/MEMORY_E2E_PREDICTIONS.vi.md.
+MEMORY_SEL_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim128", "fixed2_stop+mem_sim64")
+MEMORY_SEL_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_sim128"),
+                    ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
+                    ("fixed2_stop+mem_sim64", "fixed2_stop+mem_sim128"))
+MEMORY_SUITES = ("memory", "memory_sel")
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": (MEMORY_ARMS, MEMORY_PAIRS),
+          "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS),
           **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
-PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "drafter": 50, "drafter-main": 100}
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
+PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
+GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
 
 
 def drafter_of(arm):
@@ -109,7 +116,7 @@ def register_drafter_arms():
 def register_memory_arms():
     """Give every memory arm its own core entry (and so its own stop/handoff state), same settings as its base."""
     from frontier_e2e_core import ARMS as CORE
-    for arm in MEMORY_ARMS:
+    for arm in MEMORY_ARMS + MEMORY_SEL_ARMS:
         base, mode = memory_base(arm)
         if mode:
             CORE.setdefault(arm, CORE[base])
@@ -447,7 +454,7 @@ def build_state(suite, p, data, seed_docs, suffix_build):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
-    if suite in DRAFTER_SUITES or suite == "memory":
+    if suite in DRAFTER_SUITES or suite in MEMORY_SUITES:
         return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
@@ -561,16 +568,17 @@ def main():
                              assistant_confidence_threshold=.4)),
                      adaedl=ADAEDL)
     corpus, common = [], frozenset()
-    if args.suite == "memory":
+    if args.suite in MEMORY_SUITES:
         register_memory_arms()
         corpus = load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256)
         common = common_tokens([d["prompt_tokens"] for d in corpus] + [p_["prompt_tokens"] for p_ in prompts])
         extra["memory"] = dict(corpus="data/memory_corpus_v1.jsonl.gz", corpus_sha256=MEMORY_CORPUS_SHA256,
                                documents=len(corpus), domains=sorted({d["dataset"] for d in corpus}),
                                mem_all="seed documents + every corpus output, then the arm's own outputs",
-                               mem_sim128=f"per prompt: seeds + {SELECT_K} most similar documents (prompt token-set "
-                                          "Jaccard, tokens in >30% of prompts removed) among corpus + own outputs; "
-                                          "selection and rebuild inside wall time",
+                               mem_simK="per prompt: seeds + the K most similar documents (prompt token-set Jaccard, "
+                                        "tokens in >30% of prompts removed) among corpus + own outputs; selection inside "
+                                        "wall time" + ("; lazy per-key merge (memory_bank.LazyIndex)"
+                                                       if args.suite == "memory_sel" else "; index rebuilt per prompt"),
                                common_tokens_sha256=sha256(json.dumps(sorted(common)).encode()).hexdigest(),
                                predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md")
     if drafter_info:
@@ -624,8 +632,8 @@ def main():
         infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters)
         def make_bank(arm):
             mode = memory_base(arm)[1]
-            if mode == "mem_sim128":
-                return SelectBank(Index, docs, corpus, common)
+            if select_k(mode):
+                return SelectBank(Index, docs, corpus, common, k=select_k(mode), lazy=args.suite == "memory_sel")
             bank = seed_index(Index, data)
             if mode == "mem_all":
                 for record in corpus:

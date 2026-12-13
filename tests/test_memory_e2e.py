@@ -63,7 +63,7 @@ def test_evaluate_runs_select_banks_and_times_selection(tmp_path):
     (tmp_path/"rows").mkdir()
     rows, finished = bfe.evaluate(tmp_path, manifest, banks, infer, lambda *a, **k: {})
     assert finished and len(rows) == 3
-    assert all(kind == "Index" for _, kind in seen)
+    assert all(kind in ("Index", "LazyIndex") for _, kind in seen)
     sim = [r["runs"]["fixed2_stop+mem_sim128"]["counts"] for r in rows]
     assert all(c["wall_ms"] >= 10.0 and "memory_select_ms" in c for c in sim)
     assert len(banks["fixed2_stop+mem_sim128"].items) == 1 + 3
@@ -71,3 +71,24 @@ def test_evaluate_runs_select_banks_and_times_selection(tmp_path):
                                                  if a.endswith("mem_sim128") else Index() for a in arms},
                             infer, lambda *a, **k: {})
     assert [r["prompt"] for r in again] == [p["id"] for p in prompts]
+
+
+def test_lazy_index_matches_a_rebuilt_index():
+    import random
+    rng = random.Random(3)
+    docs = [[rng.randrange(12) for _ in range(rng.randrange(5, 40))] for _ in range(30)]
+    seeds, corpus = docs[:2], [dict(prompt_tokens=[1, 2, i], output_tokens=d) for i, d in enumerate(docs[2:])]
+    common = mb.common_tokens([c["prompt_tokens"] for c in corpus], share=0.9)
+    lazy = mb.SelectBank(Index, seeds, corpus, common, k=7, lazy=True)
+    eager = mb.SelectBank(Index, seeds, corpus, common, k=7, lazy=False)
+    for prompt in ([1, 2, 3], [1, 2, 9], [5, 6]):
+        a, b = lazy.for_prompt(prompt), eager.for_prompt(prompt)
+        assert lazy.last == eager.last
+        keys = list(b.table) + [(99,), (3, 99)]
+        for key in keys:
+            assert a.hits(key) == b.hits(key)
+            assert (key in a.table) == (key in b.table)
+    lazy.add_output([1, 2, 77], [4, 4, 4])
+    eager.add_output([1, 2, 77], [4, 4, 4])
+    assert lazy.for_prompt([1, 2, 77]).hits((4,)) == eager.for_prompt([1, 2, 77]).hits((4,))
+    assert mb.select_k("mem_sim64") == 64 and mb.select_k("mem_all") is None
