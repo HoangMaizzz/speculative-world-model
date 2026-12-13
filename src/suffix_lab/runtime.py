@@ -70,8 +70,9 @@ def load_target(path, config, required=None):
     architecture = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
     split = config["target_gpu0_layers"]
     layers = architecture.num_hidden_layers
-    if architecture.model_type != "qwen2" or not 0 < split < layers:
-        raise ValueError("Explicit Qwen2 verifier map requires a split inside its decoder layers")
+    # Qwen2 and Llama name their modules the same way in transformers 4.53, so one explicit map fits both.
+    if architecture.model_type not in ("qwen2", "llama") or not 0 < split < layers:
+        raise ValueError("Explicit Qwen2/Llama verifier map requires a split inside its decoder layers")
     # Contiguous blocks minimize inter-GPU transfers. GPU1 retains room for one
     # 1.5B FP16 drafter; dLLM and AR are never loaded together.
     mapping = {"model.embed_tokens": 0, "model.rotary_emb": 0, "model.norm": 1, "lm_head": 1}
@@ -82,11 +83,11 @@ def load_target(path, config, required=None):
     return model, "fp16", None
 
 
-def tokenizers(paths):
+def tokenizers(paths, target=TARGET):
     from transformers import AutoTokenizer
     tokenizers = {name: AutoTokenizer.from_pretrained(path, trust_remote_code=True,
                     local_files_only=True) for name, path in paths.items()}
-    base = tokenizers[TARGET]
+    base = tokenizers[target]
     vocab = base.get_vocab()
     for name, tokenizer in tokenizers.items():
         # The diffusion checkpoint adds MASK; shared token strings must keep IDs.

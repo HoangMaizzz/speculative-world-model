@@ -40,6 +40,40 @@ def load_corpus(path=MEMORY_CORPUS, expected=MEMORY_CORPUS_SHA256, domains=DOMAI
     return [d for d in docs if d["dataset"] in domains and d["output_tokens"]]
 
 
+def load_bundle(path):
+    """A finished generality bundle (memory_corpus.zip of protocol memory-bundle-v2, or a folder holding one).
+    Returns (manifest, seed data in the shape of benchmark_online_corpus.load_data, memory documents, sha256 of
+    outputs.jsonl). Seeds come in the manifest's seed order; memory documents keep the generation order."""
+    from zipfile import ZipFile
+
+    path = Path(path)
+    if path.is_dir():
+        found = sorted(path.rglob("memory_corpus.zip"))
+        if len(found) != 1:
+            raise ValueError(f"Expected exactly one memory_corpus.zip under {path}, found {len(found)}")
+        path = found[0]
+    with ZipFile(path) as z:
+        manifest = json.loads(z.read("manifest.json"))
+        raw = z.read("outputs.jsonl")
+    if manifest.get("protocol") != "memory-bundle-v2":
+        raise ValueError(f"{path} is not a generality bundle (protocol {manifest.get('protocol')!r})")
+    if not manifest.get("finished") or manifest.get("smoke"):
+        raise ValueError(f"{path} is unfinished or a smoke run; finish the corpus stage first")
+    records = {}
+    for line in raw.decode().splitlines():
+        if line.strip():
+            r = json.loads(line)
+            records[r["id"]] = r
+    planned = [p["id"] for p in manifest["prompts"]]
+    if set(records) != set(planned):
+        raise ValueError(f"{path}: outputs do not match the planned prompts")
+    seeds = [records[i] for i in manifest["seed_ids"]]
+    data = dict(prompts=[], eos=manifest["eos"], excluded_ids=manifest["excluded_ids"],
+                corpus=[dict(id=r["id"], dataset=r["dataset"], token_ids=r["output_tokens"]) for r in seeds])
+    memory = [records[i] for i in planned if records[i]["role"] == "memory" and records[i]["output_tokens"]]
+    return manifest, data, memory, sha256(raw).hexdigest()
+
+
 def common_tokens(prompts, share=COMMON_SHARE):
     df = Counter()
     for p in prompts:

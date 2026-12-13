@@ -11,6 +11,7 @@ from benchmark_full_eval import SUITES
 from full_eval_report import fmt_ci, load, ratio_ci
 
 DOMAINS = ("math500", "gsm8k")
+LABELS = {"math500": "MATH-500", "gsm8k": "GSM8K", "humaneval": "HumanEval", "mbpp": "MBPP"}
 
 
 def arm_stats(rows, arm):
@@ -67,33 +68,93 @@ def predictions_sel(rows, stats):
     ]
 
 
+def _gain_share(m_sub, m_all):
+    gain_all = m_all["speedup"] - 1
+    return (m_sub["speedup"] - 1) / gain_all if gain_all > 0 else float("nan")
+
+
+def predictions_gen(rows, stats, suite):
+    """P9-P12 (memory_llama) or P13-P15 (memory_code), docs/MEMORY_E2E_PREDICTIONS.vi.md."""
+    s = lambda b, a, group=rows: ratio_ci(group, b, a)  # noqa: E731
+    all_, s64 = s("fixed2_stop", "fixed2_stop+mem_all"), s("fixed2_stop", "fixed2_stop+mem_sim64")
+    share = _gain_share(s64, all_)
+    q_cut = 1 - stats["fixed2_stop+mem_all"]["q_calls"] / stats["fixed2_stop"]["q_calls"]
+    if suite == "memory_llama":
+        base = s("target_ar", "fixed2_stop")
+        return [
+            check("P9", "Llama: fixed2_stop+mem_all nhanh hơn fixed2_stop, CI 95% > 1,00 và điểm ước lượng ≥ 1,02",
+                  all_["ci95"][0] > 1 and all_["speedup"] >= 1.02, fmt_ci(all_)),
+            check("P10", "Llama: fixed2_stop+mem_sim64 nhanh hơn fixed2_stop (CI 95% > 1) và giữ ≥ 50% mức lợi của mem_all",
+                  s64["ci95"][0] > 1 and share >= 0.5, f"{fmt_ci(s64)}; tỉ lệ lợi {share:.0%}"),
+            check("P11", "Llama: mem_all giảm lượt gọi Q ≥ 7% so với fixed2_stop (Qwen: 11,6%)",
+                  q_cut >= 0.07, f"{100 * q_cut:.1f}%"),
+            check("P12", "Llama: fixed2_stop nhanh hơn target-only P ≥ 1,8× (phương pháp gốc tổng quát sang họ khác)",
+                  base["speedup"] >= 1.8, fmt_ci(base)),
+        ]
+    by = {d: [r for r in rows if r["dataset"] == d] for d in ("humaneval", "mbpp")}
+    he, mb = (s("fixed2_stop", "fixed2_stop+mem_all", by[d]) for d in ("humaneval", "mbpp"))
+    return [
+        check("P13", "Code: fixed2_stop+mem_all nhanh hơn fixed2_stop, CI 95% > 1,00 và điểm ước lượng ≥ 1,03",
+              all_["ci95"][0] > 1 and all_["speedup"] >= 1.03, fmt_ci(all_)),
+        check("P14", "Code: fixed2_stop+mem_sim64 nhanh hơn fixed2_stop (CI 95% > 1) và giữ ≥ 50% mức lợi của mem_all",
+              s64["ci95"][0] > 1 and share >= 0.5, f"{fmt_ci(s64)}; tỉ lệ lợi {share:.0%}"),
+        check("P15", "Code: lợi của mem_all trên MBPP lớn hơn trên HumanEval (corpus có MBPP ngoài test, cùng dạng đề)",
+              mb["speedup"] > he["speedup"], f"MBPP {fmt_ci(mb)}; HumanEval {fmt_ci(he)}"),
+    ]
+
+
+def predictions_related(rows, stats):
+    """P16-P18, docs/MEMORY_E2E_PREDICTIONS.vi.md."""
+    s = lambda b, a: ratio_ci(rows, b, a)  # noqa: E731
+    sfx = s("suffix_decoding", "suffix_decoding+mem_all")
+    vs_sfx = s("suffix_decoding+mem_all", "fixed2_stop+mem_sim64")
+    vs_rest = s("rest+mem_all", "fixed2_stop+mem_sim64")
+    rep_ = s("fixed2_stop", "fixed2_stop+mem_all")
+    return [
+        check("P16", "SuffixDecoding cũng được lợi từ cùng corpus: suffix_decoding+mem_all nhanh hơn suffix_decoding (CI 95% > 1)",
+              sfx["ci95"][0] > 1, fmt_ci(sfx)),
+        check("P17", "fixed2_stop+mem_sim64 (64 tài liệu) nhanh hơn cả suffix_decoding+mem_all và rest+mem_all (toàn corpus), CI 95% > 1",
+              vs_sfx["ci95"][0] > 1 and vs_rest["ci95"][0] > 1,
+              f"vs SuffixDecoding+mem {fmt_ci(vs_sfx)}; vs REST+mem {fmt_ci(vs_rest)}"),
+        check("P18", "fixed2_stop+mem_all lặp lại (1,084–1,086×): CI 95% > 1 và điểm ước lượng trong [1,06; 1,11]",
+              rep_["ci95"][0] > 1 and 1.06 <= rep_["speedup"] <= 1.11, fmt_ci(rep_)),
+    ]
+
+
 def build(path):
     manifest, rows = load(path)
     arms = manifest["arms"]
     pairs = SUITES[manifest["suite"]][1]
-    groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in DOMAINS}}
+    domains = tuple(dict.fromkeys(p["dataset"] for p in manifest["prompts"])) or DOMAINS
+    groups = {"all": rows, **{d: [r for r in rows if r["dataset"] == d] for d in domains}}
     result = dict(completed=len(rows), planned=len(manifest["prompts"]), groups={})
     for name, group in groups.items():
         if group:
             result["groups"][name] = dict(arms={a: arm_stats(group, a) for a in arms},
                                           contrasts={f"{a}_vs_{b}": ratio_ci(group, b, a) for b, a in pairs})
     stats = result["groups"]["all"]["arms"]
-    judge = predictions_sel if manifest["suite"] == "memory_sel" else predictions
+    suite = manifest["suite"]
+    judges = {"memory_sel": predictions_sel, "memory_llama": lambda r, t: predictions_gen(r, t, "memory_llama"),
+              "memory_code": lambda r, t: predictions_gen(r, t, "memory_code"), "related_mem": predictions_related}
+    judge = judges.get(suite, predictions)
     result["predictions"] = judge(rows, stats) if len(rows) == len(manifest["prompts"]) else []
     md = [f"# E2E bộ nhớ online: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",
-          f"Corpus: {manifest['baselines']['memory']['documents']} output GSM8K/MATH (data/memory_corpus_v1.jsonl.gz).", "",
+          f"Suite `{suite}`, họ model {manifest.get('family', 'qwen')}, workload {manifest.get('workload', 'math')}. "
+          f"Corpus: {manifest['baselines']['memory']['documents']} output "
+          f"({', '.join(manifest['baselines']['memory']['domains'])}; {manifest['baselines']['memory']['corpus']}).", "",
           "| Cấu hình | tok/s | Lượt Q/token | Lượt P/token | Chọn bộ nhớ ms/câu | Cập nhật ms/câu | Khớp P |",
           "|---|---|---|---|---|---|---|"]
     for a in arms:
         t = stats[a]
         md.append(f"| {a} | {t['tok_per_s']} | {t['q_calls_per_token']} | {t['p_calls_per_token']} | "
                   f"{t['select_ms_per_prompt']} | {t['index_update_ms_per_prompt']} | {t['exact_vs_target']}/{t['n']} |")
-    md += ["", "| Cặp | Tất cả | CI block | MATH-500 | GSM8K |", "|---|---|---|---|---|"]
+    md += ["", "| Cặp | Tất cả | CI block | " + " | ".join(LABELS.get(d, d) for d in domains) + " |",
+           "|---|---|---|" + "---|" * len(domains)]
     for b, a in pairs:
         c = result["groups"]["all"]["contrasts"][f"{a}_vs_{b}"]
-        cells = [fmt_ci(result["groups"][d]["contrasts"][f"{a}_vs_{b}"]) if d in result["groups"] else "—" for d in DOMAINS]
+        cells = [fmt_ci(result["groups"][d]["contrasts"][f"{a}_vs_{b}"]) if d in result["groups"] else "—" for d in domains]
         md.append(f"| {a} vs {b} | {fmt_ci(c)} | [{c['ci95_block'][0]:.3f}; {c['ci95_block'][1]:.3f}] | "
-                  f"{cells[0]} | {cells[1]} |")
+                  + " | ".join(cells) + " |")
     if result["predictions"]:
         md += ["", "## Dự đoán đăng ký trước", "", "| ID | Dự đoán | Quan sát | Đứng |", "|---|---|---|---|"]
         md += [f"| {p['id']} | {p['prediction']} | {p['observed']} | {'có' if p['held'] else 'không'} |"

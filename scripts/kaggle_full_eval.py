@@ -10,7 +10,7 @@ import re
 import subprocess
 from time import perf_counter
 
-from benchmark_full_eval import ARCHIVE, SUITES
+from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, SUITES
 from benchmark_online_corpus import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
@@ -25,7 +25,11 @@ def main():
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)
+    parser.add_argument("--bundle", type=Path, help="corpus bundle for memory_llama / memory_code")
+    parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
     args = parser.parse_args()
+    if (args.suite in BUNDLE_SUITES) != (args.bundle is not None):
+        parser.error(f"--bundle is required for {BUNDLE_SUITES} and only for them")
     if args.hours <= 0:
         parser.error("--hours must be positive")
     repo = Path(__file__).resolve().parents[1]
@@ -38,12 +42,15 @@ def main():
         actual = (repo/"REVISION.txt").read_text(encoding="ascii").strip()
     if actual != revision:
         raise ValueError("Source revision does not match the requested commit")
-    load_data(args.input)
+    if args.bundle is None:
+        load_data(args.input)
+    elif not args.bundle.exists():
+        raise FileNotFoundError(args.bundle)
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
     label = args.suite.replace("-", "_")
-    out = Path("/kaggle/working") / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
+    out = args.output_root / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"
@@ -56,7 +63,7 @@ def main():
         setup_command([str(python), "-m", "pip", "install", "--no-deps", "-e", str(repo)], log)
         marker.write_text(revision)
     build_marker = venv/"suffix-build-tools-revision"
-    if args.suite == "related" and (not build_marker.is_file() or build_marker.read_text() != revision):
+    if args.suite in ("related", "related_mem") and (not build_marker.is_file() or build_marker.read_text() != revision):
         setup_command([str(python), "-m", "pip", "install", "nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4"], log)
         build_marker.write_text(revision)
     env = child_environment(os.environ)
@@ -71,16 +78,18 @@ def main():
                "--hours", str(remaining_hours)]
     if args.resume:
         command.extend(("--resume", str(args.resume)))
+    if args.bundle:
+        command.extend(("--bundle", str(args.bundle)))
     code = run_streamed(command, cwd=repo, env=env, log_path=out/"run.log")
     if code not in (0, 3):
         raise SystemExit(code)
     if (out/ARCHIVE).is_file():
-        reporter = "memory_e2e_report.py" if args.suite.startswith("memory") else "full_eval_report.py"
+        reporter = "memory_e2e_report.py" if args.suite in MEMORY_SUITES else "full_eval_report.py"
         report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]
         report_code = run_streamed(report, cwd=repo, env=env, log_path=out/"report.log")
         if report_code:
             raise SystemExit(report_code)
-    print(out/ARCHIVE, out/("memory_e2e_analysis.zip" if args.suite.startswith("memory") else "full_eval_analysis.zip"),
+    print(out/ARCHIVE, out/("memory_e2e_analysis.zip" if args.suite in MEMORY_SUITES else "full_eval_analysis.zip"),
           flush=True)
     if code == 3:
         print("Paused before finishing: save the output, then rerun with RESUME set to the ZIP above.", flush=True)

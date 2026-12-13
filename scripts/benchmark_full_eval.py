@@ -33,7 +33,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from benchmark_retrieval_tree_100 import first_difference, seed_index
-from memory_bank import MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SelectBank, common_tokens, load_corpus, memory_base, select_k
+from memory_bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SelectBank, common_tokens, load_bundle, load_corpus,
+                         memory_base, select_k)
+from model_families import FAMILIES, WORKLOADS, eval_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT/"configs/full_eval_200.json"
@@ -86,17 +88,47 @@ MEMORY_SEL_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_st
 MEMORY_SEL_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_sim128"),
                     ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
                     ("fixed2_stop+mem_sim64", "fixed2_stop+mem_sim128"))
-MEMORY_SUITES = ("memory", "memory_sel")
+# Generality checks (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18): the same memory arms with the Llama pair on math
+# (memory_llama) and with the Qwen pair on code (memory_code), each reading its corpus bundle made by
+# scripts/memory_corpus.py; and the retrieval baselines given the same memory as the method (related_mem).
+GEN_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64")
+GEN_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_all"),
+             ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop+mem_sim64", "fixed2_stop+mem_all"))
+RELATED_MEM_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64",
+                    "suffix_decoding", "suffix_decoding+mem_all", "rest", "rest+mem_all")
+RELATED_MEM_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_sim64"),
+                     ("suffix_decoding", "suffix_decoding+mem_all"), ("rest", "rest+mem_all"),
+                     ("suffix_decoding", "fixed2_stop"), ("suffix_decoding+mem_all", "fixed2_stop+mem_all"),
+                     ("suffix_decoding+mem_all", "fixed2_stop+mem_sim64"), ("rest+mem_all", "fixed2_stop+mem_sim64"))
+# Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
+P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
+MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem")
+BUNDLE_SUITES = ("memory_llama", "memory_code")
+SUITE_FAMILY = {"memory_llama": "llama"}
+SUITE_WORKLOAD = {"memory_code": "code"}
+CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": (MEMORY_ARMS, MEMORY_PAIRS),
-          "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS),
+          "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS), "memory_llama": (GEN_ARMS, GEN_PAIRS),
+          "memory_code": (GEN_ARMS, GEN_PAIRS), "related_mem": (RELATED_MEM_ARMS, RELATED_MEM_PAIRS),
           **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG, "drafter-main": CONFIG}
-PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100}
+SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
+                "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG}
+PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
+                      "memory_llama": 100, "memory_code": 100, "related_mem": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16)}
+GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
+               "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18}
+
+
+def suite_family(suite):
+    return SUITE_FAMILY.get(suite, "qwen")
+
+
+def suite_workload(suite):
+    return SUITE_WORKLOAD.get(suite, "math")
 
 
 def drafter_of(arm):
@@ -116,9 +148,9 @@ def register_drafter_arms():
 def register_memory_arms():
     """Give every memory arm its own core entry (and so its own stop/handoff state), same settings as its base."""
     from frontier_e2e_core import ARMS as CORE
-    for arm in MEMORY_ARMS + MEMORY_SEL_ARMS:
+    for arm in {a for suite in MEMORY_SUITES for a in SUITES[suite][0]}:
         base, mode = memory_base(arm)
-        if mode:
+        if mode and base in CORE:
             CORE.setdefault(arm, CORE[base])
 
 
@@ -147,8 +179,8 @@ class RunState:
     """Cross-prompt state of the methods that keep one: Ouroboros history pool, Token Recycling matrix,
     SuffixDecoding global tree (rebuilt by replaying earlier responses). Saved after every prompt."""
 
-    def __init__(self, ouro=None, recycling=None, suffix=None):
-        self.ouro, self.recycling, self.suffix = ouro, recycling, suffix
+    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None):
+        self.ouro, self.recycling, self.suffix, self.suffix_mem = ouro, recycling, suffix, suffix_mem
 
     def dump(self):
         out = {}
@@ -159,6 +191,8 @@ class RunState:
             out["recycling"] = (rows, self.recycling.adj[rows])
         if self.suffix is not None:
             out["suffix"] = list(self.suffix.history)
+        if self.suffix_mem is not None:
+            out["suffix_mem"] = list(self.suffix_mem.history)
         return out
 
     def load(self, state):
@@ -169,6 +203,8 @@ class RunState:
             self.recycling.adj[rows] = values
         if self.suffix is not None:
             self.suffix.replay(state["suffix"])
+        if self.suffix_mem is not None:
+            self.suffix_mem.replay(state["suffix_mem"])
 
 
 def arm_order(index, arms=ARMS):
@@ -179,22 +215,19 @@ def arm_order(index, arms=ARMS):
     return arms[rotation:] + arms[:rotation]
 
 
-def plan(tokenizer, datasets, excluded, config_path=CONFIG):
-    from datasets import load_dataset
-
+def plan(tokenizer, datasets, excluded, config_path=CONFIG, domains=WORKLOADS["math"]["domains"]):
     config = json.loads(config_path.read_text())
     groups = []
-    for domain, name in (("math500", "HuggingFaceH4/MATH-500"), ("gsm8k", "openai/gsm8k")):
-        dataset = load_dataset(name, **({"name": "main"} if domain == "gsm8k" else {}), split="test",
-                               revision=datasets[name])
+    for domain in domains:
+        texts = eval_rows(domain, datasets)
         ids = config[domain]
         if not ids or len(set(ids)) != len(ids) or set(ids) & set(config["historical"][domain]):
             raise ValueError(f"{domain}: expected distinct never-used IDs")
-        if len(dataset) != config["dataset_sizes"][domain]:
+        if len(texts) != config["dataset_sizes"][domain]:
             raise ValueError(f"{domain}: dataset size changed")
         group = []
         for i in ids:
-            question = dataset[i]["question" if domain == "gsm8k" else "problem"]
+            question = texts[i]
             tokens = tokenizer.apply_chat_template([{"role": "user", "content": question}], tokenize=True,
                                                    add_generation_prompt=True)
             pid = f"{domain}:{i}"
@@ -380,7 +413,7 @@ def atomic_bytes(path, data):
     tmp.replace(path)
 
 
-def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None):
+def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, rest_mem=None):
     """One callable for every arm; all timings include prefill and are GPU-synchronised.
     `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm."""
     import torch
@@ -423,6 +456,10 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None):
             return hf_generate(p, prompt, eos, limit, lookup=10)
         if arm == "suffix_decoding":
             return target_only(p, prompt, eos, limit, state.suffix)
+        if arm == "suffix_decoding+mem_all":
+            return target_only(p, prompt, eos, limit, state.suffix_mem)
+        if arm == "rest+mem_all":
+            return target_only(p, prompt, eos, limit, rest_mem)
         if arm == "token_recycling":
             return target_only(p, prompt, eos, limit, state.recycling)
         if arm == "rest":
@@ -448,18 +485,39 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None):
     return infer
 
 
-def build_state(suite, p, data, seed_docs, suffix_build):
+def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
     from ouroboros_reference.cache_engine import CacheEngine
     from ouro_qwen import LEVEL, WINDOW
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
-    if suite in DRAFTER_SUITES or suite in MEMORY_SUITES:
+    if suite in DRAFTER_SUITES or (suite in MEMORY_SUITES and suite != "related_mem"):
         return RunState()
     from build_suffix_decoding import load as load_suffix
     from related_baselines import SuffixProposer, TokenRecyclingProposer
+    if suite == "related_mem":
+        cache = load_suffix(suffix_build)
+        return RunState(suffix=SuffixProposer(cache, seed_documents=seed_docs),
+                        suffix_mem=SuffixProposer(cache, seed_documents=list(seed_docs) + list(memory_docs)))
+    if suite in MEMORY_SUITES:
+        return RunState()
     return RunState(recycling=TokenRecyclingProposer(p.config.vocab_size),
                     suffix=SuffixProposer(load_suffix(suffix_build), seed_documents=seed_docs))
+
+
+def seed_bank(index_factory, data, domains=WORKLOADS["math"]["domains"]):
+    """The 16 seed documents (first eight of each evaluation domain) as a warmed index."""
+    bank, seen = index_factory(), Counter()
+    for record in data["corpus"]:
+        domain = record["id"].split(":")[0]
+        if seen[domain] < 8:
+            seen[domain] += 1
+            bank.append([], record["token_ids"])
+    if seen != {d: 8 for d in domains}:
+        raise ValueError(f"Seed data must supply eight completions for each of {domains}")
+    for key in bank.table:
+        bank.hits(key)
+    return bank
 
 
 def seed_documents(data):
@@ -472,17 +530,29 @@ def seed_documents(data):
     return docs
 
 
-def prepare_rest(out, tokenizer, revisions):
+def prepare_rest(out, tokenizer, revisions, memory_docs=None):
+    """REST proposer over GSM8K/MATH train solutions; with `memory_docs`, a second proposer whose datastore also
+    holds every memory-corpus document (prompt turn + output), REST's own datastore form."""
     from related_baselines import RestDatastore, RestProposer, build_rest_tokens
 
     stream, sources = build_rest_tokens(tokenizer, revisions)
     start = perf_counter()
     proposer = RestProposer(RestDatastore(stream))
+    timing = {"build_s": round(perf_counter() - start, 3)}
+    extra = None
+    if memory_docs is not None:
+        more = [t for d in memory_docs for t in list(d["prompt_tokens"]) + list(d["output_tokens"])]
+        start = perf_counter()
+        extra = (RestProposer(RestDatastore(stream + more)),
+                 dict(tokens=len(stream) + len(more), memory_tokens=len(more), documents=len(memory_docs),
+                      sha256=sha256(np.asarray(stream + more, np.int64).tobytes()).hexdigest()))
+        timing["build_mem_s"] = round(perf_counter() - start, 3)
     # Setup latency varies between sessions. Only deterministic datastore metadata goes into
     # the manifest, which also signs each completed prompt and validates ZIP restores.
-    atomic(out/REST_SETUP, {"build_s": round(perf_counter() - start, 3)})
-    return proposer, dict(tokens=len(stream), sha256=sha256(np.asarray(stream, np.int64).tobytes()).hexdigest(),
-                          sources=sources, search="spans 16..2, k=5000, continuation 10, top-64, cut_to_choices")
+    atomic(out/REST_SETUP, timing)
+    meta = dict(tokens=len(stream), sha256=sha256(np.asarray(stream, np.int64).tobytes()).hexdigest(),
+                sources=sources, search="spans 16..2, k=5000, continuation 10, top-64, cut_to_choices")
+    return (proposer, meta) if extra is None else (proposer, meta, extra)
 
 
 def main():
@@ -495,9 +565,21 @@ def main():
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0,
                         help="stop cleanly before starting a prompt after this many hours (Kaggle limit 12h)")
+    parser.add_argument("--bundle", type=Path, help="corpus bundle (memory_corpus.zip) of memory_llama/memory_code")
     args = parser.parse_args()
+    if (args.suite in BUNDLE_SUITES) != (args.bundle is not None):
+        parser.error(f"--bundle is required for {BUNDLE_SUITES} and only for them")
     started = perf_counter()
-    data = load_data(args.input)
+    family, workload = suite_family(args.suite), suite_workload(args.suite)
+    domains = WORKLOADS[workload]["domains"]
+    bundle = bundle_corpus = None
+    if args.bundle:
+        bundle, data, bundle_corpus, bundle_sha = load_bundle(args.bundle)
+        if (bundle["family"], bundle["workload"]) != (family, workload):
+            raise ValueError(f"{args.bundle} is a {bundle['family']}/{bundle['workload']} bundle, "
+                             f"not {family}/{workload}")
+    else:
+        data = load_data(args.input)
 
     import torch
     import transformers
@@ -508,7 +590,6 @@ def main():
     from frontier_e2e_core import Index
     from ouro_qwen import LEVEL, WINDOW
     from retrieval_ouro_report import paired
-    from suffix_lab.assets import AR, TARGET
     from suffix_lab.runtime import load_model, load_target, tokenizers
 
     if torch.cuda.device_count() != 2 or any("T4" not in torch.cuda.get_device_name(i) for i in (0, 1)):
@@ -516,15 +597,22 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     lock = json.loads((ROOT/"source-lock.json").read_text())
-    paths = {name: snapshot_download(name, revision=lock["models"][name],
+    AR, TARGET = FAMILIES[family]["drafter"], FAMILIES[family]["target"]
+    revisions = bundle["models"] if bundle else lock["models"]
+    if bundle and revisions[TARGET] != bundle["target"]["revision"]:
+        raise ValueError("Bundle manifest disagrees with itself on the target revision")
+    paths = {name: snapshot_download(name, revision=revisions[name],
                                     allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
              for name in (AR, TARGET)}
-    tokenizer, identity = tokenizers(paths)
-    excluded = {record["id"] for record in data["corpus"] + data["prompts"]}
+    tokenizer, identity = tokenizers(paths, TARGET)
+    if bundle and sha256(tokenizer.chat_template.encode()).hexdigest() != bundle["chat_template_sha256"]:
+        raise ValueError("Chat template differs from the one the bundle was made with")
+    excluded = {record["id"] for record in data["corpus"] + data["prompts"]} | set(data.get("excluded_ids", ()))
     prompt_config = SUITE_CONFIG[args.suite]
-    prompts = plan(tokenizer, lock["datasets"], excluded, prompt_config)
+    dataset_revisions = lock["datasets"] | (bundle["datasets"] if bundle else {})
+    prompts = plan(tokenizer, dataset_revisions, excluded, prompt_config, domains)
     per_domain = PROMPTS_PER_DOMAIN[args.suite]
-    if Counter(prompt["dataset"] for prompt in prompts) != {"math500": per_domain, "gsm8k": per_domain}:
+    if Counter(prompt["dataset"] for prompt in prompts) != {d: per_domain for d in domains}:
         raise ValueError(f"{args.suite} requires {per_domain} prompts per dataset")
     drafters, drafter_info = {}, {}
     if args.suite in DRAFTER_SUITES:
@@ -554,6 +642,21 @@ def main():
     out = args.output
     (out/"rows").mkdir(parents=True, exist_ok=True)
     rest, extra = None, {}
+    corpus, common = [], frozenset()
+    if args.suite in MEMORY_SUITES:
+        register_memory_arms()
+        corpus = bundle_corpus if bundle else load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256)
+        common = common_tokens([d["prompt_tokens"] for d in corpus] + [p_["prompt_tokens"] for p_ in prompts])
+    rest_mem = None
+    if args.suite == "related_mem":
+        rest, rest_meta, (rest_mem, rest_mem_meta) = prepare_rest(
+            out, tokenizer, lock["datasets"] | lock["rest_datasets"], memory_docs=corpus)
+        extra = dict(rest_datastore=rest_meta, rest_mem_datastore=rest_mem_meta,
+                     suffix_decoding=dict(source="ArcticInference 0.3.0 suffix tree core (vendored)", max_tree_depth=64,
+                                          max_spec_tokens=64, max_spec_factor=1.0, max_spec_offset=0.0,
+                                          min_token_prob=.1, use_tree_spec=True, seed_documents=16,
+                                          global_tree="kept across prompts",
+                                          mem_all="global tree also seeded with every memory-corpus output"))
     if args.suite == "related":
         rest, rest_meta = prepare_rest(out, tokenizer, lock["datasets"] | lock["rest_datasets"])
         extra = dict(rest_datastore=rest_meta,
@@ -567,18 +670,15 @@ def main():
                              max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
                              assistant_confidence_threshold=.4)),
                      adaedl=ADAEDL)
-    corpus, common = [], frozenset()
     if args.suite in MEMORY_SUITES:
-        register_memory_arms()
-        corpus = load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256)
-        common = common_tokens([d["prompt_tokens"] for d in corpus] + [p_["prompt_tokens"] for p_ in prompts])
-        extra["memory"] = dict(corpus="data/memory_corpus_v1.jsonl.gz", corpus_sha256=MEMORY_CORPUS_SHA256,
+        extra["memory"] = dict(corpus=f"bundle {args.bundle.name}" if bundle else "data/memory_corpus_v1.jsonl.gz",
+                               corpus_sha256=bundle_sha if bundle else MEMORY_CORPUS_SHA256,
                                documents=len(corpus), domains=sorted({d["dataset"] for d in corpus}),
                                mem_all="seed documents + every corpus output, then the arm's own outputs",
                                mem_simK="per prompt: seeds + the K most similar documents (prompt token-set Jaccard, "
                                         "tokens in >30% of prompts removed) among corpus + own outputs; selection inside "
                                         "wall time" + ("; lazy per-key merge (memory_bank.LazyIndex)"
-                                                       if args.suite == "memory_sel" else "; index rebuilt per prompt"),
+                                                       if args.suite != "memory" else "; index rebuilt per prompt"),
                                common_tokens_sha256=sha256(json.dumps(sorted(common)).encode()).hexdigest(),
                                predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md")
     if drafter_info:
@@ -586,7 +686,8 @@ def main():
         extra["drafter_protocol"] = ("pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and "
                                      "hazard prior unchanged from the 1.5B drafter")
     manifest = json.loads(canonical(dict(
-        revision=args.revision, suite=args.suite, arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
+        revision=args.revision, suite=args.suite, family=family, workload=workload,
+        arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
         prompts=prompts, prompt_config_sha256=sha256(prompt_config.read_bytes()).hexdigest(),
         historical_sha256=config["historical_sha256"],
         settings={arm: asdict(FRONTIER_ARMS[settings_name(arm)]) for arm in arms if settings_name(arm) in FRONTIER_ARMS},
@@ -596,9 +697,10 @@ def main():
                        ouro4_hist=dict(gamma=4, level=LEVEL, window=WINDOW, pool="kept across prompts"), **extra),
         tuning="hazard prior, static tau 0.55 and confidence tau 0.5 chosen on the earlier 100-prompt trace set",
         max_new=args.max_new, draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
-        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=DATA_SHA256, eos=sorted(eos),
-        seed_documents=16, datasets=lock["datasets"],
-        models={name: lock["models"][name] for name in paths}
+        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=bundle_sha if bundle else DATA_SHA256,
+        eos=sorted(eos), seed_documents=16,
+        datasets=lock["datasets"] if workload == "math" else {k: dataset_revisions[k] for k in sorted(bundle["datasets"])},
+        models={name: revisions[name] for name in paths}
                | {info["model"]: info["revision"] for info in drafter_info.values()},
         placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
@@ -609,7 +711,8 @@ def main():
     if args.resume:
         restore(out, manifest, args.resume)
     docs = seed_documents(data)
-    state = build_state(args.suite, p, data, docs, out/"suffix_build")
+    memory_docs = [d["output_tokens"] for d in corpus]
+    state = build_state(args.suite, p, data, docs, out/"suffix_build", memory_docs)
 
     def diagnose(prompt, reference, other, position):
         return p_choice(p, prompt, reference, other, position)
@@ -618,23 +721,25 @@ def main():
         warm = tokenizer.apply_chat_template([{"role": "user", "content": "What is 5 + 7?"}],
                                              tokenize=True, add_generation_prompt=True)
         gold = decode_ar(p, warm, eos, 24)["token_ids"]
-        warm_state = build_state(args.suite, p, data, docs, out/"suffix_build")
-        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters)
+        warm_state = build_state(args.suite, p, data, docs, out/"suffix_build", memory_docs)
+        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters, rest_mem=rest_mem)
         report = {}
         for arm in arms:
-            res = warm_infer(warm, seed_index(Index, data), arm, 24)
+            res = warm_infer(warm, seed_bank(Index, data, domains), arm, 24)
             report[arm] = dict(first_difference=first_difference(gold, res["tokens"]),
                                wall_ms=res["counts"]["wall_ms"])
         atomic(out/"preflight.json", report)
         HANDOFF.clear()
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
-        infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters)
+        infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters, rest_mem=rest_mem)
         def make_bank(arm):
-            mode = memory_base(arm)[1]
+            base, mode = memory_base(arm)
+            if base in P_ONLY:
+                return seed_bank(Index, data, domains)
             if select_k(mode):
-                return SelectBank(Index, docs, corpus, common, k=select_k(mode), lazy=args.suite == "memory_sel")
-            bank = seed_index(Index, data)
+                return SelectBank(Index, docs, corpus, common, k=select_k(mode), lazy=args.suite != "memory")
+            bank = seed_bank(Index, data, domains)
             if mode == "mem_all":
                 for record in corpus:
                     bank.append([], record["output_tokens"])

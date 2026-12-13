@@ -55,7 +55,10 @@ def ratio_ci(rows, base, arm, draws=2000, block=10, seed=925):
     a, b = walls(rows, base), walls(rows, arm)
     rng = np.random.default_rng(seed)
     strat = np.zeros((draws, 2))
-    for d in DOMAINS:
+    # The math domains keep their historical order (same random draws as earlier reports); other workloads'
+    # domains follow in sorted order.
+    present = {r["dataset"] for r in rows}
+    for d in [d for d in DOMAINS if d in present] + sorted(present - set(DOMAINS)):
         idx = np.array([i for i, r in enumerate(rows) if r["dataset"] == d])
         if len(idx):
             pick = idx[rng.integers(len(idx), size=(draws, len(idx)))]

@@ -24,6 +24,10 @@ def main():
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--no-mbpp", action="store_true")
+    parser.add_argument("--family", choices=("qwen", "llama"), default="qwen")
+    parser.add_argument("--workload", choices=("math", "code"), default="math")
+    parser.add_argument("--seed-input", help="pinned Qwen seed data (needed by a math bundle)")
+    parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
     args = parser.parse_args()
     if not re.fullmatch("[a-f0-9]{40}", args.revision):
         parser.error("Expected a full Git commit SHA")
@@ -34,7 +38,8 @@ def main():
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
-    out = Path("/kaggle/working") / f"memory_corpus_{'smoke' if args.smoke else 'full'}_{args.revision[:10]}"
+    setting = "" if (args.family, args.workload) == ("qwen", "math") else f"{args.family}_{args.workload}_"
+    out = args.output_root / f"memory_corpus_{setting}{'smoke' if args.smoke else 'full'}_{args.revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
     log = out/"setup.log"
@@ -61,6 +66,9 @@ def main():
         command.append("--smoke")
     if args.no_mbpp:
         command.append("--no-mbpp")
+    command += ["--family", args.family, "--workload", args.workload]
+    if args.seed_input:
+        command += ["--seed-input", args.seed_input]
     code = run_streamed(command, cwd=repo, env=env, log_path=out/"corpus.log")
     if code not in (0, 3):
         raise SystemExit(code)
