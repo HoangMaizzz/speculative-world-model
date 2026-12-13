@@ -270,6 +270,33 @@ def test_stage_expansion_and_resume_lookup(tmp_path):
     assert K.done("llama_corpus", old) and K.only(old, "memory_corpus.zip") == bundle
 
 
+def test_code_runs_before_llama_and_access_is_polled():
+    assert K.expand("A,B") == ["code_corpus", "code_memory", "llama_corpus", "llama_memory"]
+    answers = iter([False, True, True, True])
+    naps = []
+    assert K.wait_for_access("t", lambda: 5.0, sleep=naps.append, check=lambda repo, token: next(answers))
+    assert naps == [K.POLL_SECONDS]
+    assert not K.wait_for_access("t", lambda: 1.0, sleep=naps.append, check=lambda repo, token: False)
+    assert naps == [K.POLL_SECONDS]
+
+
+def test_can_read_maps_http_answers():
+    from urllib.error import HTTPError
+
+    class Ok:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    def refuse(request, timeout):
+        assert request.get_header("Authorization") == "Bearer secret" and request.get_method() == "HEAD"
+        raise HTTPError(request.full_url, 403, "gated", None, None)
+    assert K.can_read("meta-llama/x", "secret", opener=lambda request, timeout: Ok())
+    assert not K.can_read("meta-llama/x", "secret", opener=refuse)
+
+
 def test_eval_command_points_at_the_bundle(tmp_path):
     root = tmp_path/"work"
     write_bundle((K.stage_dir(root, "llama_corpus")/"x").mkdir(parents=True) or

@@ -7,7 +7,9 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   code_memory   E2E suite memory_code on that bundle
   related_mem   E2E suite related_mem: SuffixDecoding and REST given the same memory corpus as the method
 Groups: A = llama_corpus,llama_memory; B = code_corpus,code_memory; C = related_mem. Two notebooks can run
-"A,B" and "C" at the same time.
+"A,B" and "C" at the same time. B runs before A: while B runs the user's Meta licence request can still be pending,
+and before the first Llama stage the queue checks every 10 minutes whether the HF token can read both Llama
+repositories, starting A as soon as it can (or stopping cleanly when too little session time is left).
 
 Each stage writes under <output-root>/pipeline/<stage>/ and leaves a DONE file once its archive is complete.
 With --resume pointing at an earlier session's output (attached as an input), finished stages are copied and
@@ -18,6 +20,9 @@ run the same cell again with RESUME set to that session's output.
 import argparse
 import json
 import os
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,13 +30,45 @@ import sys
 from time import perf_counter
 from zipfile import ZipFile
 
-ORDER = ("llama_corpus", "llama_memory", "code_corpus", "code_memory", "related_mem")
+ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",)}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None)}
 GATED = ("llama_corpus", "llama_memory")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
+WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
+POLL_SECONDS = 600
+LLAMA_REPOS = ("meta-llama/Llama-3.1-8B-Instruct", "meta-llama/Llama-3.2-1B-Instruct")
+
+
+def can_read(repo, token, opener=urlopen):
+    """True if the token can download the repository's config.json (gated access granted)."""
+    request = Request(f"https://huggingface.co/{repo}/resolve/main/config.json", method="HEAD",
+                      headers={"Authorization": f"Bearer {token}"})
+    try:
+        with opener(request, timeout=30) as response:
+            return response.status == 200
+    except HTTPError as error:
+        if error.code in (401, 403, 404):
+            return False
+        raise
+    except URLError:
+        return False
+
+
+def wait_for_access(token, left_hours, sleep=time.sleep, check=can_read, poll=POLL_SECONDS):
+    """Poll until every Llama repository is readable; False once fewer than WAIT_HOURS remain."""
+    while True:
+        missing = [r for r in LLAMA_REPOS if not check(r, token)]
+        if not missing:
+            print("Llama access granted for", ", ".join(LLAMA_REPOS), flush=True)
+            return True
+        if left_hours() - poll / 3600 < WAIT_HOURS:
+            return False
+        print(f"No access yet to {', '.join(missing)}; checking again in {poll // 60} min "
+              f"({left_hours():.1f} h left in this session)", flush=True)
+        sleep(poll)
 
 
 def expand(spec):
@@ -92,9 +129,9 @@ def done(stage, folder):
     return eval_finished(only(folder, "full_eval_results.zip"))
 
 
-def drop_llama_weights(hf_home):
-    """Free disk once the Llama stages are over (about 18 GB of weights)."""
-    for path in sorted((Path(hf_home)/"hub").glob("models--meta-llama--*")):
+def drop_weights(hf_home, owner):
+    """Free disk when the queue moves to the other model family (about 18 GB of weights each)."""
+    for path in sorted((Path(hf_home)/"hub").glob(f"models--{owner}--*")):
         shutil.rmtree(path, ignore_errors=True)
         print(f"Removed {path.name} from the model cache", flush=True)
 
@@ -136,9 +173,11 @@ def main():
     args = parser.parse_args()
     args.started = perf_counter()
     stages = expand(args.stages)
-    if any(s in GATED for s in stages) and not os.environ.get("HF_TOKEN"):
-        raise RuntimeError("The Llama stages need a Hugging Face token with access to meta-llama: add the Kaggle "
-                           "secret HF_TOKEN (Add-ons > Secrets) and attach it to this notebook")
+    token = os.environ.get("HF_TOKEN")
+    if any(s in GATED for s in stages) and not token:
+        print("No HF_TOKEN: the Llama stages are skipped. Add the Kaggle secret HF_TOKEN (Add-ons > Secrets), "
+              "attach it to this notebook and run again with RESUME.", flush=True)
+        stages = [s for s in stages if s not in GATED]
     if args.resume is not None and not args.resume.is_dir():
         raise FileNotFoundError(args.resume)
     os.environ.setdefault("HF_HOME", "/tmp/pipeline-hf")
@@ -155,9 +194,15 @@ def main():
             shutil.copytree(prior, dest, dirs_exist_ok=True)
             print(f"{stage}: done in an earlier session, copied", flush=True)
             continue
-        if stage not in GATED and any(s in GATED for s in stages):
-            drop_llama_weights(os.environ["HF_HOME"])
-        left = args.hours - (perf_counter() - args.started) / 3600
+        previous = stages[stages.index(stage) - 1] if stages.index(stage) else None
+        if previous is not None and (previous in GATED) != (stage in GATED):
+            drop_weights(os.environ["HF_HOME"], "Qwen" if stage in GATED else "meta-llama")
+        left_hours = lambda: args.hours - (perf_counter() - args.started) / 3600  # noqa: E731
+        if stage in GATED and not wait_for_access(token, left_hours):
+            print(f"Stopping before {stage}: Llama access is still missing and {left_hours():.2f} h are left. "
+                  "Finished stages are saved; run the cell again with RESUME once access is granted.", flush=True)
+            return
+        left = left_hours()
         if left < MIN_HOURS:
             print(f"Stopping before {stage}: {left:.2f} h left in this session. Save the output and run the cell "
                   "again with RESUME set to it.", flush=True)
