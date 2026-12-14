@@ -1,0 +1,89 @@
+{
+ "describe2": {
+  "k": 2,
+  "sizes": [
+   760,
+   2240
+  ],
+  "by_dataset": [
+   {
+    "self_oss": 359,
+    "mbpp": 401
+   },
+   {
+    "self_oss": 2167,
+    "mbpp": 73
+   }
+  ],
+  "labels_sha256": "6b0ca7a0dedb99b3f83c734477517fc7ff72a244ca4e4f5ec6f4323736e860e2"
+ },
+ "describe3": {
+  "k": 3,
+  "sizes": [
+   409,
+   1426,
+   1165
+  ],
+  "by_dataset": [
+   {
+    "self_oss": 43,
+    "mbpp": 366
+   },
+   {
+    "self_oss": 1426
+   },
+   {
+    "self_oss": 1057,
+    "mbpp": 108
+   }
+  ],
+  "labels_sha256": "c09a0eda0294121750bd60b2fc4222d570f4dfbda95c466560e517e15b1dba6e"
+ },
+ "describe4": {
+  "k": 4,
+  "sizes": [
+   1323,
+   641,
+   385,
+   651
+  ],
+  "by_dataset": [
+   {
+    "self_oss": 1323
+   },
+   {
+    "self_oss": 641
+   },
+   {
+    "self_oss": 15,
+    "mbpp": 370
+   },
+   {
+    "self_oss": 547,
+    "mbpp": 104
+   }
+  ],
+  "labels_sha256": "125ee7765d81e769f217e0bef4e0b7756b9442a0d214f571bc71340334ca6db7"
+ },
+ "humaneval": {
+  "mem_all": 7.99,
+  "sim64": 4.98,
+  "cluster2": 6.84,
+  "cluster3": 5.56,
+  "cluster4": 5.25
+ },
+ "mbpp": {
+  "mem_all": 15.33,
+  "sim64": 10.43,
+  "cluster2": 14.88,
+  "cluster3": 13.44,
+  "cluster4": 13.31
+ },
+ "all": {
+  "mem_all": 9.08,
+  "sim64": 4.91,
+  "cluster2": 8.34,
+  "cluster3": 6.85,
+  "cluster4": 6.61
+ }
+}

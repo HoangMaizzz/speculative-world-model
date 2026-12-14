@@ -33,7 +33,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from benchmark_retrieval_tree_100 import first_difference, seed_index
-from memory_bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, SelectBank, common_tokens, load_bundle, load_corpus,
+from memory_bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, ClusterBank, SelectBank, cluster_k, common_tokens, load_bundle, load_corpus,
                          memory_base, select_k)
 from model_families import FAMILIES, WORKLOADS, eval_rows
 
@@ -100,27 +100,40 @@ RELATED_MEM_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fi
                      ("suffix_decoding", "suffix_decoding+mem_all"), ("rest", "rest+mem_all"),
                      ("suffix_decoding", "fixed2_stop"), ("suffix_decoding+mem_all", "fixed2_stop+mem_all"),
                      ("suffix_decoding+mem_all", "fixed2_stop+mem_sim64"), ("rest+mem_all", "fixed2_stop+mem_sim64"))
+# Unsupervised cluster memory (docs/MEMORY_E2E_PREDICTIONS.vi.md, P19-P25): the corpus split once into 2 clusters
+# of its prompts (TF-IDF + k-means, no labels), one prebuilt index per cluster, a prompt routed to its nearest
+# cluster; run on the three settings so far (Qwen math, Llama math, Qwen code) beside mem_all and mem_sim64.
+CLUSTER_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64", "fixed2_stop+mem_cluster2")
+CLUSTER_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_all"),
+                 ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop", "fixed2_stop+mem_cluster2"),
+                 ("fixed2_stop+mem_all", "fixed2_stop+mem_cluster2"),
+                 ("fixed2_stop+mem_sim64", "fixed2_stop+mem_cluster2"))
+CLUSTER_SUITES = ("cluster_qwen", "cluster_llama", "cluster_code")
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
-MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem")
-BUNDLE_SUITES = ("memory_llama", "memory_code")
-SUITE_FAMILY = {"memory_llama": "llama"}
-SUITE_WORKLOAD = {"memory_code": "code"}
+MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES
+BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code")
+SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama"}
+SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code"}
 CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
 SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": (MEMORY_ARMS, MEMORY_PAIRS),
           "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS), "memory_llama": (GEN_ARMS, GEN_PAIRS),
           "memory_code": (GEN_ARMS, GEN_PAIRS), "related_mem": (RELATED_MEM_ARMS, RELATED_MEM_PAIRS),
-          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES}}
+          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES},
+          **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES}}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
-                "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG}
+                "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
+                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
-                      "memory_llama": 100, "memory_code": 100, "related_mem": 100}
+                      "memory_llama": 100, "memory_code": 100, "related_mem": 100,
+                      **dict.fromkeys(CLUSTER_SUITES, 100)}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
-               "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18}
+               "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
+               "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18}
 
 
 def suite_family(suite):
@@ -681,6 +694,18 @@ def main():
                                                        if args.suite != "memory" else "; index rebuilt per prompt"),
                                common_tokens_sha256=sha256(json.dumps(sorted(common)).encode()).hexdigest(),
                                predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md")
+    clusters = {}
+    for arm in arms:
+        mode = memory_base(arm)[1]
+        if cluster_k(mode) and mode not in clusters:
+            clusters[mode] = ClusterBank(Index, seed_documents(data), corpus, k=cluster_k(mode))
+    if clusters:
+        extra["memory"]["mem_clusterK"] = dict(
+            method="corpus prompts split once into K clusters: TF-IDF of prompt token ids (fit on the corpus only, "
+                   "min_df 2, sublinear tf, smoothed idf, unit rows) and k-means (k-means++ starts, numpy seed 0, best "
+                   "of 5 by inertia); one prebuilt index per cluster (seeds + its outputs); a prompt drafts from its "
+                   "nearest cluster and its output joins that cluster; routing inside wall time, no per-prompt merge",
+            **{mode: bank.describe(corpus) for mode, bank in clusters.items()})
     if drafter_info:
         extra["drafters"] = drafter_info
         extra["drafter_protocol"] = ("pre-registered predictions in docs/DRAFTER_PREDICTIONS.vi.md; thresholds and "
@@ -737,6 +762,8 @@ def main():
             base, mode = memory_base(arm)
             if base in P_ONLY:
                 return seed_bank(Index, data, domains)
+            if cluster_k(mode):
+                return clusters[mode]
             if select_k(mode):
                 return SelectBank(Index, docs, corpus, common, k=select_k(mode), lazy=args.suite != "memory")
             bank = seed_bank(Index, data, domains)

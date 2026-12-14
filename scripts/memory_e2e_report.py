@@ -121,6 +121,50 @@ def predictions_related(rows, stats):
     ]
 
 
+def predictions_cluster(rows, stats, suite):
+    """P19-P25 (cluster_qwen / cluster_llama / cluster_code), docs/MEMORY_E2E_PREDICTIONS.vi.md: the 2-cluster memory
+    against the base, the full corpus and the 64-document selection, run by run."""
+    s = lambda b, a: ratio_ci(rows, b, a)  # noqa: E731
+    base, cl = "fixed2_stop", "fixed2_stop+mem_cluster2"
+    all_, s64, c2 = (s(base, f"{base}+{m}") for m in ("mem_all", "mem_sim64", "mem_cluster2"))
+    vs_all, vs_64 = s(f"{base}+mem_all", cl), s(f"{base}+mem_sim64", cl)
+    share = _gain_share(c2, all_)
+    q = {a: stats[a]["q_calls"] for a in stats}
+    q_cut = 1 - q[cl] / q[base]
+    route = stats[cl]["select_ms_per_prompt"]
+    exact = {a: stats[a]["exact_vs_target"] for a in stats}
+    p25 = check("P25", "Định tuyến cụm ≤ 1 ms mỗi câu và bộ nhớ không đổi output: số câu khớp target của mỗi arm bộ nhớ "
+                "lệch ≤ 5 so với fixed2_stop", route <= 1 and all(abs(exact[a] - exact[base]) <= 5 for a in exact if "+" in a),
+                f"định tuyến {route} ms/câu; khớp {exact}")
+    if suite == "cluster_qwen":
+        return [
+            check("P19", "Qwen toán: mem_cluster2 nhanh hơn fixed2_stop, CI 95% > 1, điểm ước lượng trong [1,06; 1,12] "
+                  "và giảm lượt Q ≥ 10% (replay 10,55%, GPU dự kiến ~12%)",
+                  c2["ci95"][0] > 1 and 1.06 <= c2["speedup"] <= 1.12 and q_cut >= 0.10,
+                  f"{fmt_ci(c2)}; giảm Q {100 * q_cut:.1f}%"),
+            check("P20", "Qwen toán: 2 cụm không kém cả kho: mem_cluster2 so với mem_all có điểm ước lượng ≥ 0,99 và số lượt "
+                  "Q không quá 1,01 lần của mem_all", vs_all["speedup"] >= 0.99 and q[cl] <= 1.01 * q[f"{base}+mem_all"],
+                  f"{fmt_ci(vs_all)}; lượt Q {q[cl]} so với {q[f'{base}+mem_all']}"),
+            check("P21", "Qwen toán: mem_cluster2 nhanh hơn mem_sim64, CI 95% > 1", vs_64["ci95"][0] > 1, fmt_ci(vs_64)),
+            p25]
+    if suite == "cluster_llama":
+        return [
+            check("P22", "Llama: mem_cluster2 nhanh hơn fixed2_stop (CI 95% > 1, điểm ước lượng ≥ 1,03) và giữ ≥ 80% mức lợi "
+                  "của mem_all (P10 hỏng vì mem_sim64 chỉ giữ 37%)",
+                  c2["ci95"][0] > 1 and c2["speedup"] >= 1.03 and share >= 0.8,
+                  f"{fmt_ci(c2)}; tỉ lệ lợi {share:.0%}"),
+            check("P23", "Llama: mem_cluster2 dùng không nhiều lượt Q hơn mem_all và nhanh hơn mem_sim64 (CI 95% > 1)",
+                  q[cl] <= q[f"{base}+mem_all"] and vs_64["ci95"][0] > 1,
+                  f"lượt Q {q[cl]} so với {q[f'{base}+mem_all']}; vs mem_sim64 {fmt_ci(vs_64)}"),
+            p25]
+    return [
+        check("P24", "Code: mem_cluster2 nhanh hơn fixed2_stop (CI 95% > 1) và giữ 60–100% mức lợi của mem_all, nhưng "
+              "dùng nhiều lượt Q hơn mem_all (dự đoán âm: trên code cả kho tốt nhất, replay 8,34% so với 9,08%)",
+              c2["ci95"][0] > 1 and 0.6 <= share <= 1.0 and q[cl] > q[f"{base}+mem_all"],
+              f"{fmt_ci(c2)}; tỉ lệ lợi {share:.0%}; lượt Q {q[cl]} so với {q[f'{base}+mem_all']}"),
+        p25]
+
+
 def build(path):
     manifest, rows = load(path)
     arms = manifest["arms"]
@@ -135,7 +179,9 @@ def build(path):
     stats = result["groups"]["all"]["arms"]
     suite = manifest["suite"]
     judges = {"memory_sel": predictions_sel, "memory_llama": lambda r, t: predictions_gen(r, t, "memory_llama"),
-              "memory_code": lambda r, t: predictions_gen(r, t, "memory_code"), "related_mem": predictions_related}
+              "memory_code": lambda r, t: predictions_gen(r, t, "memory_code"), "related_mem": predictions_related,
+              **{c: (lambda r, t, c=c: predictions_cluster(r, t, c)) for c in ("cluster_qwen", "cluster_llama",
+                                                                                "cluster_code")}}
     judge = judges.get(suite, predictions)
     result["predictions"] = judge(rows, stats) if len(rows) == len(manifest["prompts"]) else []
     md = [f"# E2E bộ nhớ online: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",

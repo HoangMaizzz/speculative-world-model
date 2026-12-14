@@ -1,0 +1,87 @@
+{
+ "describe2": {
+  "k": 2,
+  "sizes": [
+   1097,
+   1903
+  ],
+  "by_dataset": [
+   {
+    "math_train": 1097
+   },
+   {
+    "gsm8k_train": 1500,
+    "math_train": 403
+   }
+  ],
+  "labels_sha256": "7096c98d300a38f407e5db4cd0282bf3571ec229386c24b55aee5883454f0fef"
+ },
+ "describe3": {
+  "k": 3,
+  "sizes": [
+   1904,
+   936,
+   160
+  ],
+  "by_dataset": [
+   {
+    "gsm8k_train": 1500,
+    "math_train": 404
+   },
+   {
+    "math_train": 936
+   },
+   {
+    "math_train": 160
+   }
+  ],
+  "labels_sha256": "c21f00963f670a619d80ba4bff8a20cf9730edee59ff7173a6b00831c6a2cbc6"
+ },
+ "describe4": {
+  "k": 4,
+  "sizes": [
+   914,
+   693,
+   160,
+   1233
+  ],
+  "by_dataset": [
+   {
+    "math_train": 914
+   },
+   {
+    "gsm8k_train": 671,
+    "math_train": 22
+   },
+   {
+    "math_train": 160
+   },
+   {
+    "math_train": 404,
+    "gsm8k_train": 829
+   }
+  ],
+  "labels_sha256": "6aa6cdb1a18243806813caff41dfc494849b9283c2f55022503e8f0f9052c19a"
+ },
+ "gsm8k": {
+  "mem_all": 6.78,
+  "sim64": 4.35,
+  "cluster2": 7.51,
+  "cluster3": 7.51,
+  "cluster4": 6.93
+ },
+ "math500": {
+  "mem_all": 14.64,
+  "sim64": 10.99,
+  "cluster2": 14.18,
+  "cluster3": 14.08,
+  "cluster4": 13.62
+ },
+ "all": {
+  "mem_all": 10.38,
+  "sim64": 7.39,
+  "cluster2": 10.55,
+  "cluster3": 10.48,
+  "cluster4": 9.97
+ }
+}

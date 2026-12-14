@@ -97,3 +97,50 @@ nhưng replay không nhanh hơn (14,6–17,6 s so với 14,7–15,7 s); đã ho�
 **Replay trên `related_mem`:** log của chính arm cho 18.346 lượt Q so với 18.411 đo được (replay chưa mô phỏng node hedge);
 mức giảm 12,1% / 12,0% (`mem_all`) và 9,6% / 9,5% (`sim64`). Dự báo từ log `fixed2_stop` cho 10,4% và 7,4%: thấp hơn
 GPU 15–20% vì luật dừng nháp dài hơn khi có bộ nhớ, nên replay phản thực tế là cận dưới.
+
+## Dự đoán cho bộ nhớ phân cụm (đăng ký 14/12/2026, trước khi chạy)
+
+**Câu hỏi.** P10 hỏng vì bộ nhớ chọn theo câu (`mem_sim64`) phải gộp index cho từng câu, trên Llama tốn 1,44 ms mỗi lượt Q.
+Replay 14/12 lại cho thấy trên toán, phần corpus khác miền chỉ làm loãng. Bộ nhớ phân cụm thử lấy lợi của độ liên quan mà
+không trả chi phí gộp: chia corpus một lần thành 2 cụm theo prompt, mỗi cụm một index dựng sẵn, mỗi câu dùng index của
+cụm gần nhất.
+
+**Cách làm (`memory_bank.ClusterBank`, arm `fixed2_stop+mem_cluster2`).**
+- TF-IDF trên token id của prompt, chỉ fit trên prompt của corpus, không dùng nhãn: token có trong ≥ 2 prompt, tf tuyến tính
+  hóa 1 + log(tf), idf làm trơn, chuẩn hóa độ dài 1. Khớp `TfidfVectorizer` của scikit-learn tới 1e-16.
+- k-means với k-means++, seed numpy 0, lấy lần tốt nhất trong 5 lần theo inertia. Viết bằng numpy để Kaggle (sklearn 1.6.1)
+  và replay ra cùng một cách chia; nhãn trùng 99,8% với `KMeans` của sklearn.
+- Mỗi cụm: index gồm 16 seed rồi các output của cụm, theo thứ tự corpus, làm nóng như `mem_all`. Output mới của một câu vào
+  cụm của câu đó. Định tuyến (một hàng TF-IDF và 2 khoảng cách, ~0,06 ms) tính trong wall time.
+- Suite `cluster_qwen`, `cluster_llama`, `cluster_code`: 5 arm (target_ar, fixed2_stop, +mem_all, +mem_sim64,
+  +mem_cluster2), 200 câu như các lần trước, cùng bundle của P9–P15. Manifest ghi kích thước cụm và sha256 của nhãn.
+
+**Replay với đúng code trên** (`experiments/replay_2026_12_14/replay_cluster_bank.py`, dự báo từ log `fixed2_stop`; % lượt Q bớt đi):
+
+| Thiết lập | mem_all | mem_sim64 | mem_cluster2 | Cụm (kích thước; thành phần) |
+|---|---|---|---|---|
+| Qwen toán | 10,38 | 7,39 | 10,55 | 1.097 (toàn MATH); 1.903 (1.500 GSM8K + 403 MATH) |
+| Llama toán | 7,40 | 5,01 | 7,76 | 1.090 (toàn MATH); 1.910 (1.500 GSM8K + 410 MATH) |
+| Qwen code | 9,08 | 4,91 | 8,34 | 760 (401 MBPP + 359 Self-OSS); 2.240 (2.167 Self-OSS + 73 MBPP) |
+
+Theo từng miền: Qwen MATH-500 14,18 so với 14,64 của cả kho, GSM8K 7,51 so với 6,78; Llama MATH-500 10,14 so với 9,98, GSM8K
+6,61 so với 5,92; code HumanEval 6,84 so với 7,99, MBPP 14,88 so với 15,33. Với 3 hay 4 cụm, kết quả không tốt hơn 2 cụm ở
+thiết lập nào, nên chỉ chạy k = 2.
+
+**Quy đổi sang GPU.** Replay từ log không bộ nhớ là cận dưới: GPU giảm lượt Q nhiều hơn 1,16× (Qwen), 1,18× (Llama), 1,28×
+(code). Mỗi % lượt Q bớt đi cho khoảng 0,80 / 0,51 / 0,65 % tốc độ. Vậy dự kiến 2 cụm nhanh hơn `fixed2_stop` khoảng 1,098×
+(Qwen), 1,047× (Llama), 1,070× (code), sát `mem_all` trong cùng lần chạy.
+
+| ID | Dự đoán | Tiêu chí |
+|---|---|---|
+| P19 | Qwen toán: 2 cụm nhanh hơn gốc | CI 95% > 1, điểm ước lượng trong [1,06; 1,12], giảm lượt Q ≥ 10% |
+| P20 | Qwen toán: 2 cụm không kém cả kho | 2 cụm so với mem_all: điểm ước lượng ≥ 0,99; lượt Q ≤ 1,01 lần mem_all |
+| P21 | Qwen toán: 2 cụm hơn chọn 64 tài liệu | 2 cụm so với mem_sim64: CI 95% > 1 |
+| P22 | Llama: 2 cụm vá P10 | CI 95% > 1, điểm ước lượng ≥ 1,03, giữ ≥ 80% mức lợi của mem_all (mem_sim64: 37%) |
+| P23 | Llama: 2 cụm ít nhất bằng cả kho về lượt Q, hơn chọn 64 tài liệu | lượt Q ≤ mem_all; so với mem_sim64 CI 95% > 1 |
+| P24 | Code: 2 cụm vẫn có lợi nhưng kém cả kho (dự đoán âm) | CI 95% > 1, giữ 60–100% mức lợi của mem_all, lượt Q > mem_all |
+| P25 | Mỗi suite: định tuyến rẻ và không đổi output | ≤ 1 ms mỗi câu; số câu khớp target của mỗi arm bộ nhớ lệch ≤ 5 so với fixed2_stop |
+
+Nếu P19–P23 đứng, claim về bộ nhớ đổi từ "nhỏ mà đủ" (đã hỏng ở P10) thành "chia đúng thì đủ": một phép chia không nhãn,
+làm một lần, cho mức lợi của cả kho hoặc hơn trên toán, ở cả hai họ model, mà không có chi phí theo câu. P24 giới hạn claim:
+khi các miền dùng chung nhiều nội dung (code Python), không nên chia.

@@ -6,6 +6,12 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   code_corpus   Qwen2.5-7B answers the 3,000 code memory prompts and the 16 code seeds
   code_memory   E2E suite memory_code on that bundle
   related_mem   E2E suite related_mem: SuffixDecoding and REST given the same memory corpus as the method
+  qwen_cluster  E2E suite cluster_qwen (P19-P25): cluster memory, Qwen pair on math, pinned corpus
+  code_cluster  E2E suite cluster_code: the same on code, with the finished code bundle
+  llama_cluster E2E suite cluster_llama: the same with the Llama pair on math, with the finished Llama bundle
+Group K = the three cluster stages. They read the bundles of the earlier sessions from --bundles (any folder below
+it holding memory_corpus.zip, told apart by the family and workload in each manifest), or from this output's own
+corpus stages.
 Groups: A = llama_corpus,llama_memory; B = code_corpus,code_memory; C = related_mem. Two notebooks can run
 "A,B" and "C" at the same time. B runs before A: while B runs the user's Meta licence request can still be pending,
 and before the first Llama stage the queue checks every 10 minutes whether the HF token can read both Llama
@@ -30,12 +36,17 @@ import sys
 from time import perf_counter
 from zipfile import ZipFile
 
-ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem")
-GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",)}
+ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
+         "qwen_cluster", "code_cluster", "llama_cluster")
+GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
+          "K": ("qwen_cluster", "code_cluster", "llama_cluster")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
-        "related_mem": ("related_mem", None)}
-GATED = ("llama_corpus", "llama_memory")
+        "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
+        "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None)}
+# Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
+BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus")}
+GATED = ("llama_corpus", "llama_memory", "llama_cluster")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600
@@ -134,6 +145,29 @@ def done(stage, folder):
     return eval_finished(only(folder, "full_eval_results.zip"))
 
 
+def find_bundle(roots, family, workload):
+    """The finished memory_corpus.zip of this family and workload under any of `roots`; an error if there are
+    several different ones, None if there is none."""
+    found = {}
+    for root in roots:
+        if root is None or not Path(root).is_dir():
+            continue
+        for path in sorted(Path(root).rglob("memory_corpus.zip")):
+            try:
+                with ZipFile(path) as z:
+                    m = json.loads(z.read("manifest.json"))
+                    raw = z.read("outputs.jsonl")
+            except (OSError, KeyError, ValueError):
+                continue
+            if (m.get("protocol"), m.get("family"), m.get("workload")) == ("memory-bundle-v2", family, workload) \
+                    and m.get("finished") and not m.get("smoke"):
+                from hashlib import sha256
+                found.setdefault(sha256(raw).hexdigest(), path)
+    if len(found) > 1:
+        raise ValueError(f"Several different {family}/{workload} bundles: {sorted(map(str, found.values()))}")
+    return next(iter(found.values()), None)
+
+
 def drop_weights(hf_home, owner):
     """Free disk when the queue moves to the other model family (about 18 GB of weights each)."""
     for path in sorted((Path(hf_home)/"hub").glob(f"models--{owner}--*")):
@@ -161,6 +195,14 @@ def command_for(stage, args, root, prior, scripts):
             if not corpus_finished(bundle):
                 raise RuntimeError(f"{stage} needs the finished {dep} bundle")
             cmd += ["--bundle", str(bundle)]
+        elif stage in BUNDLE_OF:
+            family, workload, corpus_stage = BUNDLE_OF[stage]
+            bundle = find_bundle([stage_dir(root, corpus_stage), getattr(args, "bundles", None)], family, workload)
+            if bundle is None:
+                raise RuntimeError(f"{stage} needs a finished {family}/{workload} memory_corpus.zip: attach the earlier "
+                                   f"session's output (or a dataset holding the zip) and pass its folder as --bundles")
+            print(f"{stage}: bundle {bundle}", flush=True)
+            cmd += ["--bundle", str(bundle)]
         checkpoint = only(prior, "full_eval_results.zip")
     if checkpoint is not None:
         cmd += ["--resume", str(checkpoint)]
@@ -175,6 +217,7 @@ def main():
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--resume", type=Path, help="an earlier session's output folder")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
+    parser.add_argument("--bundles", type=Path, help="folder searched for finished memory_corpus.zip bundles")
     parser.add_argument("--max-wait-hours", type=float, help="stop waiting for Llama access after this long")
     args = parser.parse_args()
     args.started = perf_counter()
@@ -184,6 +227,11 @@ def main():
         print("No HF_TOKEN: the Llama stages are skipped. Add the Kaggle secret HF_TOKEN (Add-ons > Secrets), "
               "attach it to this notebook and run again with RESUME.", flush=True)
         stages = [s for s in stages if s not in GATED]
+    for stage in stages:  # fail before any GPU work if a cluster stage has no bundle
+        if stage in BUNDLE_OF and BUNDLE_OF[stage][2] not in stages:
+            family, workload, _ = BUNDLE_OF[stage]
+            if find_bundle([args.bundles], family, workload) is None:
+                raise SystemExit(f"{stage}: no finished {family}/{workload} memory_corpus.zip under {args.bundles}")
     if args.resume is not None and not args.resume.is_dir():
         raise FileNotFoundError(args.resume)
     os.environ.setdefault("HF_HOME", "/tmp/pipeline-hf")
