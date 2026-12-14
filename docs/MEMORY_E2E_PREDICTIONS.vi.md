@@ -144,3 +144,33 @@ thiết lập nào, nên chỉ chạy k = 2.
 Nếu P19–P23 đứng, claim về bộ nhớ đổi từ "nhỏ mà đủ" (đã hỏng ở P10) thành "chia đúng thì đủ": một phép chia không nhãn,
 làm một lần, cho mức lợi của cả kho hoặc hơn trên toán, ở cả hai họ model, mà không có chi phí theo câu. P24 giới hạn claim:
 khi các miền dùng chung nhiều nội dung (code Python), không nên chia.
+
+## Kết quả P19–P25: Qwen toán và Qwen code (6ffc8ef, 14/12/2026)
+
+Hai suite `cluster_qwen` và `cluster_code` chạy đủ 200/200 câu; `cluster_llama` chưa có kết quả. Nhãn cụm trên GPU trùng
+sha256 với replay (7096c98… và 6b0ca7a…).
+
+| Cặp (tốc độ, CI 95%) | Qwen toán | Qwen code |
+|---|---|---|
+| fixed2_stop so với target_ar | 2,684× [2,640; 2,730] | 2,712× [2,652; 2,776] |
+| mem_all so với fixed2_stop | 1,079× [1,067; 1,089] | 1,081× [1,071; 1,093] |
+| mem_sim64 so với fixed2_stop | 1,051× [1,041; 1,062] | 1,040× [1,032; 1,050] |
+| mem_cluster2 so với fixed2_stop | 1,088× [1,078; 1,098] | 1,072× [1,062; 1,083] |
+| mem_cluster2 so với mem_all | 1,009× [1,004; 1,014] | 0,991× [0,986; 0,997] |
+| mem_cluster2 so với mem_sim64 | 1,035× [1,026; 1,042] | 1,030× [1,022; 1,039] |
+
+Theo miền, 2 cụm so với cả kho: MATH-500 1,002× [0,994; 1,010], GSM8K 1,016× [1,008; 1,023]; HumanEval 0,986×
+[0,980; 0,993], MBPP 0,996× [0,988; 1,004]. Cùng chiều với replay (GSM8K 7,51% so với 6,78%; HumanEval 6,84% so với 7,99%).
+Lượt Q bớt đi trên GPU: Qwen toán 12,0% (2 cụm) so với 11,4% (cả kho), dự kiến từ replay ~12,2%.
+
+| ID | Kết quả | Đứng |
+|---|---|---|
+| P19 | 1,088× [1,078; 1,098], giảm lượt Q 12,0% | có |
+| P20 | 1,009× [1,004; 1,014] so với cả kho; lượt Q 16.120 so với 16.227 | có (CI cũng > 1) |
+| P21 | 1,035× [1,026; 1,042] so với mem_sim64 | có |
+| P24 | 1,072× [1,062; 1,083]; giữ 88% mức lợi của cả kho; lượt Q 15.053 so với 14.944 | có (dự đoán âm đúng) |
+| P25 | Định tuyến 0,6–0,7 ms/câu. Code: khớp target 186/187/187/185, đứng. Qwen toán: fixed2_stop 181, mem_sim64 187, lệch 6 > 5 | không (Qwen toán) |
+
+P25 hỏng theo đúng tiêu chí đã ghi, nhưng lệch nằm ở arm `mem_sim64` (khớp nhiều hơn gốc), không ở arm 2 cụm (lệch 2). Tất
+cả 120 câu không khớp target ở hai suite đều rẽ ở một token mà hai lựa chọn đầu cách nhau ≤ 0,031 logit (FP16), nên đây là
+hòa số học, bộ nhớ không đổi phân phối của P. Ngưỡng ±5 câu đặt quá chặt cho 200 câu.
