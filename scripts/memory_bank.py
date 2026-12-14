@@ -47,14 +47,18 @@ def load_bundle(path):
     from zipfile import ZipFile
 
     path = Path(path)
-    if path.is_dir():
-        found = sorted(path.rglob("memory_corpus.zip"))
-        if len(found) != 1:
-            raise ValueError(f"Expected exactly one memory_corpus.zip under {path}, found {len(found)}")
-        path = found[0]
-    with ZipFile(path) as z:
-        manifest = json.loads(z.read("manifest.json"))
-        raw = z.read("outputs.jsonl")
+    if path.is_dir() and (path/"manifest.json").is_file() and (path/"outputs.jsonl").is_file():
+        manifest = json.loads((path/"manifest.json").read_bytes())    # a bundle Kaggle unpacked on upload
+        raw = (path/"outputs.jsonl").read_bytes()
+    else:
+        if path.is_dir():
+            found = sorted(path.rglob("memory_corpus.zip"))
+            if len(found) != 1:
+                raise ValueError(f"Expected exactly one memory_corpus.zip under {path}, found {len(found)}")
+            path = found[0]
+        with ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+            raw = z.read("outputs.jsonl")
     if manifest.get("protocol") != "memory-bundle-v2":
         raise ValueError(f"{path} is not a generality bundle (protocol {manifest.get('protocol')!r})")
     if not manifest.get("finished") or manifest.get("smoke"):

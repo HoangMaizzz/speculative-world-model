@@ -174,3 +174,17 @@ def test_report_judges_the_cluster_suites():
         checks = R.predictions_cluster(rows, stats, suite)
         assert checks and all(isinstance(c["held"], bool) for c in checks)
         json.dumps(checks)
+
+
+def test_renamed_and_unpacked_bundles_are_found_and_load(tmp_path):
+    from zipfile import ZipFile
+    inputs = tmp_path/"input"
+    renamed = write_bundle((inputs/"ds").mkdir(parents=True) or inputs/"ds"/"memory_corpus_llama.zip")
+    unpacked = inputs/"ds"/"memory_corpus_code"
+    unpacked.mkdir()
+    with ZipFile(write_bundle(tmp_path/"code.zip", family="qwen", workload="code")) as z:
+        z.extractall(unpacked)
+    assert K.find_bundle([inputs], "llama", "math") == renamed
+    assert K.find_bundle([inputs], "qwen", "code") == unpacked
+    assert mb.load_bundle(unpacked)[3] == mb.load_bundle(tmp_path/"code.zip")[3]
+    assert mb.load_bundle(renamed)[0]["family"] == "llama"

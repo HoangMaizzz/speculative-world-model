@@ -146,23 +146,33 @@ def done(stage, folder):
 
 
 def find_bundle(roots, family, workload):
-    """The finished memory_corpus.zip of this family and workload under any of `roots`; an error if there are
+    """The finished bundle of this family and workload under any of `roots`: a zip of any name holding manifest.json
+    and outputs.jsonl, or a folder holding both (Kaggle unpacks zips uploaded to a dataset). An error if there are
     several different ones, None if there is none."""
+    from hashlib import sha256
+
+    def read(path):
+        if path.is_dir():
+            return json.loads((path/"manifest.json").read_bytes()), lambda: (path/"outputs.jsonl").read_bytes()
+        with ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+        return manifest, lambda: ZipFile(path).read("outputs.jsonl")
+
     found = {}
     for root in roots:
         if root is None or not Path(root).is_dir():
             continue
-        for path in sorted(Path(root).rglob("memory_corpus.zip")):
+        candidates = sorted(Path(root).rglob("*.zip")) + sorted(
+            m.parent for m in Path(root).rglob("manifest.json") if (m.parent/"outputs.jsonl").is_file())
+        for path in candidates:
             try:
-                with ZipFile(path) as z:
-                    m = json.loads(z.read("manifest.json"))
-                    raw = z.read("outputs.jsonl")
-            except (OSError, KeyError, ValueError):
+                manifest, outputs = read(path)
+                if (manifest.get("protocol"), manifest.get("family"), manifest.get("workload")) != \
+                        ("memory-bundle-v2", family, workload) or not manifest.get("finished") or manifest.get("smoke"):
+                    continue
+                found.setdefault(sha256(outputs()).hexdigest(), path)
+            except (OSError, KeyError, ValueError, AttributeError):
                 continue
-            if (m.get("protocol"), m.get("family"), m.get("workload")) == ("memory-bundle-v2", family, workload) \
-                    and m.get("finished") and not m.get("smoke"):
-                from hashlib import sha256
-                found.setdefault(sha256(raw).hexdigest(), path)
     if len(found) > 1:
         raise ValueError(f"Several different {family}/{workload} bundles: {sorted(map(str, found.values()))}")
     return next(iter(found.values()), None)
