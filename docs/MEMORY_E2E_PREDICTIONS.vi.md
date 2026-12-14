@@ -174,3 +174,30 @@ Lượt Q bớt đi trên GPU: Qwen toán 12,0% (2 cụm) so với 11,4% (cả k
 P25 hỏng theo đúng tiêu chí đã ghi, nhưng lệch nằm ở arm `mem_sim64` (khớp nhiều hơn gốc), không ở arm 2 cụm (lệch 2). Tất
 cả 120 câu không khớp target ở hai suite đều rẽ ở một token mà hai lựa chọn đầu cách nhau ≤ 0,031 logit (FP16), nên đây là
 hòa số học, bộ nhớ không đổi phân phối của P. Ngưỡng ±5 câu đặt quá chặt cho 200 câu.
+
+## Kết quả P22–P23, P25: Llama toán (6ffc8ef, 14/12/2026, tối)
+
+`cluster_llama` chạy đủ 200/200 câu; nhãn cụm trùng sha256 với replay (3898dda…, cụm 1.910 và 1.090).
+
+| Cặp | Tất cả | MATH-500 | GSM8K |
+|---|---|---|---|
+| fixed2_stop so với target_ar | 3,112× [3,052; 3,175] | 3,186× | 3,025× |
+| mem_all so với fixed2_stop | 1,056× [1,046; 1,066] | 1,069× | 1,041× |
+| mem_sim64 so với fixed2_stop | 1,032× [1,022; 1,042] | 1,040× | 1,024× |
+| mem_cluster2 so với fixed2_stop | 1,064× [1,054; 1,075] | 1,072× | 1,056× |
+| mem_cluster2 so với mem_all | 1,008× [1,002; 1,013] | 1,003× [0,995; 1,009] | 1,014× [1,007; 1,021] |
+| mem_cluster2 so với mem_sim64 | 1,031× [1,023; 1,039] | 1,030× | 1,031× |
+
+Lượt Q bớt đi: 9,25% (2 cụm) so với 8,94% (cả kho); replay dự kiến ~9,2%.
+
+| ID | Kết quả | Đứng |
+|---|---|---|
+| P22 | 1,064× [1,054; 1,075]; giữ 115% mức lợi của cả kho (mem_sim64 ở run trước: 37%) | có |
+| P23 | lượt Q 15.757 so với 15.797 của cả kho; so với mem_sim64 1,031× [1,023; 1,039] | có |
+| P25 | định tuyến 0,6 ms/câu; khớp target 177/177/178/176 | có |
+
+**Tổng kết P19–P25:** 6/7 đứng; P25 hỏng ở Qwen toán vì `mem_sim64` lệch 6 câu khớp target (hòa FP16). Trên toán, ở cả hai họ
+model, 2 cụm nhanh hơn cả kho có ý nghĩa thống kê (1,009× và 1,008×, cùng nhờ GSM8K; MATH-500 hòa) và nhanh hơn chọn 64
+tài liệu khoảng 3%. P10 được vá: cách khai thác độ liên quan không có chi phí theo câu giữ đủ, thậm chí hơn, mức lợi của cả
+kho. Trên code, 2 cụm kém cả kho 0,9% đúng như dự đoán âm. Ba suite có 212 câu không khớp target, tất cả rẽ ở token có hai
+lựa chọn đầu cách nhau ≤ 0,031 logit.
