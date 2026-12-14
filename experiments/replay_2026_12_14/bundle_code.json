@@ -1,0 +1,47 @@
+{
+ "logged": {
+  "fixed2_stop": 16920,
+  "fixed2_stop+mem_all": 14971,
+  "fixed2_stop+mem_sim64": 15600,
+  "target_ar": 0
+ },
+ "own": {
+  "fixed2_stop": 16866,
+  "fixed2_stop+mem_all": 14926,
+  "fixed2_stop+mem_sim64": 15559
+ },
+ "counterfactual": {
+  "humaneval": {
+   "mem_all": 7.99,
+   "only:mbpp": 5.66,
+   "only:self_oss": 6.65,
+   "sim64": 4.98,
+   "sim256": 7.89,
+   "sim512": 7.98,
+   "cluster2": 6.94
+  },
+  "mbpp": {
+   "mem_all": 15.33,
+   "only:mbpp": 12.69,
+   "only:self_oss": 10.23,
+   "sim64": 10.43,
+   "sim256": 13.25,
+   "sim512": 14.99,
+   "cluster2": 14.79
+  },
+  "all": {
+   "mem_all": 9.08,
+   "only:mbpp": 7.01,
+   "only:self_oss": 5.72,
+   "sim64": 4.91,
+   "sim256": 7.8,
+   "sim512": 8.78,
+   "cluster2": 8.31
+  }
+ },
+ "cluster_sizes": [
+  2256,
+  744
+ ],
+ "cluster_purity": 0.8613333333333333
+}
