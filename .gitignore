@@ -5,6 +5,7 @@ __pycache__/
 .testdeps/
 .test-deps/
 outputs/
+results-local/
 assets/
 hf_cache/
 upstream-review/

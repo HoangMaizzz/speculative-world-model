@@ -1,0 +1,34 @@
+{
+  "name": "memory_llama",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 18,
+  "family": "llama",
+  "workload": "math",
+  "requires_bundle": true,
+  "memory": true,
+  "arms": [
+    "target_ar",
+    "fixed2_stop",
+    "fixed2_stop+mem_all",
+    "fixed2_stop+mem_sim64"
+  ],
+  "pairs": [
+    [
+      "target_ar",
+      "fixed2_stop"
+    ],
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_all"
+    ],
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_sim64"
+    ],
+    [
+      "fixed2_stop+mem_sim64",
+      "fixed2_stop+mem_all"
+    ]
+  ]
+}

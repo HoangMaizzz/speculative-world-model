@@ -1,0 +1,197 @@
+{
+  "P1": {
+    "prediction": "fixed2_stop+mem_all nhanh hơn fixed2_stop: CI 95% > 1,00 và điểm ước lượng trong [1,03; 1,10]",
+    "registration_commit": "943e1bc",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.03,
+      "speedup_max": 1.1
+    }
+  },
+  "P2": {
+    "prediction": "fuse_stop+mem_all giảm lượt gọi Q 7–13% so với fuse_stop (replay dự đoán 10,3%)",
+    "registration_commit": "943e1bc",
+    "limits": {
+      "q_cut_min": 0.07,
+      "q_cut_max": 0.13
+    }
+  },
+  "P3": {
+    "prediction": "fixed2_stop+mem_sim128 nhanh hơn fixed2_stop ít nhất 2% và giữ ≥ 60% mức lợi của mem_all",
+    "registration_commit": "943e1bc",
+    "limits": {
+      "speedup_min": 1.02,
+      "gain_share_min": 0.6
+    }
+  },
+  "P4": {
+    "prediction": "Bộ nhớ không đổi output: số câu khớp target của mỗi arm bộ nhớ lệch ≤ 5 so với arm gốc",
+    "registration_commit": "943e1bc",
+    "limits": {
+      "match_delta_max": 5
+    }
+  },
+  "P5": {
+    "prediction": "fixed2_stop+mem_sim128 nhanh hơn fixed2_stop ≥ 5% (CI 95% > 1) và giữ ≥ 60% mức lợi của mem_all",
+    "registration_commit": "ee97a4c",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.05,
+      "gain_share_min": 0.6
+    }
+  },
+  "P6": {
+    "prediction": "fixed2_stop+mem_sim64 nhanh hơn fixed2_stop ≥ 3% (CI 95% > 1)",
+    "registration_commit": "ee97a4c",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.03
+    }
+  },
+  "P7": {
+    "prediction": "Chọn bộ nhớ tốn ≤ 10 ms mỗi câu",
+    "registration_commit": "ee97a4c",
+    "limits": {
+      "select_ms_max": 10
+    }
+  },
+  "P8": {
+    "prediction": "fixed2_stop+mem_all lặp lại kết quả lần trước (1,086×): CI 95% > 1,00",
+    "registration_commit": "ee97a4c",
+    "limits": {
+      "ci_min": 1
+    }
+  },
+  "P9": {
+    "prediction": "Llama: fixed2_stop+mem_all nhanh hơn fixed2_stop, CI 95% > 1,00 và điểm ước lượng ≥ 1,02",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.02
+    }
+  },
+  "P10": {
+    "prediction": "Llama: fixed2_stop+mem_sim64 nhanh hơn fixed2_stop (CI 95% > 1) và giữ ≥ 50% mức lợi của mem_all",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1,
+      "gain_share_min": 0.5
+    }
+  },
+  "P11": {
+    "prediction": "Llama: mem_all giảm lượt gọi Q ≥ 7% so với fixed2_stop (Qwen: 11,6%)",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "q_cut_min": 0.07
+    }
+  },
+  "P12": {
+    "prediction": "Llama: fixed2_stop nhanh hơn target-only P ≥ 1,8× (phương pháp gốc tổng quát sang họ khác)",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "speedup_min": 1.8
+    }
+  },
+  "P13": {
+    "prediction": "Code: fixed2_stop+mem_all nhanh hơn fixed2_stop, CI 95% > 1,00 và điểm ước lượng ≥ 1,03",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.03
+    }
+  },
+  "P14": {
+    "prediction": "Code: fixed2_stop+mem_sim64 nhanh hơn fixed2_stop (CI 95% > 1) và giữ ≥ 50% mức lợi của mem_all",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1,
+      "gain_share_min": 0.5
+    }
+  },
+  "P15": {
+    "prediction": "Code: lợi của mem_all trên MBPP lớn hơn trên HumanEval (corpus có MBPP ngoài test, cùng dạng đề)",
+    "registration_commit": "23ea13e",
+    "limits": {}
+  },
+  "P16": {
+    "prediction": "SuffixDecoding cũng được lợi từ cùng corpus: suffix_decoding+mem_all nhanh hơn suffix_decoding (CI 95% > 1)",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1
+    }
+  },
+  "P17": {
+    "prediction": "fixed2_stop+mem_sim64 (64 tài liệu) nhanh hơn cả suffix_decoding+mem_all và rest+mem_all (toàn corpus), CI 95% > 1",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1
+    }
+  },
+  "P18": {
+    "prediction": "fixed2_stop+mem_all lặp lại (1,084–1,086×): CI 95% > 1 và điểm ước lượng trong [1,06; 1,11]",
+    "registration_commit": "23ea13e",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.06,
+      "speedup_max": 1.11
+    }
+  },
+  "P19": {
+    "prediction": "Qwen toán: mem_cluster2 nhanh hơn fixed2_stop, CI 95% > 1, điểm ước lượng trong [1,06; 1,12] và giảm lượt Q ≥ 10% (replay 10,55%, GPU dự kiến ~12%)",
+    "registration_commit": "7266940",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.06,
+      "speedup_max": 1.12,
+      "q_cut_min": 0.1
+    }
+  },
+  "P20": {
+    "prediction": "Qwen toán: 2 cụm không kém cả kho: mem_cluster2 so với mem_all có điểm ước lượng ≥ 0,99 và số lượt Q không quá 1,01 lần của mem_all",
+    "registration_commit": "7266940",
+    "limits": {
+      "speedup_min": 0.99,
+      "q_cost_ratio_max": 1.01
+    }
+  },
+  "P21": {
+    "prediction": "Qwen toán: mem_cluster2 nhanh hơn mem_sim64, CI 95% > 1",
+    "registration_commit": "7266940",
+    "limits": {
+      "ci_min": 1
+    }
+  },
+  "P22": {
+    "prediction": "Llama: mem_cluster2 nhanh hơn fixed2_stop (CI 95% > 1, điểm ước lượng ≥ 1,03) và giữ ≥ 80% mức lợi của mem_all (P10 hỏng vì mem_sim64 chỉ giữ 37%)",
+    "registration_commit": "7266940",
+    "limits": {
+      "ci_min": 1,
+      "speedup_min": 1.03,
+      "gain_share_min": 0.8
+    }
+  },
+  "P23": {
+    "prediction": "Llama: mem_cluster2 dùng không nhiều lượt Q hơn mem_all và nhanh hơn mem_sim64 (CI 95% > 1)",
+    "registration_commit": "7266940",
+    "limits": {
+      "ci_min": 1
+    }
+  },
+  "P24": {
+    "prediction": "Code: mem_cluster2 nhanh hơn fixed2_stop (CI 95% > 1) và giữ 60–100% mức lợi của mem_all, nhưng dùng nhiều lượt Q hơn mem_all (dự đoán âm: trên code cả kho tốt nhất, replay 8,34% so với 9,08%)",
+    "registration_commit": "7266940",
+    "limits": {
+      "ci_min": 1,
+      "gain_share_min": 0.6,
+      "gain_share_max": 1.0
+    }
+  },
+  "P25": {
+    "prediction": "Định tuyến cụm ≤ 1 ms mỗi câu và bộ nhớ không đổi output: số câu khớp target của mỗi arm bộ nhớ lệch ≤ 5 so với fixed2_stop",
+    "registration_commit": "7266940",
+    "limits": {
+      "route_ms_max": 1,
+      "match_delta_max": 5
+    }
+  }
+}

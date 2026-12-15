@@ -1,0 +1,54 @@
+{
+  "name": "related_mem",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 18,
+  "family": "qwen",
+  "workload": "math",
+  "requires_bundle": false,
+  "memory": true,
+  "arms": [
+    "target_ar",
+    "fixed2_stop",
+    "fixed2_stop+mem_all",
+    "fixed2_stop+mem_sim64",
+    "suffix_decoding",
+    "suffix_decoding+mem_all",
+    "rest",
+    "rest+mem_all"
+  ],
+  "pairs": [
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_all"
+    ],
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_sim64"
+    ],
+    [
+      "suffix_decoding",
+      "suffix_decoding+mem_all"
+    ],
+    [
+      "rest",
+      "rest+mem_all"
+    ],
+    [
+      "suffix_decoding",
+      "fixed2_stop"
+    ],
+    [
+      "suffix_decoding+mem_all",
+      "fixed2_stop+mem_all"
+    ],
+    [
+      "suffix_decoding+mem_all",
+      "fixed2_stop+mem_sim64"
+    ],
+    [
+      "rest+mem_all",
+      "fixed2_stop+mem_sim64"
+    ]
+  ]
+}

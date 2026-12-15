@@ -15,6 +15,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from retrieval_tree_policy import ARMS, TreePolicy
+from suffix_lab.memory.seeds import seed_index
+from suffix_lab.evaluation.parity import first_difference
 
 
 BASE = "w16"
@@ -32,20 +34,6 @@ CONTRASTS = (
     ("w32_backoff_rescue_greedy", "w32_backoff_rescue_all"),
     ("w32_backoff", "adaptive_backoff"),
 )
-
-
-def seed_index(index_factory, data):
-    bank, seen = index_factory(), Counter()
-    for record in data["corpus"]:
-        domain = record["id"].split(":")[0]
-        if seen[domain] < 8:
-            seen[domain] += 1
-            bank.append([], record["token_ids"])
-    if seen != {"math500": 8, "gsm8k": 8}:
-        raise ValueError("Online baseline requires eight seed completions per domain")
-    for key in bank.table:
-        bank.hits(key)
-    return bank
 
 
 class PacketProfile:
@@ -97,13 +85,6 @@ def calibrate(q, data, eos, index_factory, decode, ids_tensor, sync_q):
         curve.append(dict(cache_length=target + 7, ms_by_width={str(w): median(xs) for w, xs in grouped.items()}))
         samples.extend(dict(calibration_context=target, **r) for r in profile.rows)
     return dict(curve=curve, packets=samples)
-
-
-def first_difference(a, b):
-    for i, (one, two) in enumerate(zip(a, b)):
-        if one != two:
-            return i
-    return None if len(a) == len(b) else min(len(a), len(b))
 
 
 def compare(base, result):

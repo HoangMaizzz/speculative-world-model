@@ -1,0 +1,113 @@
+{
+  "name": "main",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 18,
+  "family": "qwen",
+  "workload": "math",
+  "requires_bundle": false,
+  "memory": false,
+  "arms": [
+    "target_ar",
+    "vanilla_sd",
+    "ouro4_reset",
+    "ouro4_hist",
+    "w32_backoff",
+    "fuse_only",
+    "fuse_len8",
+    "fuse_static",
+    "fuse_qconf",
+    "fuse_stop",
+    "fixed2",
+    "roots_stop",
+    "fixed2_stop",
+    "fixed2_qconf",
+    "top4_budgeted_stop"
+  ],
+  "pairs": [
+    [
+      "vanilla_sd",
+      "w32_backoff"
+    ],
+    [
+      "ouro4_reset",
+      "ouro4_hist"
+    ],
+    [
+      "ouro4_hist",
+      "w32_backoff"
+    ],
+    [
+      "w32_backoff",
+      "fuse_only"
+    ],
+    [
+      "fuse_only",
+      "fuse_len8"
+    ],
+    [
+      "fuse_only",
+      "fuse_static"
+    ],
+    [
+      "fuse_only",
+      "fuse_qconf"
+    ],
+    [
+      "fuse_only",
+      "fuse_stop"
+    ],
+    [
+      "fuse_len8",
+      "fuse_stop"
+    ],
+    [
+      "fuse_static",
+      "fuse_stop"
+    ],
+    [
+      "fuse_qconf",
+      "fuse_stop"
+    ],
+    [
+      "fuse_only",
+      "fixed2"
+    ],
+    [
+      "fixed2",
+      "fixed2_stop"
+    ],
+    [
+      "fuse_stop",
+      "roots_stop"
+    ],
+    [
+      "fuse_stop",
+      "fixed2_stop"
+    ],
+    [
+      "roots_stop",
+      "fixed2_stop"
+    ],
+    [
+      "fuse_qconf",
+      "fixed2_qconf"
+    ],
+    [
+      "fixed2_qconf",
+      "fixed2_stop"
+    ],
+    [
+      "fixed2_stop",
+      "top4_budgeted_stop"
+    ],
+    [
+      "ouro4_hist",
+      "fixed2_stop"
+    ],
+    [
+      "vanilla_sd",
+      "fixed2_stop"
+    ]
+  ]
+}

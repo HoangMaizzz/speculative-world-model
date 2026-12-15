@@ -18,6 +18,10 @@ REPOSITORY = "https://github.com/HoangMaizzz/speculative-world-model.git"
 DRAFT_LENGTH = 32
 DATASETS = ("math500", "gsm8k")
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from suffix_lab.decoding.cached_target import CachedTarget
+
 
 def draft_once(model, prefix, block_size, mask_id):
     import torch
@@ -35,49 +39,7 @@ def draft_once(model, prefix, block_size, mask_id):
     return logits.argmax(dim=-1).tolist()
 
 
-class CachedTarget:
-    """Keep the accepted Qwen KV prefix and process the correction on the next call."""
-
-    def __init__(self, model, prompt, *, check_finite=False):
-        self.model = model
-        self.check_finite = check_finite
-        self.cache = None
-        self.next_token = self.forward(prompt)[-1]
-        self.pending = []
-
-    def forward(self, tokens):
-        import torch
-
-        ids = torch.tensor([tokens], device=self.model.device)
-        result = self.model(ids, past_key_values=self.cache, use_cache=True,
-                            logits_to_keep=len(tokens) if self.cache is not None else 1)
-        if self.check_finite and not torch.isfinite(result.logits).all():
-            raise FloatingPointError("Non-finite target logits in FP16")
-        self.cache = result.past_key_values
-        return result.logits[0].argmax(dim=-1).tolist()
-
-    def verify(self, proposal, eos, remaining):
-        from suffix_lab.long60_plan import decide
-
-        cached = self.cache.get_seq_length()
-        top1 = self.forward(self.pending + proposal)
-        if not self.pending:
-            top1.insert(0, self.next_token)
-        decision = decide(proposal, top1, eos, remaining)
-        committed = decision["committed_tokens"]
-        accepted = min(decision["accepted_draft"], len(committed))
-        self.cache.crop(cached + len(self.pending) + accepted)
-        self.pending = committed[accepted:]
-        return decision
-
-
-def decode_ar(model, prompt, eos, limit, *, check_finite=False):
-    start = perf_counter()
-    target = CachedTarget(model, prompt, check_finite=check_finite)
-    tokens = [target.next_token]
-    while len(tokens) < limit and tokens[-1] not in eos:
-        tokens.extend(target.forward(tokens[-1:]))
-    return dict(token_ids=tokens, wall_ms=1000 * (perf_counter() - start), forwards=len(tokens))
+from suffix_lab.decoding.autoregressive import decode_ar
 
 
 def decode_spec(model, draft, prompt, eos, limit):

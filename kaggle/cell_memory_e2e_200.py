@@ -7,7 +7,7 @@ INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")  # cùng dataset với c
 RESUME = None  # Điền đường dẫn full_eval_results.zip của suite memory để chạy tiếp.
 HOURS = 11     # ước tính ~2,5–3 giờ cho 200 câu × 6 arm
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/claude/memory-scaling"
+REVISION = "d7ed2de2eba551d0476aa2f30da7f52e7ca2857a"
 
 if not INPUT.is_dir():
     raise FileNotFoundError(f"Kaggle chưa mount dataset: {INPUT}")
@@ -23,7 +23,7 @@ def run(*args):
     subprocess.run(args, cwd=repo, check=True)
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "fetch", "--depth", "1", URL, REVISION)
 run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 resume_args = ["--resume", str(checkpoint)] if checkpoint else []

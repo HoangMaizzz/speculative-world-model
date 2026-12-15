@@ -1,0 +1,23 @@
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+REVISION = __REVISION__
+OPTIONS = __OPTIONS__
+URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
+
+scratch = Path("/kaggle/temp")
+scratch.mkdir(parents=True, exist_ok=True)
+repo = Path(tempfile.mkdtemp(prefix="suffix_lab_", dir=scratch))
+
+def run(*args):
+    subprocess.run(args, cwd=repo, check=True)
+
+run("git", "init", "-q")
+run("git", "fetch", "--depth", "1", URL, REVISION)
+run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
+head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+if head != REVISION:
+    raise RuntimeError("The checked-out commit differs from the pinned revision")
+run(sys.executable, "-u", "scripts/kaggle_full_eval.py", "--revision", REVISION, *OPTIONS)

@@ -11,7 +11,7 @@ import subprocess
 from time import perf_counter
 
 from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, SUITES
-from benchmark_online_corpus import load_data
+from suffix_lab.evaluation.artifacts import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
 
@@ -24,6 +24,7 @@ def main():
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--smoke-per-domain", type=int, choices=range(1, 6))
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--bundle", type=Path, help="corpus bundle for memory_llama / memory_code")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
@@ -50,6 +51,8 @@ def main():
         raise FileNotFoundError(args.resume)
     check_gpus()
     label = args.suite.replace("-", "_")
+    if args.smoke_per_domain:
+        label += f"_smoke{args.smoke_per_domain}"
     out = args.output_root / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     venv = Path("/tmp/frontier-e2e-venv")
@@ -78,6 +81,8 @@ def main():
                "--hours", str(remaining_hours)]
     if args.resume:
         command.extend(("--resume", str(args.resume)))
+    if args.smoke_per_domain:
+        command.extend(("--smoke-per-domain", str(args.smoke_per_domain)))
     if args.bundle:
         command.extend(("--bundle", str(args.bundle)))
     code = run_streamed(command, cwd=repo, env=env, log_path=out/"run.log")
