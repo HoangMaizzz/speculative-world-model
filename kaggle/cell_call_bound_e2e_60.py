@@ -7,7 +7,7 @@ INPUT = Path("/kaggle/input/datasets/ainzkhail/e2e-60")
 MODE = "e2e"  # Đổi thành "state-replay" để thu hidden state và chạy replay.
 RESUME = None  # Với e2e, có thể điền đường dẫn frontier_e2e_results.zip từ lần trước.
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/codex/call-bound-e2e-60"  # Có thể thay bằng SHA muốn chạy.
+REVISION = "e2a6b39f0f7829add73fbd15702a1d962878e233"
 
 if not INPUT.is_dir():
     raise FileNotFoundError(f"Kaggle chưa mount dataset: {INPUT}")
@@ -28,7 +28,7 @@ def run(*args):
 
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "fetch", "--depth", "1", URL, REVISION)
 run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 common = ["--input", str(INPUT), "--revision", revision, "--per-domain", "30", "--max-new", "256"]

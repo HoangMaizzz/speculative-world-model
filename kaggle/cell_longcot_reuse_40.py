@@ -8,7 +8,7 @@ HOURS = 9       # ước tính ~2,5 giờ sinh cho 40 câu × tối đa 4096 tok
 MAX_NEW = 4096
 SMOKE = False   # True: 2 câu × 256 token để kiểm tra môi trường trước
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/codex/longcot-reuse"
+REVISION = "40cc52e6a5bc0536d3e4f698292e0fdde637ac08"
 
 checkpoint = Path(RESUME).resolve() if RESUME else None
 if checkpoint is not None and not checkpoint.is_file():
@@ -22,7 +22,7 @@ def run(*args, cwd=repo):
     subprocess.run(args, cwd=cwd, check=True)
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "fetch", "--depth", "1", URL, REVISION)
 run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 extra = (["--resume", str(checkpoint)] if checkpoint else []) + (["--smoke"] if SMOKE else [])

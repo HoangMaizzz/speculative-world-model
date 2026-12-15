@@ -9,7 +9,7 @@ BATCH = 24      # tự giảm một nửa nếu hết bộ nhớ GPU
 SMOKE = False   # True: 4 + 4 + 4 prompt × 64 token để kiểm tra môi trường trước
 NO_MBPP = False # True: chỉ chạy G1 (bỏ G1b)
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/claude/memory-scaling"  # đổi nếu bạn push dưới tên khác
+REVISION = "d7ed2de2eba551d0476aa2f30da7f52e7ca2857a"
 
 checkpoint = Path(RESUME).resolve() if RESUME else None
 if checkpoint is not None and not checkpoint.is_file():
@@ -23,7 +23,7 @@ def run(*args, cwd=repo):
     subprocess.run(args, cwd=cwd, check=True)
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "fetch", "--depth", "1", URL, REVISION)
 run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 extra = (["--resume", str(checkpoint)] if checkpoint else []) + (["--smoke"] if SMOKE else []) \

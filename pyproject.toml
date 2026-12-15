@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "suffix-lab"
 version = "0.1.0"
-description = "Paired suffix reuse and strict Top-1 diffusion redrafting diagnostics"
+description = "Speculative decoding, drafter memory and reproducible evaluation"
 requires-python = ">=3.10"
 dependencies = []
 
@@ -14,4 +14,7 @@ suffix-lab = "suffix_lab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration", "tests/golden"]
 

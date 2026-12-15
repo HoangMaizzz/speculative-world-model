@@ -1,0 +1,115 @@
+{
+  "name": "drafter-main",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 16,
+  "family": "qwen",
+  "workload": "math",
+  "requires_bundle": false,
+  "memory": false,
+  "arms": [
+    "target_ar",
+    "q05:w32_backoff",
+    "q05:fuse_only",
+    "q05:fuse_static",
+    "q05:fuse_qconf",
+    "q05:fuse_stop",
+    "q05:fixed2",
+    "q05:fixed2_stop",
+    "q15:w32_backoff",
+    "q15:fuse_only",
+    "q15:fuse_static",
+    "q15:fuse_stop",
+    "q15:fixed2",
+    "q15:fixed2_stop",
+    "q3:w32_backoff",
+    "q3:fuse_only",
+    "q3:fuse_static",
+    "q3:fuse_qconf",
+    "q3:fuse_stop",
+    "q3:fixed2",
+    "q3:fixed2_stop"
+  ],
+  "pairs": [
+    [
+      "q05:w32_backoff",
+      "q05:fuse_only"
+    ],
+    [
+      "q05:fuse_only",
+      "q05:fuse_stop"
+    ],
+    [
+      "q05:fuse_static",
+      "q05:fuse_stop"
+    ],
+    [
+      "q05:fuse_qconf",
+      "q05:fuse_stop"
+    ],
+    [
+      "q05:fuse_only",
+      "q05:fixed2"
+    ],
+    [
+      "q05:fuse_stop",
+      "q05:fixed2_stop"
+    ],
+    [
+      "q05:w32_backoff",
+      "q05:fixed2_stop"
+    ],
+    [
+      "q15:w32_backoff",
+      "q15:fuse_only"
+    ],
+    [
+      "q15:fuse_only",
+      "q15:fuse_stop"
+    ],
+    [
+      "q15:fuse_static",
+      "q15:fuse_stop"
+    ],
+    [
+      "q15:fuse_only",
+      "q15:fixed2"
+    ],
+    [
+      "q15:fuse_stop",
+      "q15:fixed2_stop"
+    ],
+    [
+      "q15:w32_backoff",
+      "q15:fixed2_stop"
+    ],
+    [
+      "q3:w32_backoff",
+      "q3:fuse_only"
+    ],
+    [
+      "q3:fuse_only",
+      "q3:fuse_stop"
+    ],
+    [
+      "q3:fuse_static",
+      "q3:fuse_stop"
+    ],
+    [
+      "q3:fuse_qconf",
+      "q3:fuse_stop"
+    ],
+    [
+      "q3:fuse_only",
+      "q3:fixed2"
+    ],
+    [
+      "q3:fuse_stop",
+      "q3:fixed2_stop"
+    ],
+    [
+      "q3:w32_backoff",
+      "q3:fixed2_stop"
+    ]
+  ]
+}

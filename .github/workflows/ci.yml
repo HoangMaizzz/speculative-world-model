@@ -1,0 +1,30 @@
+name: CPU tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-kaggle.txt
+      - run: python -m pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r requirements-kaggle.txt pytest==8.4.2
+      - run: python -m pip install nanobind==2.9.2 cmake==3.31.6 ninja==1.11.1.4
+      - run: python -m pip install --no-deps -e .
+      - run: python -m pytest -q

@@ -1,0 +1,40 @@
+{
+  "name": "memory",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 18,
+  "family": "qwen",
+  "workload": "math",
+  "requires_bundle": false,
+  "memory": true,
+  "arms": [
+    "target_ar",
+    "fuse_stop",
+    "fuse_stop+mem_all",
+    "fixed2_stop",
+    "fixed2_stop+mem_all",
+    "fixed2_stop+mem_sim128"
+  ],
+  "pairs": [
+    [
+      "fuse_stop",
+      "fuse_stop+mem_all"
+    ],
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_all"
+    ],
+    [
+      "fixed2_stop",
+      "fixed2_stop+mem_sim128"
+    ],
+    [
+      "fixed2_stop+mem_sim128",
+      "fixed2_stop+mem_all"
+    ],
+    [
+      "fuse_stop",
+      "fixed2_stop"
+    ]
+  ]
+}

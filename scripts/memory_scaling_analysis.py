@@ -1,4 +1,4 @@
-"""G2: online-memory scaling and memory selection for the drafter, by exact replay (CPU only).
+"""G2: online-memory scaling and memory selection on recorded drafts (CPU only).
 
 Inputs: the Main results (ZIP or folder), the seed-corpus ZIP, and one or more memory_corpus.zip files from
 scripts/memory_corpus.py. For each arm (default fuse_only and fuse_stop) it reports, in Q packets:
@@ -89,7 +89,7 @@ def analyse_arm(manifest, data, seeds, corpus, arm, quick, log):
     limit = manifest["settings"][arm]["draft_limit"]
     run = lambda **kw: mr.replay(manifest, data, seeds, draft_limit=limit, **kw)  # noqa: E731
     logged = mr.logged_packets(data)
-    production = run()
+    production = run(validate_rounds=True)
     if production != logged:
         raise AssertionError(f"{arm}: replay {production} != logged {logged}")
     none = run(cross=False)

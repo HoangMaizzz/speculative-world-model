@@ -1,0 +1,76 @@
+{
+  "name": "related",
+  "prompt_config": "configs/prompts/full_eval_200.json",
+  "prompts_per_domain": 100,
+  "gpu0_layers": 18,
+  "family": "qwen",
+  "workload": "math",
+  "requires_bundle": false,
+  "memory": false,
+  "arms": [
+    "target_ar",
+    "w32_backoff",
+    "fuse_stop",
+    "fixed2_stop",
+    "fuse_adaedl",
+    "hf_assisted",
+    "hf_pld",
+    "suffix_decoding",
+    "token_recycling",
+    "rest"
+  ],
+  "pairs": [
+    [
+      "fuse_adaedl",
+      "fuse_stop"
+    ],
+    [
+      "w32_backoff",
+      "fuse_adaedl"
+    ],
+    [
+      "hf_assisted",
+      "w32_backoff"
+    ],
+    [
+      "hf_pld",
+      "w32_backoff"
+    ],
+    [
+      "suffix_decoding",
+      "w32_backoff"
+    ],
+    [
+      "token_recycling",
+      "w32_backoff"
+    ],
+    [
+      "rest",
+      "w32_backoff"
+    ],
+    [
+      "hf_assisted",
+      "fixed2_stop"
+    ],
+    [
+      "hf_pld",
+      "fixed2_stop"
+    ],
+    [
+      "suffix_decoding",
+      "fixed2_stop"
+    ],
+    [
+      "token_recycling",
+      "fixed2_stop"
+    ],
+    [
+      "rest",
+      "fixed2_stop"
+    ],
+    [
+      "fuse_adaedl",
+      "fixed2_stop"
+    ]
+  ]
+}

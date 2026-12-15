@@ -13,7 +13,7 @@ RESUME = None  # Phiên trước hết giờ: gắn output của phiên đó là
 HOURS = 11
 MAX_WAIT_HOURS = 3  # nhóm A: chờ quyền Llama tối đa bấy nhiêu giờ (GPU chờ vẫn tốn quota Kaggle)
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "refs/heads/claude/memory-scaling"  # thay bằng commit SHA đầy đủ để mọi phiên dùng cùng code
+REVISION = "d7ed2de2eba551d0476aa2f30da7f52e7ca2857a"
 
 if not INPUT.is_dir():
     raise FileNotFoundError(f"Kaggle chưa mount dataset: {INPUT}")
@@ -34,7 +34,7 @@ def run(*args):
     subprocess.run(args, cwd=repo, check=True)
 
 run("git", "init", "-q")
-run("git", "fetch", "--depth", "1", URL, REF)
+run("git", "fetch", "--depth", "1", URL, REVISION)
 run("git", "checkout", "--detach", "-q", "FETCH_HEAD")
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
 resume_args = ["--resume", str(Path(RESUME).resolve())] if RESUME else []

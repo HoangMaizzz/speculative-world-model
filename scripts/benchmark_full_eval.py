@@ -31,117 +31,66 @@ import sys
 from time import perf_counter
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
-from benchmark_retrieval_tree_100 import first_difference, seed_index
-from memory_bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, ClusterBank, SelectBank, cluster_k, common_tokens, load_bundle, load_corpus,
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from suffix_lab.evaluation.artifacts import DATA_SHA256, atomic, canonical, load_data
+from suffix_lab.evaluation.parity import first_difference
+from suffix_lab.memory.seeds import seed_index
+from suffix_lab.memory.bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, ClusterBank, SelectBank, cluster_k, common_tokens, load_bundle, load_corpus,
                          memory_base, select_k)
-from model_families import FAMILIES, WORKLOADS, eval_rows
+from suffix_lab.models.families import FAMILIES, WORKLOADS, eval_rows
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT/"configs/full_eval_200.json"
+CONFIG = ROOT/"configs/prompts/full_eval_200.json"
 ARCHIVE = "full_eval_results.zip"
 REFERENCE = "target_ar"
 BASE = "w32_backoff"
-SPECIAL = ("target_ar", "vanilla_sd", "ouro4_reset", "ouro4_hist")
-FRONTIER = ("w32_backoff", "fuse_only", "fuse_len8", "fuse_static", "fuse_qconf", "fuse_stop",
-            "fixed2", "roots_stop", "fixed2_stop", "fixed2_qconf", "top4_budgeted_stop")
-ARMS = SPECIAL + FRONTIER
 METHOD = "fixed2_stop"
-RELATED = ("target_ar", "w32_backoff", "fuse_stop", "fixed2_stop", "fuse_adaedl", "hf_assisted", "hf_pld",
-           "suffix_decoding", "token_recycling", "rest")
-RELATED_PAIRS = (
-    ("fuse_adaedl", "fuse_stop"), ("w32_backoff", "fuse_adaedl"),
-    ("hf_assisted", "w32_backoff"), ("hf_pld", "w32_backoff"), ("suffix_decoding", "w32_backoff"),
-    ("token_recycling", "w32_backoff"), ("rest", "w32_backoff"),
-    ("hf_assisted", "fixed2_stop"), ("hf_pld", "fixed2_stop"), ("suffix_decoding", "fixed2_stop"),
-    ("token_recycling", "fixed2_stop"), ("rest", "fixed2_stop"), ("fuse_adaedl", "fixed2_stop"))
-PAIRS = (
-    ("vanilla_sd", "w32_backoff"), ("ouro4_reset", "ouro4_hist"), ("ouro4_hist", "w32_backoff"),
-    ("w32_backoff", "fuse_only"),
-    ("fuse_only", "fuse_len8"), ("fuse_only", "fuse_static"), ("fuse_only", "fuse_qconf"),
-    ("fuse_only", "fuse_stop"), ("fuse_len8", "fuse_stop"), ("fuse_static", "fuse_stop"),
-    ("fuse_qconf", "fuse_stop"),
-    ("fuse_only", "fixed2"), ("fixed2", "fixed2_stop"), ("fuse_stop", "roots_stop"),
-    ("fuse_stop", "fixed2_stop"), ("roots_stop", "fixed2_stop"), ("fuse_qconf", "fixed2_qconf"),
-    ("fixed2_qconf", "fixed2_stop"), ("fixed2_stop", "top4_budgeted_stop"),
-    ("ouro4_hist", "fixed2_stop"), ("vanilla_sd", "fixed2_stop"))
-# Drafter swap: same target and prompts, drafters with other call costs (same tokenizer as 1.5B).
-# The 1.5B drafter runs again on the new prompts as the in-run anchor (pinned in source-lock.json).
-DRAFTERS = {"q05": ("Qwen/Qwen2.5-0.5B-Instruct", "cuda:0"), "q15": ("Qwen/Qwen2.5-1.5B-Instruct", "cuda:0"), "q3": ("Qwen/Qwen2.5-3B-Instruct", "cuda:1")}
-FULL_BASES = ("w32_backoff", "fuse_only", "fuse_static", "fuse_qconf", "fuse_stop", "fixed2", "fixed2_stop")
-DRAFTER_BASES = {"q05": FULL_BASES, "q15": tuple(b for b in FULL_BASES if b != "fuse_qconf"), "q3": FULL_BASES}
-DRAFTER_ARMS = ("target_ar",) + tuple(f"{d}:{b}" for d in DRAFTERS for b in DRAFTER_BASES[d])
-DRAFTER_PAIRS = tuple((f"{d}:{a}", f"{d}:{b}") for d in DRAFTERS for a, b in (
-    ("w32_backoff", "fuse_only"), ("fuse_only", "fuse_stop"), ("fuse_static", "fuse_stop"), ("fuse_qconf", "fuse_stop"),
-    ("fuse_only", "fixed2"), ("fuse_stop", "fixed2_stop"), ("w32_backoff", "fixed2_stop"))
-    if a in DRAFTER_BASES[d] and b in DRAFTER_BASES[d])
-# Memory suite: the method and its stop-only ablation, with the corpus pre-seeded by the pinned memory corpus
-# (all GSM8K/MATH outputs) or rebuilt per prompt from the 128 most similar documents. See
-# docs/MEMORY_E2E_PREDICTIONS.vi.md for the pre-registered predictions.
-MEMORY_ARMS = ("target_ar", "fuse_stop", "fuse_stop+mem_all", "fixed2_stop", "fixed2_stop+mem_all",
-               "fixed2_stop+mem_sim128")
-MEMORY_PAIRS = (("fuse_stop", "fuse_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_all"),
-                ("fixed2_stop", "fixed2_stop+mem_sim128"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
-                ("fuse_stop", "fixed2_stop"))
-# Re-run of the bounded-memory arms with the lazy selection bank (memory_bank.LazyIndex), docs/MEMORY_E2E_PREDICTIONS.vi.md.
-MEMORY_SEL_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim128", "fixed2_stop+mem_sim64")
-MEMORY_SEL_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_sim128"),
-                    ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop+mem_sim128", "fixed2_stop+mem_all"),
-                    ("fixed2_stop+mem_sim64", "fixed2_stop+mem_sim128"))
-# Generality checks (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18): the same memory arms with the Llama pair on math
-# (memory_llama) and with the Qwen pair on code (memory_code), each reading its corpus bundle made by
-# scripts/memory_corpus.py; and the retrieval baselines given the same memory as the method (related_mem).
-GEN_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64")
-GEN_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_all"),
-             ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop+mem_sim64", "fixed2_stop+mem_all"))
-RELATED_MEM_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64",
-                    "suffix_decoding", "suffix_decoding+mem_all", "rest", "rest+mem_all")
-RELATED_MEM_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop", "fixed2_stop+mem_sim64"),
-                     ("suffix_decoding", "suffix_decoding+mem_all"), ("rest", "rest+mem_all"),
-                     ("suffix_decoding", "fixed2_stop"), ("suffix_decoding+mem_all", "fixed2_stop+mem_all"),
-                     ("suffix_decoding+mem_all", "fixed2_stop+mem_sim64"), ("rest+mem_all", "fixed2_stop+mem_sim64"))
-# Unsupervised cluster memory (docs/MEMORY_E2E_PREDICTIONS.vi.md, P19-P25): the corpus split once into 2 clusters
-# of its prompts (TF-IDF + k-means, no labels), one prebuilt index per cluster, a prompt routed to its nearest
-# cluster; run on the three settings so far (Qwen math, Llama math, Qwen code) beside mem_all and mem_sim64.
-CLUSTER_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_sim64", "fixed2_stop+mem_cluster2")
-CLUSTER_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_all"),
-                 ("fixed2_stop", "fixed2_stop+mem_sim64"), ("fixed2_stop", "fixed2_stop+mem_cluster2"),
-                 ("fixed2_stop+mem_all", "fixed2_stop+mem_cluster2"),
-                 ("fixed2_stop+mem_sim64", "fixed2_stop+mem_cluster2"))
-CLUSTER_SUITES = ("cluster_qwen", "cluster_llama", "cluster_code")
-# Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
+DRAFTERS = {
+    "q05": ("Qwen/Qwen2.5-0.5B-Instruct", "cuda:0"),
+    "q15": ("Qwen/Qwen2.5-1.5B-Instruct", "cuda:0"),
+    "q3": ("Qwen/Qwen2.5-3B-Instruct", "cuda:1"),
+}
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
-MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES
-BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code")
-SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama"}
-SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code"}
-CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
-DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
-DRAFTER_SUITES = ("drafter", "drafter-main")
-SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": (MEMORY_ARMS, MEMORY_PAIRS),
-          "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS), "memory_llama": (GEN_ARMS, GEN_PAIRS),
-          "memory_code": (GEN_ARMS, GEN_PAIRS), "related_mem": (RELATED_MEM_ARMS, RELATED_MEM_PAIRS),
-          **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES},
-          **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES}}
-SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
-                "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
-                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG}
-PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
-                      "memory_llama": 100, "memory_code": 100, "related_mem": 100,
-                      **dict.fromkeys(CLUSTER_SUITES, 100)}
-# Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
-# (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
-GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
-               "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
-               "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18}
+CODE_CONFIG = ROOT / "configs/prompts/full_eval_code_200.json"
+DRAFTER_CONFIG = ROOT / "configs/prompts/drafter_swap_100.json"
+
+from suffix_lab.evaluation.suites import load_suites
+
+SUITE_SPECS = load_suites(ROOT / "configs/suites")
+SUITES = {name: (entry.arms, entry.pairs) for name, entry in SUITE_SPECS.items()}
+SUITE_CONFIG = {name: ROOT / entry.prompt_config for name, entry in SUITE_SPECS.items()}
+PROMPTS_PER_DOMAIN = {name: entry.prompts_per_domain for name, entry in SUITE_SPECS.items()}
+GPU0_LAYERS = {name: entry.gpu0_layers for name, entry in SUITE_SPECS.items()}
+SUITE_FAMILY = {name: entry.family for name, entry in SUITE_SPECS.items() if entry.family != "qwen"}
+SUITE_WORKLOAD = {name: entry.workload for name, entry in SUITE_SPECS.items() if entry.workload != "math"}
+MEMORY_SUITES = tuple(name for name, entry in SUITE_SPECS.items() if entry.memory)
+BUNDLE_SUITES = tuple(name for name, entry in SUITE_SPECS.items() if entry.requires_bundle)
+CLUSTER_SUITES = tuple(name for name in SUITES if name.startswith("cluster_"))
+DRAFTER_SUITES = tuple(name for name in SUITES if name.startswith("drafter"))
+ARMS, PAIRS = SUITES["main"]
+RELATED, RELATED_PAIRS = SUITES["related"]
+MEMORY_ARMS, MEMORY_PAIRS = SUITES["memory"]
+MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS = SUITES["memory_sel"]
+GEN_ARMS, GEN_PAIRS = SUITES["memory_llama"]
+RELATED_MEM_ARMS, RELATED_MEM_PAIRS = SUITES["related_mem"]
+CLUSTER_ARMS, CLUSTER_PAIRS = SUITES["cluster_qwen"]
+DRAFTER_ARMS, DRAFTER_PAIRS = SUITES["drafter"]
+SPECIAL = ARMS[:4]
+FRONTIER = ARMS[4:]
+DRAFTER_BASES = {
+    model: tuple(arm.split(":", 1)[1] for arm in DRAFTER_ARMS if arm.startswith(model + ":"))
+    for model in DRAFTERS
+}
+FULL_BASES = DRAFTER_BASES["q05"]
 
 
 def suite_family(suite):
-    return SUITE_FAMILY.get(suite, "qwen")
+    return SUITE_SPECS[suite].family
 
 
 def suite_workload(suite):
-    return SUITE_WORKLOAD.get(suite, "math")
+    return SUITE_SPECS[suite].workload
 
 
 def drafter_of(arm):
@@ -151,7 +100,7 @@ def drafter_of(arm):
 
 def register_drafter_arms():
     """Give every drafter-prefixed arm its own entry (and so its own handoff state) in the core."""
-    from frontier_e2e_core import ARMS as CORE, BASE as CORE_BASE
+    from suffix_lab.decoding.frontier import ARMS as CORE, BASE as CORE_BASE
     for d in DRAFTERS:
         for b in DRAFTER_BASES[d]:
             if b != CORE_BASE:
@@ -160,7 +109,7 @@ def register_drafter_arms():
 
 def register_memory_arms():
     """Give every memory arm its own core entry (and so its own stop/handoff state), same settings as its base."""
-    from frontier_e2e_core import ARMS as CORE
+    from suffix_lab.decoding.frontier import ARMS as CORE
     for arm in {a for suite in MEMORY_SUITES for a in SUITES[suite][0]}:
         base, mode = memory_base(arm)
         if mode and base in CORE:
@@ -373,7 +322,7 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
             for arm, run in row["runs"].items():
                 remember(banks[arm], prompt["prompt_tokens"], run["tokens"])
             if handoff is not None:
-                from frontier_e2e_core import Handoff
+                from suffix_lab.decoding.frontier import Handoff
                 for arm, saved_handoff in row.get("handoff", {}).items():
                     handoff[arm] = Handoff().load(saved_handoff)
             rows.append(row)
@@ -430,12 +379,12 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
     """One callable for every arm; all timings include prefill and are GPU-synchronised.
     `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm."""
     import torch
-    from benchmark_dllm_ar32 import CachedTarget
-    from benchmark_retrieval_alignment import rollout
-    from consensus_tree_core import sync
-    from frontier_e2e_core import Index, run
+    from suffix_lab.decoding.cached_target import CachedTarget
+    from suffix_lab.decoding.sequential import rollout
+    from suffix_lab.decoding.consensus import sync
+    from suffix_lab.decoding.frontier import Index, run
     from ouro_qwen import ouroboros_rollout
-    from related_baselines import hf_generate, target_only
+    from suffix_lab.baselines.related import hf_generate, target_only
 
     def target_ar(prompt, limit):
         sync()
@@ -479,7 +428,7 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
             return target_only(p, prompt, eos, limit, rest)
         drafter, base = drafter_of(arm)
         if drafter is not None:
-            from frontier_e2e_core import BASE as CORE_BASE
+            from suffix_lab.decoding.frontier import BASE as CORE_BASE
             register_drafter_arms()
             return run(drafters[drafter], p, list(prompt), bank, eos, limit, CORE_BASE if base == CORE_BASE else arm)
         return run(q, p, list(prompt), bank, eos, limit, arm)
@@ -507,7 +456,7 @@ def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
     if suite in DRAFTER_SUITES or (suite in MEMORY_SUITES and suite != "related_mem"):
         return RunState()
     from build_suffix_decoding import load as load_suffix
-    from related_baselines import SuffixProposer, TokenRecyclingProposer
+    from suffix_lab.baselines.related import SuffixProposer, TokenRecyclingProposer
     if suite == "related_mem":
         cache = load_suffix(suffix_build)
         return RunState(suffix=SuffixProposer(cache, seed_documents=seed_docs),
@@ -546,7 +495,7 @@ def seed_documents(data):
 def prepare_rest(out, tokenizer, revisions, memory_docs=None):
     """REST proposer over GSM8K/MATH train solutions; with `memory_docs`, a second proposer whose datastore also
     holds every memory-corpus document (prompt turn + output), REST's own datastore form."""
-    from related_baselines import RestDatastore, RestProposer, build_rest_tokens
+    from suffix_lab.baselines.related import RestDatastore, RestProposer, build_rest_tokens
 
     stream, sources = build_rest_tokens(tokenizer, revisions)
     start = perf_counter()
@@ -576,6 +525,7 @@ def main():
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
     parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--smoke-per-domain", type=int, choices=range(1, 6))
     parser.add_argument("--hours", type=float, default=11.0,
                         help="stop cleanly before starting a prompt after this many hours (Kaggle limit 12h)")
     parser.add_argument("--bundle", type=Path, help="corpus bundle (memory_corpus.zip) of memory_llama/memory_code")
@@ -598,11 +548,11 @@ def main():
     import transformers
     from huggingface_hub import snapshot_download
     from threadpoolctl import threadpool_limits
-    from benchmark_dllm_ar32 import decode_ar
-    from frontier_e2e_core import ADAEDL, ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
-    from frontier_e2e_core import Index
+    from suffix_lab.decoding.autoregressive import decode_ar
+    from suffix_lab.decoding.frontier import ADAEDL, ARMS as FRONTIER_ARMS, COST_PRIOR, DRAFT, EXTRA, HANDOFF, HAZARD_PRIOR, WIDTH
+    from suffix_lab.decoding.frontier import Index
     from ouro_qwen import LEVEL, WINDOW
-    from retrieval_ouro_report import paired
+    from suffix_lab.evaluation.paired import paired
     from suffix_lab.runtime import load_model, load_target, tokenizers
 
     if torch.cuda.device_count() != 2 or any("T4" not in torch.cuda.get_device_name(i) for i in (0, 1)):
@@ -627,6 +577,15 @@ def main():
     per_domain = PROMPTS_PER_DOMAIN[args.suite]
     if Counter(prompt["dataset"] for prompt in prompts) != {d: per_domain for d in domains}:
         raise ValueError(f"{args.suite} requires {per_domain} prompts per dataset")
+    if args.smoke_per_domain:
+        retained = Counter()
+        smoke_prompts = []
+        for prompt in prompts:
+            domain = prompt["dataset"]
+            if retained[domain] < args.smoke_per_domain:
+                smoke_prompts.append(prompt)
+                retained[domain] += 1
+        prompts = smoke_prompts
     drafters, drafter_info = {}, {}
     if args.suite in DRAFTER_SUITES:
         from transformers import AutoTokenizer
@@ -729,6 +688,8 @@ def main():
                | {info["model"]: info["revision"] for info in drafter_info.values()},
         placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
+    if args.smoke_per_domain:
+        manifest["smoke"] = True
     path = out/"manifest.json"
     if path.exists() and json.loads(path.read_bytes()) != manifest:
         raise ValueError("Output directory already contains a different experiment")
