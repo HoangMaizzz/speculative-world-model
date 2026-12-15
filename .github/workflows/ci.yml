@@ -3,7 +3,7 @@ name: CPU tests
 on:
   pull_request:
   push:
-    branches: [main, "refactor/**"]
+    branches: [main]
 
 permissions:
   contents: read
@@ -25,5 +25,6 @@ jobs:
           cache-dependency-path: requirements-kaggle.txt
       - run: python -m pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -r requirements-kaggle.txt pytest==8.4.2
+      - run: python -m pip install nanobind==2.9.2 cmake==3.31.6 ninja==1.11.1.4
       - run: python -m pip install --no-deps -e .
       - run: python -m pytest -q
