@@ -201,3 +201,39 @@ model, 2 cụm nhanh hơn cả kho có ý nghĩa thống kê (1,009× và 1,008�
 tài liệu khoảng 3%. P10 được vá: cách khai thác độ liên quan không có chi phí theo câu giữ đủ, thậm chí hơn, mức lợi của cả
 kho. Trên code, 2 cụm kém cả kho 0,9% đúng như dự đoán âm. Ba suite có 212 câu không khớp target, tất cả rẽ ở token có hai
 lựa chọn đầu cách nhau ≤ 0,031 logit.
+
+## Dự đoán cho suite `placement` (đăng ký 15/12/2026, trước khi chạy)
+
+Mục đích: lấy số của cùng một phiên GPU cho Hình 1 (ba chỗ đặt bộ nhớ) và phép phân rã so với Ouroboros, chốt claim bề
+rộng 32 gần tối ưu, và đo ô thứ tư của bảng 2×2 bộ nhớ × luật dừng. Qwen2.5-1.5B → 7B, 200 câu Main
+(`configs/full_eval_200.json`, cùng bộ câu với lần Main 15 cấu hình), T4×2, FP16, greedy, corpus ghim
+`data/memory_corpus_v1.jsonl.gz`.
+
+Chín arm, thứ tự xoay vòng theo câu như mọi suite: `target_ar`, `ouro4_hist`, `ouro16_hist` (Ouroboros γ=4 và γ=16, mỗi
+arm một pool cụm từ riêng giữ qua các câu), `fuse_only`, `fuse_only+mem_all`, `fuse_stop`, `fuse_stop+mem_all`,
+`fixed2_stop`, `fixed2_stop_w64` (method với 64 node mỗi lượt Q).
+
+Log thêm để replay được quyết định dừng: mỗi vòng của arm có luật dừng ghi đặc trưng hazard của từng token nháp
+(`hazard_x`); mỗi câu ghi top-8 id và log-prob của Q dọc output của target (`annotation.q_top8`, một forward Q sau các
+arm đã đo giờ, không tính vào thời gian).
+
+Số nền dùng để đặt dự đoán: lần Main (63350cc) có `fuse_only` 0,539 lượt Q và 0,094 lượt P mỗi token, 36,2 ms mỗi lượt
+Q; `ouro4_hist` 0,378 lượt Q, 0,178 lượt P, 51,6 ms mỗi lượt Q; `fixed2_stop` nhanh hơn `ouro4_hist` 1,51×. Lần
+Ouroboros 100 câu cũ: γ=16 0,590 lượt Q mỗi token, 52,5 ms mỗi lượt Q, so với cây W16 0,607 và 36,6 ms. Mô hình chi phí
+(0,043 ms mỗi node, mức bớt lượt Q từ replay) dự báo tối ưu bề rộng ở W48–W64, chỉ hơn W32 1,1–1,3%. Replay 2×2 dự báo
+`fuse_only+mem_all` khoảng 26,2 ms/token so với 28,4.
+
+| ID | Dự đoán | Tiêu chí đứng |
+|---|---|---|
+| P26 | Cùng độ dài nháp 16, mỗi lượt Q của Ouroboros đắt hơn | ms mỗi lượt Q của `ouro16_hist` ≥ 1,25 lần `fuse_only` |
+| P27 | Chênh lệch nằm ở chi phí mỗi lượt, không ở số lượt | lượt Q mỗi token của `ouro16_hist` bằng 0,90–1,25 lần `fuse_only` |
+| P28 | Nháp ngắn làm tốn lượt P | lượt P mỗi token của `ouro4_hist` ≥ 1,6 lần `fuse_only` |
+| P29 | Method nhanh hơn cả hai cấu hình Ouroboros | `fixed2_stop` so với từng arm Ouroboros: điểm ước lượng ≥ 1,40 và CI 95% > 1,30 |
+| P30 | W64 không đáng kể so với W32 | `fixed2_stop_w64` so với `fixed2_stop`: điểm ước lượng trong [0,985; 1,013] |
+| P31 | Cơ chế của P30 | W64 giảm lượt Q mỗi token 1–8% và làm mỗi lượt Q đắt thêm 0,5–3,0 ms |
+| P32 | Bộ nhớ khi không có luật dừng | `fuse_only+mem_all` so với `fuse_only`: CI 95% > 1, điểm ước lượng trong [1,05; 1,11]; lượt Q mỗi token giảm 10–15%; lượt P mỗi token lệch ≤ 1% |
+| P33 | Bộ nhớ × luật dừng là phân bổ lại, không cộng hưởng | lợi của bộ nhớ khi có dừng chia cho lợi khi không dừng trong [0,96; 1,04]; có dừng thì bộ nhớ bớt 0,5–5% lượt P mỗi token; `+mem_all` và W64 lệch ≤ 5 câu khớp target so với arm gốc |
+
+Report (`scripts/memory_e2e_report.py`) chấm tự động P26–P33 và in bảng phân rã ms drafter / ms target mỗi token cho
+từng arm. Thời gian dự kiến: khoảng 2 giờ cho 9 arm × 200 câu (ước từ tok/s của lần Main), cộng 15–20 phút tải model và
+dựng index, tức khoảng 2,5 giờ một phiên.

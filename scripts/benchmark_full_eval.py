@@ -109,9 +109,22 @@ CLUSTER_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_
                  ("fixed2_stop+mem_all", "fixed2_stop+mem_cluster2"),
                  ("fixed2_stop+mem_sim64", "fixed2_stop+mem_cluster2"))
 CLUSTER_SUITES = ("cluster_qwen", "cluster_llama", "cluster_code")
+# Placement suite (docs/MEMORY_E2E_PREDICTIONS.vi.md, P26-P33), Qwen math on the Main prompts, one session: memory
+# appended to the draft (Ouroboros gamma 4 and 16, phrase pools kept across prompts) against memory inside the
+# drafter's check (fuse_only and fixed2_stop), the 2x2 memory x stop rule (fuse_only / fuse_stop, with and without the
+# full corpus) and the width check (fixed2_stop with 64 nodes per Q forward). Rounds of the stop arms log the hazard
+# features of every drafted token, and every prompt logs Q's top-8 log-probabilities along P's greedy output (one
+# forward after the timed arms), so stop decisions can be replayed offline.
+PLACEMENT_ARMS = ("target_ar", "ouro4_hist", "ouro16_hist", "fuse_only", "fuse_only+mem_all", "fuse_stop",
+                  "fuse_stop+mem_all", "fixed2_stop", "fixed2_stop_w64")
+PLACEMENT_PAIRS = (("ouro4_hist", "fixed2_stop"), ("ouro16_hist", "fixed2_stop"), ("ouro4_hist", "fuse_only"),
+                   ("ouro16_hist", "fuse_only"), ("fuse_only", "fuse_only+mem_all"), ("fuse_stop", "fuse_stop+mem_all"),
+                   ("fuse_only", "fuse_stop"), ("fuse_only+mem_all", "fuse_stop+mem_all"),
+                   ("fuse_stop", "fixed2_stop"), ("fixed2_stop", "fixed2_stop_w64"))
+Q_TOP = 8
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
-MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES
+MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
 BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code")
 SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama"}
 SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code"}
@@ -122,18 +135,20 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "memory_sel": (MEMORY_SEL_ARMS, MEMORY_SEL_PAIRS), "memory_llama": (GEN_ARMS, GEN_PAIRS),
           "memory_code": (GEN_ARMS, GEN_PAIRS), "related_mem": (RELATED_MEM_ARMS, RELATED_MEM_PAIRS),
           **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES},
-          **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES}}
+          **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES},
+          "placement": (PLACEMENT_ARMS, PLACEMENT_PAIRS)}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
-                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG}
+                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
-                      **dict.fromkeys(CLUSTER_SUITES, 100)}
+                      **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
                "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
-               "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18}
+               "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18,
+               "placement": 18}
 
 
 def suite_family(suite):
@@ -192,13 +207,16 @@ class RunState:
     """Cross-prompt state of the methods that keep one: Ouroboros history pool, Token Recycling matrix,
     SuffixDecoding global tree (rebuilt by replaying earlier responses). Saved after every prompt."""
 
-    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None):
+    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None, ouro16=None):
         self.ouro, self.recycling, self.suffix, self.suffix_mem = ouro, recycling, suffix, suffix_mem
+        self.ouro16 = ouro16
 
     def dump(self):
         out = {}
         if self.ouro is not None:
             out["ouro"] = self.ouro.token_map
+        if self.ouro16 is not None:
+            out["ouro16"] = self.ouro16.token_map
         if self.recycling is not None:
             rows = np.flatnonzero(self.recycling.adj.any(1))
             out["recycling"] = (rows, self.recycling.adj[rows])
@@ -211,6 +229,8 @@ class RunState:
     def load(self, state):
         if self.ouro is not None:
             self.ouro.token_map = state["ouro"]
+        if self.ouro16 is not None:
+            self.ouro16.token_map = state["ouro16"]
         if self.recycling is not None:
             rows, values = state["recycling"]
             self.recycling.adj[rows] = values
@@ -264,6 +284,20 @@ def p_choice(p, prompt, reference, other, position):
                 top1_minus_top2=float(top.values[0] - top.values[1]),
                 reference_minus_other=float(logits[ref] - logits[alt]),
                 other_rank=int((logits > logits[alt]).sum()))
+
+
+def q_top(q, prompt, reference, k=Q_TOP):
+    """Q's top-k token ids and log-probabilities at every position of P's greedy output (teacher forcing on
+    prompt + output, one untimed forward): position t holds Q's choice for reference[t] given reference[:t]."""
+    import torch
+
+    if not reference:
+        return dict(ids=[], logprobs=[])
+    ids = torch.tensor([list(prompt) + list(reference[:-1])], device=q.device)
+    logits = q(ids, use_cache=False).logits[0, len(prompt) - 1:].float()
+    values, top = logits.topk(k, dim=-1)
+    logprobs = values - logits.logsumexp(dim=-1, keepdim=True)
+    return dict(ids=top.tolist(), logprobs=[[round(v, 3) for v in row] for row in logprobs.tolist()])
 
 
 def compare_to_reference(rows_runs, prompt, diagnose):
@@ -348,9 +382,10 @@ def restore(out, manifest, source):
 
 
 def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, diagnose=None,
-             deadline=None, clock=perf_counter):
+             deadline=None, clock=perf_counter, annotate=None):
     """Run or resume all prompts. `state` (RunState) holds cross-prompt method state; it is pickled
-    after every prompt together with the position it belongs to and restored on resume."""
+    after every prompt together with the position it belongs to and restored on resume. `annotate(prompt, runs)`,
+    when given, runs after the timed arms of a prompt and its result is stored in the row as `annotation`."""
     signature = sha256(canonical(manifest)).hexdigest()
     rows = []
     files = sorted((out/"rows").glob("*.json"))
@@ -408,6 +443,8 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
         exact, diff, mismatch = compare_to_reference(runs, prompt["prompt_tokens"], diagnose)
         row = dict(position=i, signature=signature, prompt=prompt["id"], dataset=prompt["dataset"], order=order,
                    runs=runs, exact=exact, first_difference=diff, mismatch=mismatch)
+        if annotate is not None:
+            row["annotation"] = annotate(prompt["prompt_tokens"], runs)
         if handoff:
             row["handoff"] = {arm: h.state() for arm, h in handoff.items()}
         if state is not None:
@@ -457,9 +494,10 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
             return target_ar(prompt, limit)
         if arm == "vanilla_sd":
             return rollout(q, p, list(prompt), eos, limit, "A", Index(), None)
-        if arm in ("ouro4_reset", "ouro4_hist"):
-            res = ouroboros_rollout(q, p, list(prompt), eos, limit, 4,
-                                    shared_bank=state.ouro if arm == "ouro4_hist" else None)
+        if arm in ("ouro4_reset", "ouro4_hist", "ouro16_hist"):
+            gamma = 16 if arm == "ouro16_hist" else 4
+            pool = {"ouro4_hist": state.ouro, "ouro16_hist": state.ouro16}.get(arm)
+            res = ouroboros_rollout(q, p, list(prompt), eos, limit, gamma, shared_bank=pool)
             counts = dict(res["counts"])
             counts.update(rounds=counts.get("verify_rounds", 0), accepted=counts.get("accept", 0))
             return dict(tokens=res["token_ids"], counts=counts, rounds=res["rounds"])
@@ -504,6 +542,8 @@ def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
 
     if suite == "main":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
+    if suite == "placement":
+        return RunState(ouro=CacheEngine(LEVEL, WINDOW), ouro16=CacheEngine(LEVEL, WINDOW))
     if suite in DRAFTER_SUITES or (suite in MEMORY_SUITES and suite != "related_mem"):
         return RunState()
     from build_suffix_decoding import load as load_suffix
@@ -694,6 +734,15 @@ def main():
                                                        if args.suite != "memory" else "; index rebuilt per prompt"),
                                common_tokens_sha256=sha256(json.dumps(sorted(common)).encode()).hexdigest(),
                                predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md")
+    if args.suite == "placement":
+        import frontier_e2e_core
+        frontier_e2e_core.LOG_HAZARD = True
+        extra["logging"] = dict(
+            hazard_x="rounds of the stop arms: per drafted token (log p of the token, top-1 minus top-2 log-prob, "
+                     "entropy over the top 8), the handoff's own features, rounded to 4 decimals",
+            q_top8=f"row annotation: Q's top-{Q_TOP} ids and log-probs (3 decimals) at every position of target_ar's "
+                   "output, one teacher-forced Q forward after the timed arms of the prompt",
+            predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md, P26-P33")
     clusters = {}
     for arm in arms:
         mode = memory_base(arm)[1]
@@ -719,7 +768,9 @@ def main():
         baselines=dict(target_ar="greedy P with KV cache, one token per call",
                        vanilla_sd="Q drafts 16 tokens one per call, P verifies the chain (rollout arm A)",
                        ouro4_reset=dict(gamma=4, level=LEVEL, window=WINDOW, pool="reset per prompt"),
-                       ouro4_hist=dict(gamma=4, level=LEVEL, window=WINDOW, pool="kept across prompts"), **extra),
+                       ouro4_hist=dict(gamma=4, level=LEVEL, window=WINDOW, pool="kept across prompts"),
+                       **({"ouro16_hist": dict(gamma=16, level=LEVEL, window=WINDOW, pool="kept across prompts, its own")}
+                          if "ouro16_hist" in arms else {}), **extra),
         tuning="hazard prior, static tau 0.55 and confidence tau 0.5 chosen on the earlier 100-prompt trace set",
         max_new=args.max_new, draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
         hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=bundle_sha if bundle else DATA_SHA256,
@@ -774,9 +825,13 @@ def main():
                     bank.hits(key)
             return bank
 
+        annotate = None
+        if args.suite == "placement":
+            def annotate(prompt, runs):
+                return dict(q_top8=q_top(q, prompt, runs[REFERENCE]["tokens"]))
         rows, finished = evaluate(out, manifest, {arm: make_bank(arm) for arm in arms}, infer, paired,
                                   handoff=HANDOFF, state=state, diagnose=diagnose,
-                                  deadline=started + 3600*args.hours)
+                                  deadline=started + 3600*args.hours, annotate=annotate)
     print(f"{'Completed' if finished else 'Paused after'} {len(rows)} prompts. Results at {out/ARCHIVE}", flush=True)
     if not finished:
         sys.exit(3)

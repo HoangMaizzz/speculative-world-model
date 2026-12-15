@@ -9,6 +9,8 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   qwen_cluster  E2E suite cluster_qwen (P19-P25): cluster memory, Qwen pair on math, pinned corpus
   code_cluster  E2E suite cluster_code: the same on code, with the finished code bundle
   llama_cluster E2E suite cluster_llama: the same with the Llama pair on math, with the finished Llama bundle
+  placement     E2E suite placement (P26-P33): Ouroboros gamma 4/16 against the in-drafter tree, memory x stop 2x2,
+                width 64; Qwen pair on math, pinned corpus, no bundle (group P)
 Group K = the three cluster stages. They read the bundles of the earlier sessions from --bundles (any folder below
 it holding memory_corpus.zip, told apart by the family and workload in each manifest), or from this output's own
 corpus stages.
@@ -37,13 +39,14 @@ from time import perf_counter
 from zipfile import ZipFile
 
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
-         "qwen_cluster", "code_cluster", "llama_cluster")
+         "qwen_cluster", "code_cluster", "llama_cluster", "placement")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
-          "K": ("qwen_cluster", "code_cluster", "llama_cluster")}
+          "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",)}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
-        "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None)}
+        "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None),
+        "placement": ("placement", None)}
 # Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
 BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus")}
 GATED = ("llama_corpus", "llama_memory", "llama_cluster")

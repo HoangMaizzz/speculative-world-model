@@ -20,6 +20,9 @@ def arm_stats(rows, arm):
     return dict(tok_per_s=round(1000 * tokens / c("wall_ms"), 2), tokens=tokens, wall_s=round(c("wall_ms") / 1000, 1),
                 q_calls=c("draft_forwards"), p_calls=c("rounds"),
                 q_calls_per_token=round(c("draft_forwards") / tokens, 4), p_calls_per_token=round(c("rounds") / tokens, 4),
+                ms_per_q_call=round(c("draft_ms") / c("draft_forwards"), 2) if c("draft_forwards") else 0.,
+                draft_ms_per_token=round(c("draft_ms") / tokens, 2), verify_ms_per_token=round(c("verify_ms") / tokens, 2),
+                wall_ms_per_token=round(c("wall_ms") / tokens, 2),
                 select_ms_per_prompt=round(c("memory_select_ms") / len(rows), 1),
                 index_update_ms_per_prompt=round(c("index_update_ms") / len(rows), 1),
                 exact_vs_target=sum(bool(r["exact"][arm]) for r in rows), n=len(rows))
@@ -165,6 +168,58 @@ def predictions_cluster(rows, stats, suite):
         p25]
 
 
+def predictions_placement(rows, stats):
+    """P26-P33 (suite placement), docs/MEMORY_E2E_PREDICTIONS.vi.md: where memory sits (Ouroboros against the in-drafter
+    tree), the 2x2 memory x stop rule, and the width check."""
+    s = lambda b, a: ratio_ci(rows, b, a)  # noqa: E731
+    t = lambda a, k: stats[a][k]  # noqa: E731
+    f, fm, st, stm, m, w = ("fuse_only", "fuse_only+mem_all", "fuse_stop", "fuse_stop+mem_all", "fixed2_stop",
+                            "fixed2_stop_w64")
+    ms16 = t("ouro16_hist", "ms_per_q_call") / t(f, "ms_per_q_call")
+    q16 = t("ouro16_hist", "q_calls_per_token") / t(f, "q_calls_per_token")
+    p4 = t("ouro4_hist", "p_calls_per_token") / t(f, "p_calls_per_token")
+    v4, v16 = s("ouro4_hist", m), s("ouro16_hist", m)
+    width = s(m, w)
+    q_w = 1 - t(w, "q_calls_per_token") / t(m, "q_calls_per_token")
+    ms_w = t(w, "ms_per_q_call") - t(m, "ms_per_q_call")
+    mem_free, mem_stop = s(f, fm), s(st, stm)
+    q_free = 1 - t(fm, "q_calls_per_token") / t(f, "q_calls_per_token")
+    p_free = t(fm, "p_calls_per_token") / t(f, "p_calls_per_token") - 1
+    p_stop = 1 - t(stm, "p_calls_per_token") / t(st, "p_calls_per_token")
+    ratio = mem_stop["speedup"] / mem_free["speedup"]
+    exact = {a: stats[a]["exact_vs_target"] for a in stats}
+    paired_arms = ((fm, f), (stm, st), (w, m))
+    return [
+        check("P26", "Cùng độ dài nháp 16: mỗi lượt Q của ouro16_hist tốn ≥ 1,25 lần fuse_only (lần cũ 52,5 so với "
+              "36,6 ms, 1,43×)", ms16 >= 1.25,
+              f"{t('ouro16_hist', 'ms_per_q_call')} so với {t(f, 'ms_per_q_call')} ms ({ms16:.2f}×)"),
+        check("P27", "Cùng độ dài nháp 16: số lượt Q mỗi token của ouro16_hist bằng 0,90–1,25 lần fuse_only (chênh "
+              "nằm ở chi phí mỗi lượt, không ở số lượt)", 0.90 <= q16 <= 1.25,
+              f"{t('ouro16_hist', 'q_calls_per_token')} so với {t(f, 'q_calls_per_token')} ({q16:.2f}×)"),
+        check("P28", "Nháp ngắn: ouro4_hist dùng ≥ 1,6 lần số lượt P mỗi token của fuse_only (Main: 0,178 so với 0,094)",
+              p4 >= 1.6, f"{t('ouro4_hist', 'p_calls_per_token')} so với {t(f, 'p_calls_per_token')} ({p4:.2f}×)"),
+        check("P29", "fixed2_stop nhanh hơn cả ouro4_hist và ouro16_hist: điểm ước lượng ≥ 1,40 và CI 95% > 1,30 "
+              "(Main: 1,51× so với ouro4_hist)",
+              all(c["speedup"] >= 1.40 and c["ci95"][0] > 1.30 for c in (v4, v16)),
+              f"so với ouro4_hist {fmt_ci(v4)}; so với ouro16_hist {fmt_ci(v16)}"),
+        check("P30", "Bề rộng: fixed2_stop_w64 so với fixed2_stop có điểm ước lượng trong [0,985; 1,013] (mô hình chi phí "
+              "dự báo tối ưu ở W48–W64, chỉ hơn W32 1,1–1,3%)", 0.985 <= width["speedup"] <= 1.013, fmt_ci(width)),
+        check("P31", "Bề rộng: W64 giảm lượt Q mỗi token 1–8% và làm mỗi lượt Q đắt thêm 0,5–3,0 ms so với W32",
+              0.01 <= q_w <= 0.08 and 0.5 <= ms_w <= 3.0, f"giảm Q {100 * q_w:.1f}%; +{ms_w:.2f} ms/lượt Q"),
+        check("P32", "Không luật dừng: fuse_only+mem_all nhanh hơn fuse_only, CI 95% > 1, điểm ước lượng trong [1,05; "
+              "1,11]; lượt Q mỗi token giảm 10–15% (replay 12,3%); lượt P mỗi token lệch ≤ 1%",
+              mem_free["ci95"][0] > 1 and 1.05 <= mem_free["speedup"] <= 1.11 and 0.10 <= q_free <= 0.15
+              and abs(p_free) <= 0.01,
+              f"{fmt_ci(mem_free)}; giảm Q {100 * q_free:.1f}%; lượt P {100 * p_free:+.2f}%"),
+        check("P33", "Bộ nhớ × luật dừng là phân bổ lại, không cộng hưởng: lợi của bộ nhớ khi có dừng chia cho lợi khi "
+              "không dừng nằm trong [0,96; 1,04], và có dừng thì bộ nhớ bớt 0,5–5% lượt P mỗi token (lần trước 2,2%); "
+              "các arm bộ nhớ và W64 lệch ≤ 5 câu khớp target so với arm gốc",
+              0.96 <= ratio <= 1.04 and 0.005 <= p_stop <= 0.05
+              and all(abs(exact[a] - exact[b]) <= 5 for a, b in paired_arms),
+              f"tỉ số {ratio:.3f} ({fmt_ci(mem_stop)} / {fmt_ci(mem_free)}); bớt P {100 * p_stop:.1f}%; khớp {exact}"),
+    ]
+
+
 def build(path):
     manifest, rows = load(path)
     arms = manifest["arms"]
@@ -181,7 +236,8 @@ def build(path):
     judges = {"memory_sel": predictions_sel, "memory_llama": lambda r, t: predictions_gen(r, t, "memory_llama"),
               "memory_code": lambda r, t: predictions_gen(r, t, "memory_code"), "related_mem": predictions_related,
               **{c: (lambda r, t, c=c: predictions_cluster(r, t, c)) for c in ("cluster_qwen", "cluster_llama",
-                                                                                "cluster_code")}}
+                                                                                "cluster_code")},
+              "placement": predictions_placement}
     judge = judges.get(suite, predictions)
     result["predictions"] = judge(rows, stats) if len(rows) == len(manifest["prompts"]) else []
     md = [f"# E2E bộ nhớ online: {len(rows)}/{len(manifest['prompts'])} câu (revision {manifest['revision'][:10]})", "",
@@ -201,6 +257,14 @@ def build(path):
         cells = [fmt_ci(result["groups"][d]["contrasts"][f"{a}_vs_{b}"]) if d in result["groups"] else "—" for d in domains]
         md.append(f"| {a} vs {b} | {fmt_ci(c)} | [{c['ci95_block'][0]:.3f}; {c['ci95_block'][1]:.3f}] | "
                   + " | ".join(cells) + " |")
+    if suite == "placement":
+        md += ["", "## Phân rã theo lượt gọi", "",
+               "| Cấu hình | ms/token | ms drafter/token | ms target/token | Lượt Q/token | ms/lượt Q | Lượt P/token |",
+               "|---|---|---|---|---|---|---|"]
+        for a in arms:
+            t = stats[a]
+            md.append(f"| {a} | {t['wall_ms_per_token']} | {t['draft_ms_per_token']} | {t['verify_ms_per_token']} | "
+                      f"{t['q_calls_per_token']} | {t['ms_per_q_call']} | {t['p_calls_per_token']} |")
     if result["predictions"]:
         md += ["", "## Dự đoán đăng ký trước", "", "| ID | Dự đoán | Quan sát | Đứng |", "|---|---|---|---|"]
         md += [f"| {p['id']} | {p['prediction']} | {p['observed']} | {'có' if p['held'] else 'không'} |"

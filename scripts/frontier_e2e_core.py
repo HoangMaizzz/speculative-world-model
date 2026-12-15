@@ -36,6 +36,7 @@ class Arm:
     lane_within_width: bool = False
     draft_limit: int = DRAFT
     stop_tau: float = .5  # "static": stop when S < tau (frozen hazard); "qconf": stop when prod p_top1 < tau
+    width: int = WIDTH    # retrieval nodes packed into one Q forward (main tree + hedge lanes)
 
 
 ARMS = {
@@ -67,7 +68,12 @@ ARMS = {
     "fixed2_stop": Arm(routing="fixed2", stop="cost"),
     "fixed2_qconf": Arm(routing="fixed2", stop="qconf", stop_tau=.5),
     "fuse_adaedl": Arm(routing="fuse", stop="adaedl"),
+    # Width check of the placement suite: the method with 64 nodes per Q forward instead of 32.
+    "fixed2_stop_w64": Arm(routing="fixed2", stop="cost", width=64),
 }
+# When True, every round of an arm with a stop rule also records the hazard features (log p of the drafted token,
+# top-1 minus top-2 log-prob, top-8 entropy) of each drafted token, so the stop decisions can be replayed offline.
+LOG_HAZARD = False
 DEFAULT = tuple(ARMS)
 BUDGET_PRESET = (BASE, "fuse_only", "roots", "fixed2", "budgeted", "q_top4", "top4_budgeted")
 CALL_BOUND_PRESET = (BASE, "fuse_only", "fuse_stop", "top4_budgeted", "top4_budgeted_stop",
@@ -323,7 +329,7 @@ def reuse_branches(draft, alternatives, known, horizon, eos):
 
 
 def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy, counts,
-                handoff=None, lane_policy=None, states=None, lane_within_width=False):
+                handoff=None, lane_policy=None, states=None, lane_within_width=False, width=WIDTH):
     base = cache.get_seq_length()
     trunk = prefix[base:]
     assert trunk
@@ -362,7 +368,7 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
                 subtrees.append(lane_policy.build((prefix + draft[:j] + cont)[-8:], sources, depth,
                                                  len(prefix) + j + len(cont) - 1, Counter()))
         lane_nodes = sum(map(len, subtrees))
-        main_budget = WIDTH - len(lanes) - (lane_nodes if lane_within_width else 0)
+        main_budget = width - len(lanes) - (lane_nodes if lane_within_width else 0)
         assert main_budget >= 0
         paths = sorted(ranked[:main_budget], key=lambda p: (len(p), p))
         root = draft[-1:] if delayed and start else trunk
@@ -506,7 +512,7 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
     """state_log: optional list; when given, each round appends the drafter's final hidden states
     (one fp16 row per draft token) so the state-keyed lookahead memory can be replayed offline."""
     cfg = ARMS[name]
-    policy = TreePolicy(TREE_ARMS[BASE])
+    policy = TreePolicy(TREE_ARMS[BASE] if cfg.width == WIDTH else replace(TREE_ARMS[BASE], width=cfg.width))
     if name == BASE:
         assert state_log is None, "state logging needs the frontier drafting path"
         return original_run(q, p, list(prompt), corpus, eos, limit, "base", tree_width=WIDTH, policy=policy)
@@ -539,7 +545,8 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         packets_before = counts["draft_forwards"]
         draft, branches, probs, commit = draft_round(q, cache, prefix, min(cfg.draft_limit, remaining), eos,
                                                      sources, cfg.feedback, cfg.routing, policy, counts,
-                                                     handoff, lane_policy, packet_states, cfg.lane_within_width)
+                                                     handoff, lane_policy, packet_states, cfg.lane_within_width,
+                                                     cfg.width)
         sync()
         drafted = perf_counter()
         emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
@@ -580,6 +587,8 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted,
                            main_accepted=common, branches=sorted(branches),
                            q_packets=counts["draft_forwards"]-packets_before))
+        if LOG_HAZARD and handoff is not None:
+            rounds[-1]["hazard_x"] = [[round(v, 4) for v in x] for x in handoff.features]
         tick = perf_counter()
         counts["maintenance_ms"] += (tick-verified)*1000
     sync()
