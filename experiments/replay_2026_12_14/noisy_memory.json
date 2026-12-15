@@ -1,0 +1,90 @@
+{
+ "prompts": 200,
+ "tokens": 47902,
+ "none": {
+  "w32_q_packets": 16441,
+  "w32_q_vs_clean_pct": 0.0,
+  "w32_q_saving_vs_no_corpus_pct": 10.38,
+  "as_drafter_w1": {
+   "p_calls": 23171,
+   "p_calls_per_token": 0.4837,
+   "accepted_per_call": 1.0709
+  },
+  "as_drafter_w4": {
+   "p_calls": 20579,
+   "p_calls_per_token": 0.4296,
+   "accepted_per_call": 1.3328
+  }
+ },
+ "offdomain": {
+  "w32_q_packets": 16587,
+  "w32_q_vs_clean_pct": 0.89,
+  "w32_q_saving_vs_no_corpus_pct": 9.59,
+  "as_drafter_w1": {
+   "p_calls": 23233,
+   "p_calls_per_token": 0.485,
+   "accepted_per_call": 1.0654
+  },
+  "as_drafter_w4": {
+   "p_calls": 20635,
+   "p_calls_per_token": 0.4308,
+   "accepted_per_call": 1.3265
+  }
+ },
+ "corrupt10": {
+  "w32_q_packets": 16664,
+  "w32_q_vs_clean_pct": 1.36,
+  "w32_q_saving_vs_no_corpus_pct": 9.17,
+  "as_drafter_w1": {
+   "p_calls": 23153,
+   "p_calls_per_token": 0.4833,
+   "accepted_per_call": 1.0725
+  },
+  "as_drafter_w4": {
+   "p_calls": 20626,
+   "p_calls_per_token": 0.4306,
+   "accepted_per_call": 1.3275
+  }
+ },
+ "corrupt30": {
+  "w32_q_packets": 16666,
+  "w32_q_vs_clean_pct": 1.37,
+  "w32_q_saving_vs_no_corpus_pct": 9.16,
+  "as_drafter_w1": {
+   "p_calls": 23213,
+   "p_calls_per_token": 0.4846,
+   "accepted_per_call": 1.0672
+  },
+  "as_drafter_w4": {
+   "p_calls": 20635,
+   "p_calls_per_token": 0.4308,
+   "accepted_per_call": 1.3265
+  }
+ },
+ "random": {
+  "w32_q_packets": 16440,
+  "w32_q_vs_clean_pct": -0.01,
+  "w32_q_saving_vs_no_corpus_pct": 10.39,
+  "as_drafter_w1": {
+   "p_calls": 23171,
+   "p_calls_per_token": 0.4837,
+   "accepted_per_call": 1.0709
+  },
+  "as_drafter_w4": {
+   "p_calls": 20581,
+   "p_calls_per_token": 0.4296,
+   "accepted_per_call": 1.3326
+  }
+ },
+ "no_corpus_w32_q_packets": 18346,
+ "no_corpus_as_drafter_w1": {
+  "p_calls": 24551,
+  "p_calls_per_token": 0.5125,
+  "accepted_per_call": 0.9545
+ },
+ "no_corpus_as_drafter_w4": {
+  "p_calls": 22026,
+  "p_calls_per_token": 0.4598,
+  "accepted_per_call": 1.1796
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "prompts": 200,
+ "tokens": 47902,
+ "none": {
+  "w32_q_packets": 16441,
+  "w32_q_vs_clean_pct": 0.0,
+  "w32_q_saving_vs_no_corpus_pct": 10.38,
+  "as_drafter_w1": {
+   "p_calls": 23171,
+   "p_calls_per_token": 0.4837,
+   "accepted_per_call": 1.0709
+  },
+  "as_drafter_w4": {
+   "p_calls": 20579,
+   "p_calls_per_token": 0.4296,
+   "accepted_per_call": 1.3328
+  }
+ },
+ "corrupt30x3": {
+  "w32_q_packets": 16903,
+  "w32_q_vs_clean_pct": 2.81,
+  "w32_q_saving_vs_no_corpus_pct": 7.87,
+  "as_drafter_w1": {
+   "p_calls": 23238,
+   "p_calls_per_token": 0.4851,
+   "accepted_per_call": 1.0649
+  },
+  "as_drafter_w4": {
+   "p_calls": 20667,
+   "p_calls_per_token": 0.4314,
+   "accepted_per_call": 1.3229
+  }
+ },
+ "no_corpus_w32_q_packets": 18346,
+ "no_corpus_as_drafter_w1": {
+  "p_calls": 24551,
+  "p_calls_per_token": 0.5125,
+  "accepted_per_call": 0.9545
+ },
+ "no_corpus_as_drafter_w4": {
+  "p_calls": 22026,
+  "p_calls_per_token": 0.4598,
+  "accepted_per_call": 1.1796
+ }
+}

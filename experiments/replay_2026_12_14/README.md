@@ -20,3 +20,6 @@ Kết quả chính (% lượt Q bớt đi, dự báo từ log `fixed2_stop`): to
 - `near_duplicates.py`, `near_duplicate_effect.py`: câu đánh giá gần trùng corpus (cosine TF-IDF, 8-gram output) và lợi
   của bộ nhớ khi bỏ chúng.
 - `mixed_stream.py`: luồng 400 câu Qwen xen kẽ toán + code, kho 6.000 output; cả kho, định tuyến biết miền, 2/4 cụm.
+- `noisy_memory.py`: cùng bộ nhớ đặt trong drafter (W32, replay lượt Q) và thay drafter (mô phỏng chính xác cho greedy,
+  đếm lượt P), kho sạch cộng nhiễu (code lạc đề, hỏng 10%/30%, ngẫu nhiên; thêm `majority`: 3 bản hỏng 30% mỗi tài liệu).
+  Kết quả: cả hai gần như miễn nhiễm; W32 tốn thêm ≤ 2,8% lượt Q, bản thay drafter mất ≤ 0,7% acceptance.
