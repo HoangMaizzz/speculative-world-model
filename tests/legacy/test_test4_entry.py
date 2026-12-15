@@ -18,7 +18,7 @@ class Test4EntryTests(unittest.TestCase):
         self.assertEqual(["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"], [source])
         self.assertIn(source, (ROOT/"docs/KAGGLE_TEST4.md").read_text(encoding="utf-8"))
         compile(source, "test4-cell", "exec")
-        actual = hashlib.sha256((ROOT/"scripts/kaggle_test4_cell.py").read_text(encoding="utf-8").encode()).hexdigest()
+        actual = hashlib.sha256((ROOT/"legacy/scripts/kaggle_test4_cell.py").read_text(encoding="utf-8").encode()).hexdigest()
         self.assertEqual(actual, b["LAUNCHER_SHA256"])
         self.assertNotEqual(b["REVISION"], "0"*40)
         self.assertEqual(len(b["REVISION"]), 40)

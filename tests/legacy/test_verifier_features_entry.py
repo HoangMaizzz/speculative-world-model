@@ -27,7 +27,7 @@ class FeatureEntryTests(unittest.TestCase):
             self.assertIn('REVISION = "'+'a'*40+'"', cell)
 
     def test_launcher_uses_pinned_installer_and_full_collector(self):
-        text = (ROOT/"scripts/kaggle_verifier_features_cell.py").read_text()
+        text = (ROOT/"legacy/scripts/kaggle_verifier_features_cell.py").read_text()
         ast.parse(text)
         self.assertIn('"--detach", revision', text)
         self.assertIn('suffix_lab.verifier_features.run_collection', text)

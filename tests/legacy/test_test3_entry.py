@@ -18,7 +18,7 @@ class Test3EntryTests(unittest.TestCase):
         self.assertEqual(["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"], [source])
         self.assertIn(source, (ROOT/"docs/KAGGLE_TEST3.md").read_text(encoding="utf-8"))
         compile(source, "test3-cell", "exec")
-        actual = hashlib.sha256((ROOT/"scripts/kaggle_test3_cell.py").read_text(encoding="utf-8").encode()).hexdigest()
+        actual = hashlib.sha256((ROOT/"legacy/scripts/kaggle_test3_cell.py").read_text(encoding="utf-8").encode()).hexdigest()
         self.assertEqual(actual, b["LAUNCHER_SHA256"])
 
     def test_cell_is_independent_and_passes_test3_input_and_immutable_revision(self):
