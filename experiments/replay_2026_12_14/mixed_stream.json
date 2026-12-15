@@ -1,0 +1,38 @@
+{
+ "n": 400,
+ "none": 35523,
+ "mem_all": 9.9,
+ "oracle_domain": 10.57,
+ "cluster2": 10.56,
+ "cluster2_by_dataset": [
+  {
+   "self_oss": 2502,
+   "mbpp": 474
+  },
+  {
+   "gsm8k_train": 1500,
+   "math_train": 1500,
+   "self_oss": 24
+  }
+ ],
+ "cluster4": 10.31,
+ "cluster4_by_dataset": [
+  {
+   "math_train": 1,
+   "self_oss": 628,
+   "mbpp": 474
+  },
+  {
+   "math_train": 1119,
+   "self_oss": 16
+  },
+  {
+   "self_oss": 1869
+  },
+  {
+   "gsm8k_train": 1500,
+   "math_train": 380,
+   "self_oss": 13
+  }
+ ]
+}

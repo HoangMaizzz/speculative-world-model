@@ -1,0 +1,66 @@
+{
+ "humaneval": {
+  "n": 100,
+  "cos_median": 0.344,
+  "cos_p95": 0.472,
+  "cos_ge_0_9": 0,
+  "cos_ge_0_8": 0,
+  "out8_median": 0.028,
+  "out8_ge_0_5": 0,
+  "top": [
+   {
+    "domain": "humaneval",
+    "prompt": "",
+    "max_cos": 0.49760500876336616,
+    "nearest": "self_oss:131674",
+    "out8": 0.05220883534136546
+   },
+   {
+    "domain": "humaneval",
+    "prompt": "",
+    "max_cos": 0.488739757048573,
+    "nearest": "mbpp_train:626",
+    "out8": 0.08333333333333333
+   },
+   {
+    "domain": "humaneval",
+    "prompt": "",
+    "max_cos": 0.4844405309324059,
+    "nearest": "mbpp_train:626",
+    "out8": 0.01606425702811245
+   }
+  ]
+ },
+ "mbpp": {
+  "n": 100,
+  "cos_median": 0.594,
+  "cos_p95": 0.877,
+  "cos_ge_0_9": 4,
+  "cos_ge_0_8": 17,
+  "out8_median": 0.068,
+  "out8_ge_0_5": 2,
+  "top": [
+   {
+    "domain": "mbpp",
+    "prompt": "",
+    "max_cos": 0.9648064969035788,
+    "nearest": "mbpp_train:820",
+    "out8": 0.0787037037037037
+   },
+   {
+    "domain": "mbpp",
+    "prompt": "",
+    "max_cos": 0.943613644285659,
+    "nearest": "mbpp_validation:574",
+    "out8": 0.1148936170212766
+   },
+   {
+    "domain": "mbpp",
+    "prompt": "",
+    "max_cos": 0.903487576998687,
+    "nearest": "mbpp_train:636",
+    "out8": 0.08835341365461848
+   }
+  ]
+ }
+}

@@ -12,3 +12,11 @@ Script chạy replay chính xác (scripts/memory_replay.py) trên log `fixed2_st
 
 Kết quả chính (% lượt Q bớt đi, dự báo từ log `fixed2_stop`): toán trên Qwen và Llama, corpus khác miền cho gần 0,
 `sim512` và 2 cụm bằng hoặc hơn cả kho; code, cả kho tốt nhất. Log của chính arm khớp GPU trong 0,5% ở cả ba suite.
+
+## Kiểm tra theo feedback 15/12
+
+- `continuation_relevance.py`: độ giống prompt, độ phủ continuation (4-gram, có/không ở hạng 1), độ mơ hồ và số lượt Q
+  tiết kiệm theo từng câu, với bốn kho tĩnh (không, MATH, GSM8K, cả hai) trên Qwen toán.
+- `near_duplicates.py`, `near_duplicate_effect.py`: câu đánh giá gần trùng corpus (cosine TF-IDF, 8-gram output) và lợi
+  của bộ nhớ khi bỏ chúng.
+- `mixed_stream.py`: luồng 400 câu Qwen xen kẽ toán + code, kho 6.000 output; cả kho, định tuyến biết miền, 2/4 cụm.

@@ -1,0 +1,66 @@
+{
+ "gsm8k": {
+  "n": 100,
+  "cos_median": 0.364,
+  "cos_p95": 0.54,
+  "cos_ge_0_9": 0,
+  "cos_ge_0_8": 0,
+  "out8_median": 0.043,
+  "out8_ge_0_5": 0,
+  "top": [
+   {
+    "domain": "gsm8k",
+    "prompt": "",
+    "max_cos": 0.6447342255135164,
+    "nearest": "gsm8k_train:6634",
+    "out8": 0.14457831325301204
+   },
+   {
+    "domain": "gsm8k",
+    "prompt": "",
+    "max_cos": 0.621126262150357,
+    "nearest": "gsm8k_train:7349",
+    "out8": 0.03167420814479638
+   },
+   {
+    "domain": "gsm8k",
+    "prompt": "",
+    "max_cos": 0.5578916837103539,
+    "nearest": "gsm8k_train:2521",
+    "out8": 0.06422018348623854
+   }
+  ]
+ },
+ "math500": {
+  "n": 100,
+  "cos_median": 0.593,
+  "cos_p95": 0.86,
+  "cos_ge_0_9": 2,
+  "cos_ge_0_8": 13,
+  "out8_median": 0.048,
+  "out8_ge_0_5": 1,
+  "top": [
+   {
+    "domain": "math500",
+    "prompt": "",
+    "max_cos": 0.9572313081182264,
+    "nearest": "math_train:prealgebra:221",
+    "out8": 0.07589285714285714
+   },
+   {
+    "domain": "math500",
+    "prompt": "",
+    "max_cos": 0.9268880009549159,
+    "nearest": "math_train:counting_and_probability:246",
+    "out8": 0.03614457831325301
+   },
+   {
+    "domain": "math500",
+    "prompt": "",
+    "max_cos": 0.8918529488133787,
+    "nearest": "math_train:precalculus:510",
+    "out8": 0.13253012048192772
+   }
+  ]
+ }
+}
