@@ -193,7 +193,9 @@ def main():
     args = parser.parse_args()
     result, md = build(args.results)
     args.output.mkdir(parents=True, exist_ok=True)
-    (args.output/"memory_e2e_analysis.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    (args.output/"memory_e2e_analysis.json").write_text(
+        json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
     (args.output/"MEMORY_E2E_REPORT.md").write_text(md, encoding="utf-8")
     with ZipFile(args.output/"memory_e2e_analysis.zip", "w", ZIP_DEFLATED) as z:
         z.write(args.output/"memory_e2e_analysis.json", "memory_e2e_analysis.json")
