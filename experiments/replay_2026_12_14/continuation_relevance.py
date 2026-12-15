@@ -81,18 +81,23 @@ def spearman(a, b):
 
 def main():
     src = sys.argv[1]
-    seeds = mr.seed_documents(sys.argv[2] if len(sys.argv) > 2 else SEEDS)
+    if len(sys.argv) > 2 and sys.argv[2].endswith(".zip") and "memory_corpus" in sys.argv[2]:
+        _, data_b, corpus, _ = mb.load_bundle(sys.argv[2])
+        seeds = [r["token_ids"] for r in data_b["corpus"]]
+    else:
+        seeds = mr.seed_documents(sys.argv[2] if len(sys.argv) > 2 else SEEDS)
+        corpus = mb.load_corpus(mb.MEMORY_CORPUS, mb.MEMORY_CORPUS_SHA256)
     man, data = mr.load_run(src, "fixed2_stop")
-    corpus = mb.load_corpus(mb.MEMORY_CORPUS, mb.MEMORY_CORPUS_SHA256)
+    tag = sys.argv[3] if len(sys.argv) > 3 else "qwen"
     space = mb.TfidfSpace([d["prompt_tokens"] for d in corpus])
     P = space.matrix([d["prompt_tokens"] for d in corpus])
     dense = np.zeros((len(corpus), space.dim))
     for i in range(len(corpus)):
         dense[i, P[1][P[0][i]:P[0][i + 1]]] = P[2][P[0][i]:P[0][i + 1]]
-    memories = {"math": [d for d in corpus if d["dataset"] == "math_train"],
-                "gsm": [d for d in corpus if d["dataset"] == "gsm8k_train"], "all": corpus}
-    idx = {k: np.array([i for i, d in enumerate(corpus) if d in v]) if k != "all" else np.arange(len(corpus))
-           for k, v in memories.items()}
+    names = sorted({d["dataset"] for d in corpus})
+    memories = {n: [d for d in corpus if d["dataset"] == n] for n in names} | {"all": corpus}
+    idx = {k: np.array([i for i, d in enumerate(corpus) if d["dataset"] == k]) if k != "all" else np.arange(len(corpus))
+           for k in memories}
     base = per_prompt_packets(man, data, seeds, [])
     res = {"n_prompts": len(data), "base_packets": int(base.sum()), "memories": {}}
     rows = []
@@ -108,7 +113,7 @@ def main():
                              saved_frac=float(saved[i] / max(base[i], 1))))
         print(k, "saved", int(saved.sum()), flush=True)
     for k in memories:
-        for dom in ("math500", "gsm8k", "all"):
+        for dom in sorted({ex["dataset"] for ex in data}) + ["all"]:
             r = [x for x in rows if x["memory"] == k and (dom == "all" or x["domain"] == dom)]
             v = lambda f: np.array([x[f] for x in r])  # noqa: E731
             res["memories"][f"{k}/{dom}"] = dict(
@@ -130,7 +135,7 @@ def main():
         return round(float(1 - ((yv - A @ coef) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()), 3)
     res["pooled_r2"] = {"+".join(fs): r2(fs) for fs in (["prompt_sim"], ["cover_any"], ["cover_top1"],
                                                          ["prompt_sim", "cover_any"], ["cover_any", "cover_top1"])}
-    json.dump(res, open("continuation_relevance.json", "w"), indent=1)
+    json.dump(res, open(f"continuation_relevance_{tag}.json", "w"), indent=1)
     print(json.dumps(res, indent=1))
 
 

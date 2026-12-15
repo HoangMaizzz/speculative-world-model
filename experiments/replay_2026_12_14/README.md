@@ -23,3 +23,5 @@ Kết quả chính (% lượt Q bớt đi, dự báo từ log `fixed2_stop`): to
 - `noisy_memory.py`: cùng bộ nhớ đặt trong drafter (W32, replay lượt Q) và thay drafter (mô phỏng chính xác cho greedy,
   đếm lượt P), kho sạch cộng nhiễu (code lạc đề, hỏng 10%/30%, ngẫu nhiên; thêm `majority`: 3 bản hỏng 30% mỗi tài liệu).
   Kết quả: cả hai gần như miễn nhiễm; W32 tốn thêm ≤ 2,8% lượt Q, bản thay drafter mất ≤ 0,7% acceptance.
+- `continuation_relevance.py <run> [<bundle.zip> <tag>]` chạy được với bundle: kết quả Llama toán và Qwen code trong
+  `continuation_relevance_{llama,code}.json` (R² độ giống prompt 0,29 / 0,05; độ phủ hạng 1 0,47 / 0,41).
