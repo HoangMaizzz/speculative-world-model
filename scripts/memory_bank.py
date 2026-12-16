@@ -205,8 +205,15 @@ class SelectBank:
 
 
 def cluster_k(mode):
-    """'mem_cluster2' -> 2; None for other modes."""
-    return int(mode[len("mem_cluster"):]) if mode and mode.startswith("mem_cluster") else None
+    """'mem_cluster2' -> 2, 'mem_rand2' (random partition, same sizes and routing) -> 2; None for other modes."""
+    for name in ("mem_cluster", "mem_rand"):
+        if mode and mode.startswith(name):
+            return int(mode[len(name):])
+    return None
+
+
+def random_partition(mode):
+    return bool(mode) and mode.startswith("mem_rand")
 
 
 class TfidfSpace:
@@ -307,12 +314,19 @@ class ClusterBank:
     nearest cluster, and its output joins that index. Routing is one sparse TF-IDF row and k distances, inside the
     measured wall time; there is no per-prompt merge."""
 
-    def __init__(self, index_factory, seeds, corpus, k=2, seed=0, n_init=5, warm=True):
+    def __init__(self, index_factory, seeds, corpus, k=2, seed=0, n_init=5, warm=True, shuffle=None):
+        """shuffle: a seed. The k-means labels are then permuted at random before the indexes are built, so each
+        index holds a random part of the corpus with the size of a real cluster, while prompts are still routed by
+        the k-means centres (the control for the content of the clusters)."""
         import numpy as np
 
         self.space = TfidfSpace([d["prompt_tokens"] for d in corpus])
         self.labels, self.centers = kmeans(self.space.matrix([d["prompt_tokens"] for d in corpus]),
                                            self.space.dim, k, seed=seed, n_init=n_init)
+        self.shuffle = shuffle
+        if shuffle is not None:
+            self.labels = self.labels.copy()
+            np.random.default_rng(shuffle).shuffle(self.labels)
         self.k, self.last, self.routes = k, None, {}
         self.banks = []
         for c in range(k):
@@ -349,7 +363,7 @@ class ClusterBank:
         """Cluster sizes and, as a diagnostic only, how each cluster splits by corpus dataset."""
         split = [dict(Counter(d["dataset"] for d, lab in zip(corpus, self.labels.tolist()) if lab == c))
                  for c in range(self.k)]
-        return dict(k=self.k, sizes=self.sizes, by_dataset=split,
+        return dict(k=self.k, sizes=self.sizes, by_dataset=split, shuffle=self.shuffle,
                     labels_sha256=sha256(json.dumps(self.labels.tolist()).encode()).hexdigest())
 
     def append(self, left, ids):  # outputs always arrive through add_output

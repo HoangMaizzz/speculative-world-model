@@ -280,3 +280,52 @@ không cân bằng arm đứng trước. Các so sánh lệch dưới khoảng 2
 theo cặp (Latin square có cân bằng arm đứng trước) trước khi claim.
 
 **Tổng kết P1–P33:** 29/33 đứng; bốn chỗ hỏng là P3, P10, P25 và P30.
+
+## Phản biện vòng 2: P34–P42 (ghi trước khi chạy, 17/12/2026)
+
+Hai notebook chạy song song (`kaggle_pipeline.py`, nhóm R1 và R2). Mọi suite mới dùng thứ tự Williams: mỗi arm đứng ở mỗi vị
+trí và đứng ngay sau mỗi arm khác số lần như nhau, để tránh lỗi thứ tự đã làm hỏng P30. Số dự báo lấy từ replay offline
+(review2_tests.json, batch1/2) và từ phiên placement. "Lượt Q/token" và "ms/token" là tổng trên các câu, khoảng tin cậy
+bootstrap 95% theo câu.
+
+**R1 — suite `staged` (Qwen toán, 200 câu Main).** Kiểu Staged SD là `chain_store+mem_frozen`: Q kiểm một chuỗi lấy từ kho
+tĩnh (seed + 3.000 output corpus, không cập nhật, không lịch sử yêu cầu, không hậu tố bị từ chối).
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P34 | Lượt Q/token của `chain_store+mem_frozen` ≥ 1,6× `fuse_only+mem_all`; `fuse_only+mem_all` nhanh hơn ≥ 1,25× (ms/token) | replay −47,7% lượt Q (1,91×); mô hình chi phí 31,2 ms + 0,22 ms/nút |
+| P35 | Hai thành phần đều có lợi riêng: ở kho tĩnh, cây giảm ≥ 20% lượt Q so với chuỗi; ở chuỗi, đủ nguồn giảm ≥ 22% so với kho tĩnh | replay 25,6% và 28,5% |
+| P36 | Đối thủ giả (3 ứng viên sai mỗi lần tra) tăng lượt Q/token 1,10–1,35× và ms/token ≥ 1,05× so với `fuse_only+mem_all`; output trùng nhau ở ≥ 190/200 câu | replay +21% lượt Q; nháp bất biến trừ near-tie FP16 |
+| P37 | Ouroboros được cấp cùng corpus nhanh hơn Ouroboros không corpus tối đa 1,10×; method đầy đủ vẫn nhanh hơn `ouro4_hist+mem_all` ≥ 1,35× | placement: 1,525× so với ouro4_hist; pool của Ouroboros khoá theo 1 token, thô hơn cây |
+
+**R1 — suite `long` (50 + 50 câu Main đầu tiên, tối đa 512 token).**
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P38 | `fixed2_stop+mem_all` nhanh hơn `target_ar` ≥ 2,5× và nhanh hơn `fixed2_stop` ≥ 1,04×; tỉ lệ output chạm trần ≤ 40% | placement 2,65× ở 256 token; output dài thì lịch sử yêu cầu dày hơn |
+
+**R1 — audit logit (`fp16_audit.py`, 100 câu × 48 vị trí, drafter 1,5B).**
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P41 | FP16: argmax của gói cây khác tuần tự ở ≤ 0,5% vị trí, mọi chỗ khác có biên top-1 − top-2 < 0,1; FP32: không quá 1 vị trí | 27 nháp lệch, đều có biên < 0,05 (trung vị 0,015) |
+
+**R2 — suite `holdout_mixed` (300 câu mới, toán và code xen kẽ, bộ nhớ = cả hai corpus).**
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P39 | (a) `+mem_all` nhanh hơn `fixed2_stop` ≥ 1,04× ở riêng nửa toán và riêng nửa code; (b) 2 cụm so với cả kho trong [0,98; 1,02]×; (c) phân hoạch ngẫu nhiên cùng cỡ tốn ≥ 1% lượt Q/token hơn 2 cụm | replay luồng trộn −0,7 đến −0,8%; random +1,5 đến +4,4% |
+
+**R2 — suite `fp32_small` (Qwen2.5-0.5B → 1.5B, 50 + 50 câu Main, FP32 và FP16).**
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P40 | FP32: `fuse_only` và `fuse_only+mem_all` cho cùng output ở ≥ 99/100 câu và cùng nháp ở ≥ 99/100 câu; khớp `target_ar` ≥ 98/100. Bộ nhớ giảm ≥ 5% lượt Q/token ở cả hai độ chính xác | bất biến đúng khi số học đủ chính xác; FP16 là nguồn duy nhất của lệch |
+
+**R2 — suite `staged_llama` (Llama 1B → 8B, 200 câu Main).**
+
+| ID | Dự đoán | Cơ sở |
+|---|---|---|
+| P42 | Lượt Q/token của `chain_store+mem_frozen` ≥ 1,6× `fuse_only+mem_all`; nhanh hơn ≥ 1,2× | replay Llama −46,0% lượt Q |
+
+Tiêu chí hỏng: một dự đoán hỏng khi khoảng tin cậy 95% nằm hẳn ngoài ngưỡng đã ghi. Kết quả nào cũng được báo cáo.

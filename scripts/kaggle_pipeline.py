@@ -11,6 +11,17 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   llama_cluster E2E suite cluster_llama: the same with the Llama pair on math, with the finished Llama bundle
   placement     E2E suite placement (P26-P33): Ouroboros gamma 4/16 against the in-drafter tree, memory x stop 2x2,
                 width 64; Qwen pair on math, pinned corpus, no bundle (group P)
+  staged        E2E suite staged (P34-P37): Staged-SD-style chain + static store vs the in-drafter tree, the
+                fake-candidate intervention, Ouroboros with the corpus; Qwen math, Main prompts
+  long          E2E suite long (P38): the method with up to 512 new tokens on 50 + 50 Main prompts
+  audit         FP16/FP32 audit of tree-packed vs sequential drafter logits (P41), scripts/fp16_audit.py
+  holdout       E2E suite holdout_mixed (P39): 300 new math + code prompts in one stream, memory = both corpora
+                (needs the finished qwen/code bundle under --bundles)
+  fp32          E2E suite fp32_small (P40): Qwen2.5-0.5B -> 1.5B in FP32 and FP16
+  llama_staged  E2E suite staged_llama (P42): the staged comparison with the Llama pair (needs the llama/math bundle
+                and HF_TOKEN)
+Group R1 = staged, long, audit; group R2 = holdout, fp32, llama_staged. The two can run in two notebooks at the
+same time (Kaggle allows two GPU batch sessions at once): R1 needs only the seed data, R2 also the two bundles.
 Group K = the three cluster stages. They read the bundles of the earlier sessions from --bundles (any folder below
 it holding memory_corpus.zip, told apart by the family and workload in each manifest), or from this output's own
 corpus stages.
@@ -39,17 +50,24 @@ from time import perf_counter
 from zipfile import ZipFile
 
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
-         "qwen_cluster", "code_cluster", "llama_cluster", "placement")
+         "qwen_cluster", "code_cluster", "llama_cluster", "placement",
+         "staged", "long", "audit", "holdout", "fp32", "llama_staged")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
-          "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",)}
+          "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
+          "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
         "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None),
-        "placement": ("placement", None)}
+        "placement": ("placement", None), "staged": ("staged", None), "long": ("long", None),
+        "holdout": ("holdout_mixed", None), "fp32": ("fp32_small", None), "llama_staged": ("staged_llama", None)}
+MAX_NEW = {"long": 512}
+INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged")
+AUDIT = ("audit",)
 # Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
-BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus")}
-GATED = ("llama_corpus", "llama_memory", "llama_cluster")
+BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus"),
+             "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None)}
+GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600
@@ -143,6 +161,9 @@ def eval_finished(archive):
 
 
 def done(stage, folder):
+    if stage in AUDIT:
+        result = only(folder, "audit_results.json")
+        return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
     if stage in CORPUS:
         return corpus_finished(only(folder, "memory_corpus.zip"))
     return eval_finished(only(folder, "full_eval_results.zip"))
@@ -190,6 +211,9 @@ def drop_weights(hf_home, owner):
 
 def command_for(stage, args, root, prior, scripts):
     remaining = args.hours - (perf_counter() - args.started) / 3600
+    if stage in AUDIT:
+        return [sys.executable, "-u", str(scripts/"kaggle_audit.py"), "--input", args.input, "--revision", args.revision,
+                "--output-root", str(stage_dir(root, stage))]
     if stage in CORPUS:
         family, workload = CORPUS[stage]
         cmd = [sys.executable, "-u", str(scripts/"kaggle_memory_corpus.py"), "--revision", args.revision,
@@ -201,7 +225,8 @@ def command_for(stage, args, root, prior, scripts):
     else:
         suite, dep = EVAL[stage]
         cmd = [sys.executable, "-u", str(scripts/"kaggle_full_eval.py"), "--input", args.input,
-               "--revision", args.revision, "--suite", suite, "--max-new", "256", "--hours", f"{remaining:.3f}",
+               "--revision", args.revision, "--suite", suite, "--max-new", str(MAX_NEW.get(stage, 256)),
+               "--hours", f"{remaining:.3f}",
                "--output-root", str(stage_dir(root, stage))]
         if dep:
             bundle = only(stage_dir(root, dep), "memory_corpus.zip")
@@ -210,7 +235,8 @@ def command_for(stage, args, root, prior, scripts):
             cmd += ["--bundle", str(bundle)]
         elif stage in BUNDLE_OF:
             family, workload, corpus_stage = BUNDLE_OF[stage]
-            bundle = find_bundle([stage_dir(root, corpus_stage), getattr(args, "bundles", None)], family, workload)
+            roots = [stage_dir(root, corpus_stage)] if corpus_stage else []
+            bundle = find_bundle(roots + [getattr(args, "bundles", None)], family, workload)
             if bundle is None:
                 raise RuntimeError(f"{stage} needs a finished {family}/{workload} memory_corpus.zip: attach the earlier "
                                    f"session's output (or a dataset holding the zip) and pass its folder as --bundles")
@@ -251,6 +277,7 @@ def main():
     scripts = Path(__file__).resolve().parent
     root = args.output_root
     print("Stages:", ", ".join(stages), flush=True)
+    failed = []
     for stage in stages:
         dest = stage_dir(root, stage)
         if (dest/"DONE").is_file():
@@ -278,6 +305,11 @@ def main():
         cmd = command_for(stage, args, root, prior, scripts)
         print(f"== {stage} ==", flush=True)
         code = subprocess.run(cmd, cwd=scripts.parent).returncode
+        if code and stage in INDEPENDENT:   # review stages share nothing: one failure must not cost the others
+            print(f"{stage} failed with exit code {code}; see the logs under {dest}. Going on with the next stage.",
+                  flush=True)
+            failed.append(stage)
+            continue
         if code:
             raise SystemExit(f"{stage} failed with exit code {code}; see the logs under {dest}")
         if not done(stage, dest):
@@ -286,6 +318,9 @@ def main():
             return
         (dest/"DONE").write_text("ok\n")
         print(f"{stage}: finished", flush=True)
+    if failed:
+        raise SystemExit(f"Failed stages: {', '.join(failed)}; the others finished. See their logs under "
+                         f"{root/'pipeline'}.")
     print("All selected stages finished:", ", ".join(stages), flush=True)
 
 

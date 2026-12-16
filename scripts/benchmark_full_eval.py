@@ -34,6 +34,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from benchmark_online_corpus import DATA_SHA256, atomic, canonical, load_data
 from benchmark_retrieval_tree_100 import first_difference, seed_index
 from memory_bank import (MEMORY_CORPUS, MEMORY_CORPUS_SHA256, ClusterBank, SelectBank, cluster_k, common_tokens, load_bundle, load_corpus,
+                         random_partition,
                          memory_base, select_k)
 from model_families import FAMILIES, WORKLOADS, eval_rows
 
@@ -122,12 +123,48 @@ PLACEMENT_PAIRS = (("ouro4_hist", "fixed2_stop"), ("ouro16_hist", "fixed2_stop")
                    ("fuse_only", "fuse_stop"), ("fuse_only+mem_all", "fuse_stop+mem_all"),
                    ("fuse_stop", "fixed2_stop"), ("fixed2_stop", "fixed2_stop_w64"))
 Q_TOP = 8
+# Review round 2 (docs/MEMORY_E2E_PREDICTIONS.vi.md, P34-P42), two Kaggle notebooks that can run at the same time.
+# staged: Staged-SD-style drafting (a chain checked by Q, the corpus as a static store) against the in-drafter tree
+# with all sources, split into its two factors (chain vs tree, static store vs all sources); the full method; the
+# candidate-competition intervention on the GPU (3 fake candidates per lookup); Ouroboros with and without the corpus.
+STAGED_ARMS = ("target_ar", "chain_store+mem_frozen", "chain+mem_all", "fuse_store+mem_frozen", "fuse_only+mem_all",
+               "fixed2_stop+mem_all", "fuse_fake+mem_all", "ouro4_hist", "ouro4_hist+mem_all")
+STAGED_PAIRS = (("chain_store+mem_frozen", "fuse_only+mem_all"), ("chain_store+mem_frozen", "fuse_store+mem_frozen"),
+                ("chain_store+mem_frozen", "chain+mem_all"), ("fuse_store+mem_frozen", "fuse_only+mem_all"),
+                ("chain+mem_all", "fuse_only+mem_all"), ("chain_store+mem_frozen", "fixed2_stop+mem_all"),
+                ("fuse_only+mem_all", "fixed2_stop+mem_all"), ("fuse_only+mem_all", "fuse_fake+mem_all"),
+                ("ouro4_hist", "ouro4_hist+mem_all"), ("ouro4_hist+mem_all", "fixed2_stop+mem_all"))
+STAGED_LLAMA_ARMS = ("target_ar", "chain_store+mem_frozen", "fuse_store+mem_frozen", "fuse_only+mem_all",
+                     "fixed2_stop+mem_all")
+STAGED_LLAMA_PAIRS = tuple((a, b) for a, b in STAGED_PAIRS if a in STAGED_LLAMA_ARMS and b in STAGED_LLAMA_ARMS)
+# long: the first 50 + 50 Main prompts with up to 512 new tokens (most Main outputs were cut at 256).
+LONG_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all")
+LONG_PAIRS = (("target_ar", "fixed2_stop"), ("fixed2_stop", "fixed2_stop+mem_all"))
+# holdout_mixed: 300 new prompts (math and code interleaved in one stream), memory = math corpus + code corpus;
+# all of it, two unsupervised clusters, or a random partition with the same cluster sizes and the same routing.
+HOLDOUT_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_stop+mem_cluster2", "fixed2_stop+mem_rand2")
+HOLDOUT_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_stop+mem_all", "fixed2_stop+mem_cluster2"),
+                 ("fixed2_stop+mem_rand2", "fixed2_stop+mem_cluster2"), ("fixed2_stop", "fixed2_stop+mem_cluster2"))
+HOLDOUT_CONFIG = ROOT/"configs/holdout_mixed_300.json"
+HOLDOUT_DOMAINS = ("math500", "gsm8k", "humaneval", "mbpp")
+# fp32_small: Qwen2.5-0.5B drafts for Qwen2.5-1.5B, once in FP32 and once in FP16 (prefix fp16:), 50 + 50 Main
+# prompts: does the in-drafter memory leave drafts and outputs unchanged when arithmetic is exact enough?
+FP32_ARMS = ("target_ar", "fuse_only", "fuse_only+mem_all", "fp16:target_ar", "fp16:fuse_only",
+             "fp16:fuse_only+mem_all")
+FP32_PAIRS = (("fuse_only", "fuse_only+mem_all"), ("fp16:fuse_only", "fp16:fuse_only+mem_all"),
+              ("fp16:target_ar", "target_ar"))
+FP32_MODELS = ("Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct")
+REVIEW2_SUITES = ("staged", "staged_llama", "long", "holdout_mixed", "fp32_small")
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
-MEMORY_SUITES = ("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
-BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code")
-SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama"}
-SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code"}
+OURO = ("ouro4_reset", "ouro4_hist", "ouro16_hist", "ouro4_hist+mem_all")
+MEMORY_SUITES = (("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
+                 + REVIEW2_SUITES)
+BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed")
+SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama"}
+SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed"}
+# Bundle workload each bundle suite reads (the mixed holdout reads the code bundle; its math half is the pinned data).
+BUNDLE_WORKLOAD = {"holdout_mixed": "code"}
 CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
 DRAFTER_CONFIG = ROOT/"configs/drafter_swap_100.json"
 DRAFTER_SUITES = ("drafter", "drafter-main")
@@ -136,19 +173,25 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "memory_code": (GEN_ARMS, GEN_PAIRS), "related_mem": (RELATED_MEM_ARMS, RELATED_MEM_PAIRS),
           **{suite: (DRAFTER_ARMS, DRAFTER_PAIRS) for suite in DRAFTER_SUITES},
           **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES},
-          "placement": (PLACEMENT_ARMS, PLACEMENT_PAIRS)}
+          "placement": (PLACEMENT_ARMS, PLACEMENT_PAIRS), "staged": (STAGED_ARMS, STAGED_PAIRS),
+          "staged_llama": (STAGED_LLAMA_ARMS, STAGED_LLAMA_PAIRS), "long": (LONG_ARMS, LONG_PAIRS),
+          "holdout_mixed": (HOLDOUT_ARMS, HOLDOUT_PAIRS), "fp32_small": (FP32_ARMS, FP32_PAIRS)}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
-                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG}
+                "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
+                "staged": CONFIG, "staged_llama": CONFIG, "long": CONFIG, "fp32_small": CONFIG,
+                "holdout_mixed": HOLDOUT_CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
-                      **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100}
+                      **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100, "staged": 100, "staged_llama": 100,
+                      "long": 50, "fp32_small": 50, "holdout_mixed": None}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
                "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
                "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18,
-               "placement": 18}
+               "placement": 18, "staged": 18, "staged_llama": FAMILIES["llama"]["eval_gpu0_layers"], "long": 18,
+               "holdout_mixed": 18}
 
 
 def suite_family(suite):
@@ -187,6 +230,8 @@ def settings_name(arm):
 
 
 def remember(bank, prompt, tokens):
+    if getattr(bank, "frozen", False):      # a static store (mem_frozen): the arm's own outputs never join it
+        return
     if hasattr(bank, "add_output"):
         bank.add_output(prompt, tokens)
     else:
@@ -207,9 +252,9 @@ class RunState:
     """Cross-prompt state of the methods that keep one: Ouroboros history pool, Token Recycling matrix,
     SuffixDecoding global tree (rebuilt by replaying earlier responses). Saved after every prompt."""
 
-    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None, ouro16=None):
+    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None, ouro16=None, ouro_mem=None):
         self.ouro, self.recycling, self.suffix, self.suffix_mem = ouro, recycling, suffix, suffix_mem
-        self.ouro16 = ouro16
+        self.ouro16, self.ouro_mem = ouro16, ouro_mem
 
     def dump(self):
         out = {}
@@ -217,6 +262,8 @@ class RunState:
             out["ouro"] = self.ouro.token_map
         if self.ouro16 is not None:
             out["ouro16"] = self.ouro16.token_map
+        if self.ouro_mem is not None:
+            out["ouro_mem"] = self.ouro_mem.token_map
         if self.recycling is not None:
             rows = np.flatnonzero(self.recycling.adj.any(1))
             out["recycling"] = (rows, self.recycling.adj[rows])
@@ -231,6 +278,8 @@ class RunState:
             self.ouro.token_map = state["ouro"]
         if self.ouro16 is not None:
             self.ouro16.token_map = state["ouro16"]
+        if self.ouro_mem is not None:
+            self.ouro_mem.token_map = state["ouro_mem"]
         if self.recycling is not None:
             rows, values = state["recycling"]
             self.recycling.adj[rows] = values
@@ -240,15 +289,56 @@ class RunState:
             self.suffix_mem.replay(state["suffix_mem"])
 
 
-def arm_order(index, arms=ARMS):
-    """Fixed shuffled order rotated by prompt position, so every arm runs in every slot equally often."""
+def williams(n):
+    """Williams design: rows of a Latin square in which every arm runs right after every other arm equally often
+    (n rows for even n, 2n for odd n), so neither slot nor the arm run just before favours any arm."""
+    first, low, high = [0], 1, n - 1
+    while len(first) < n:
+        first.append(low)
+        low += 1
+        if len(first) < n:
+            first.append(high)
+            high -= 1
+    rows = [[(x + r) % n for x in first] for r in range(n)]
+    return rows if n % 2 == 0 else rows + [row[::-1] for row in rows]
+
+
+def arm_order(index, arms=ARMS, balanced=False):
+    """Fixed shuffled order rotated by prompt position, so every arm runs in every slot equally often. With
+    `balanced`, rows of a Williams design instead, which also balance the arm run just before (review suites)."""
     arms = list(arms)
     Random("full-eval-200-v1").shuffle(arms)
+    if balanced:
+        rows = williams(len(arms))
+        return [arms[j] for j in rows[index % len(rows)]]
     rotation = index % len(arms)
     return arms[rotation:] + arms[:rotation]
 
 
-def plan(tokenizer, datasets, excluded, config_path=CONFIG, domains=WORKLOADS["math"]["domains"]):
+def plan_mixed(tokenizer, datasets, excluded, config_path=HOLDOUT_CONFIG):
+    """The holdout stream: prompts in the config's interleaved order, each domain checked against its pinned size."""
+    config = json.loads(config_path.read_text())
+    texts = {}
+    for domain in HOLDOUT_DOMAINS:
+        texts[domain] = eval_rows(domain, datasets)
+        if len(texts[domain]) != config["dataset_sizes"][domain]:
+            raise ValueError(f"{domain}: dataset size changed")
+    order = config["order"]
+    if sorted(order) != sorted(f"{d}:{i}" for d in HOLDOUT_DOMAINS for i in config[d]) or len(set(order)) != len(order):
+        raise ValueError("Holdout order does not match its per-domain indices")
+    prompts = []
+    for pid in order:
+        domain, i = pid.split(":")
+        if pid in excluded or int(i) in set(config["historical"][domain]):
+            raise ValueError(f"Holdout prompt was used before: {pid}")
+        tokens = tokenizer.apply_chat_template([{"role": "user", "content": texts[domain][int(i)]}], tokenize=True,
+                                               add_generation_prompt=True)
+        prompts.append(dict(id=pid, dataset=domain, prompt_tokens=tokens))
+    return prompts
+
+
+def plan(tokenizer, datasets, excluded, config_path=CONFIG, domains=WORKLOADS["math"]["domains"], per_domain=None):
+    """`per_domain` keeps the first n prompts of each domain (the config's IDs are a random sample)."""
     config = json.loads(config_path.read_text())
     groups = []
     for domain in domains:
@@ -259,7 +349,7 @@ def plan(tokenizer, datasets, excluded, config_path=CONFIG, domains=WORKLOADS["m
         if len(texts) != config["dataset_sizes"][domain]:
             raise ValueError(f"{domain}: dataset size changed")
         group = []
-        for i in ids:
+        for i in ids[:per_domain]:
             question = texts[i]
             tokens = tokenizer.apply_chat_template([{"role": "user", "content": question}], tokenize=True,
                                                    add_generation_prompt=True)
@@ -313,7 +403,7 @@ def compare_to_reference(rows_runs, prompt, diagnose):
 
 def write_results(out, manifest, rows, paired, finished=False):
     groups = {"all": rows}
-    groups.update({d: [r for r in rows if r["dataset"] == d] for d in ("math500", "gsm8k")})
+    groups.update({d: [r for r in rows if r["dataset"] == d] for d in sorted({r["dataset"] for r in rows})})
     summary = dict(completed=len(rows), planned=len(manifest["prompts"]),
                    complete=len(rows) == len(manifest["prompts"]), finished=finished, groups={})
     for name, group in groups.items():
@@ -417,7 +507,7 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
             write_results(out, manifest, rows, paired)
             print(f"Time budget reached after {len(rows)} prompts; resume from {out/ARCHIVE}", flush=True)
             return rows, False
-        order = arm_order(i, manifest["arms"])
+        order = arm_order(i, manifest["arms"], balanced=manifest.get("suite") in REVIEW2_SUITES)
         runs = {}
         for arm in order:
             bank, select_ms = banks[arm], 0.
@@ -463,9 +553,10 @@ def atomic_bytes(path, data):
     tmp.replace(path)
 
 
-def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, rest_mem=None):
+def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, rest_mem=None, pairs=None):
     """One callable for every arm; all timings include prefill and are GPU-synchronised.
-    `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm."""
+    `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm. `pairs` maps an arm
+    prefix (e.g. 'fp16') to another (drafter, target) pair: 'fp16:fuse_only' runs fuse_only with that pair."""
     import torch
     from benchmark_dllm_ar32 import CachedTarget
     from benchmark_retrieval_alignment import rollout
@@ -474,7 +565,7 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
     from ouro_qwen import ouroboros_rollout
     from related_baselines import hf_generate, target_only
 
-    def target_ar(prompt, limit):
+    def target_ar(prompt, limit, p=p):
         sync()
         start = perf_counter()
         target = CachedTarget(p, list(prompt))
@@ -490,13 +581,19 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
         return dict(tokens=tokens, counts=counts, rounds=[])
 
     def call(prompt, bank, arm, limit=limit):
+        prefix, _, rest_arm = arm.partition(":")
+        if pairs and prefix in pairs:
+            q_, p_ = pairs[prefix]
+            if rest_arm == "target_ar":
+                return target_ar(prompt, limit, p_)
+            return run(q_, p_, list(prompt), bank, eos, limit, rest_arm)
         if arm == "target_ar":
             return target_ar(prompt, limit)
         if arm == "vanilla_sd":
             return rollout(q, p, list(prompt), eos, limit, "A", Index(), None)
-        if arm in ("ouro4_reset", "ouro4_hist", "ouro16_hist"):
+        if arm in OURO:
             gamma = 16 if arm == "ouro16_hist" else 4
-            pool = {"ouro4_hist": state.ouro, "ouro16_hist": state.ouro16}.get(arm)
+            pool = {"ouro4_hist": state.ouro, "ouro16_hist": state.ouro16, "ouro4_hist+mem_all": state.ouro_mem}.get(arm)
             res = ouroboros_rollout(q, p, list(prompt), eos, limit, gamma, shared_bank=pool)
             counts = dict(res["counts"])
             counts.update(rounds=counts.get("verify_rounds", 0), accepted=counts.get("accept", 0))
@@ -544,6 +641,9 @@ def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
     if suite == "placement":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW), ouro16=CacheEngine(LEVEL, WINDOW))
+    if suite == "staged":
+        from ouro_qwen import corpus_pool
+        return RunState(ouro=CacheEngine(LEVEL, WINDOW), ouro_mem=corpus_pool(memory_docs))
     if suite in DRAFTER_SUITES or (suite in MEMORY_SUITES and suite != "related_mem"):
         return RunState()
     from build_suffix_decoding import load as load_suffix
@@ -559,7 +659,7 @@ def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
 
 
 def seed_bank(index_factory, data, domains=WORKLOADS["math"]["domains"]):
-    """The 16 seed documents (first eight of each evaluation domain) as a warmed index."""
+    """The seed documents (first eight of each evaluation domain) as a warmed index."""
     bank, seen = index_factory(), Counter()
     for record in data["corpus"]:
         domain = record["id"].split(":")[0]
@@ -614,7 +714,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
-    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
+    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 513))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0,
                         help="stop cleanly before starting a prompt after this many hours (Kaggle limit 12h)")
@@ -624,13 +724,20 @@ def main():
         parser.error(f"--bundle is required for {BUNDLE_SUITES} and only for them")
     started = perf_counter()
     family, workload = suite_family(args.suite), suite_workload(args.suite)
-    domains = WORKLOADS[workload]["domains"]
+    domains = HOLDOUT_DOMAINS if workload == "mixed" else WORKLOADS[workload]["domains"]
     bundle = bundle_corpus = None
     if args.bundle:
         bundle, data, bundle_corpus, bundle_sha = load_bundle(args.bundle)
-        if (bundle["family"], bundle["workload"]) != (family, workload):
-            raise ValueError(f"{args.bundle} is a {bundle['family']}/{bundle['workload']} bundle, "
-                             f"not {family}/{workload}")
+        expected = (family, BUNDLE_WORKLOAD.get(args.suite, workload))
+        if (bundle["family"], bundle["workload"]) != expected:
+            raise ValueError(f"{args.bundle} is a {bundle['family']}/{bundle['workload']} bundle, not {expected}")
+        if workload == "mixed":     # math half: the pinned seed data; code half: the bundle's seeds and outputs
+            math_data = load_data(args.input)
+            if sorted(math_data["eos"]) != sorted(data["eos"]):
+                raise ValueError("The math data and the code bundle disagree on EOS")
+            data = dict(prompts=math_data["prompts"] + data["prompts"], eos=data["eos"],
+                        excluded_ids=list(math_data.get("excluded_ids", ())) + list(data["excluded_ids"]),
+                        corpus=math_data["corpus"] + data["corpus"])
     else:
         data = load_data(args.input)
 
@@ -652,6 +759,9 @@ def main():
     lock = json.loads((ROOT/"source-lock.json").read_text())
     AR, TARGET = FAMILIES[family]["drafter"], FAMILIES[family]["target"]
     revisions = bundle["models"] if bundle else lock["models"]
+    if args.suite == "fp32_small":
+        AR, TARGET = FP32_MODELS
+        revisions = lock["models"] | lock["drafter_models"]
     if bundle and revisions[TARGET] != bundle["target"]["revision"]:
         raise ValueError("Bundle manifest disagrees with itself on the target revision")
     paths = {name: snapshot_download(name, revision=revisions[name],
@@ -663,10 +773,15 @@ def main():
     excluded = {record["id"] for record in data["corpus"] + data["prompts"]} | set(data.get("excluded_ids", ()))
     prompt_config = SUITE_CONFIG[args.suite]
     dataset_revisions = lock["datasets"] | (bundle["datasets"] if bundle else {})
-    prompts = plan(tokenizer, dataset_revisions, excluded, prompt_config, domains)
     per_domain = PROMPTS_PER_DOMAIN[args.suite]
-    if Counter(prompt["dataset"] for prompt in prompts) != {d: per_domain for d in domains}:
-        raise ValueError(f"{args.suite} requires {per_domain} prompts per dataset")
+    if workload == "mixed":
+        prompts = plan_mixed(tokenizer, dataset_revisions, excluded, prompt_config)
+        expected_counts = json.loads(prompt_config.read_text())["counts"]
+    else:
+        prompts = plan(tokenizer, dataset_revisions, excluded, prompt_config, domains, per_domain=per_domain)
+        expected_counts = {d: per_domain for d in domains}
+    if Counter(prompt["dataset"] for prompt in prompts) != expected_counts:
+        raise ValueError(f"{args.suite} requires {expected_counts} prompts")
     drafters, drafter_info = {}, {}
     if args.suite in DRAFTER_SUITES:
         from transformers import AutoTokenizer
@@ -684,11 +799,22 @@ def main():
                                      layers=drafters[key].config.num_hidden_layers,
                                      hidden=drafters[key].config.hidden_size)
         q = None
-    else:
+    elif args.suite != "fp32_small":
         q = load_model(paths[AR], "cuda:1")
-    # Both smaller drafters share cuda:0 during a swap, and 3B sits on cuda:1.
-    p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
-                                              exclude_inter_gpu_transfer_time=False))
+    pairs = None
+    if args.suite == "fp32_small":
+        # Small pair, each model once in FP32 and once in FP16: targets on cuda:0, drafters on cuda:1.
+        from transformers import AutoModelForCausalLM
+
+        def load(path, device, dtype):
+            return AutoModelForCausalLM.from_pretrained(path, local_files_only=True, torch_dtype=dtype,
+                                                        device_map={"": device}, attn_implementation="sdpa").eval()
+        q, p = load(paths[AR], "cuda:1", torch.float32), load(paths[TARGET], "cuda:0", torch.float32)
+        pairs = {"fp16": (load(paths[AR], "cuda:1", torch.float16), load(paths[TARGET], "cuda:0", torch.float16))}
+    else:
+        # Both smaller drafters share cuda:0 during a swap, and 3B sits on cuda:1.
+        p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
+                                                  exclude_inter_gpu_transfer_time=False))
     eos = set(data["eos"])
     config = json.loads(prompt_config.read_text())
     arms, _ = SUITES[args.suite]
@@ -699,6 +825,8 @@ def main():
     if args.suite in MEMORY_SUITES:
         register_memory_arms()
         corpus = bundle_corpus if bundle else load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256)
+        if workload == "mixed":
+            corpus = load_corpus(MEMORY_CORPUS, MEMORY_CORPUS_SHA256) + bundle_corpus
         common = common_tokens([d["prompt_tokens"] for d in corpus] + [p_["prompt_tokens"] for p_ in prompts])
     rest_mem = None
     if args.suite == "related_mem":
@@ -723,6 +851,19 @@ def main():
                              max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
                              assistant_confidence_threshold=.4)),
                      adaedl=ADAEDL)
+    if args.suite in REVIEW2_SUITES:
+        extra["review2"] = dict(
+            predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md, P34-P42",
+            mem_frozen="seed documents + every corpus output, never updated with the arm's outputs (a static store)",
+            chain="tree policy with one child per node: Q checks one retrieved chain per forward (Staged-SD-style)",
+            store="the corpus index is the only retrieval source (no request history, no rejected suffixes)",
+            fake="3 fake candidates per non-empty lookup, each weighted as the top hit; real token ids in "
+                 "[1000, 61000) chosen by hashing the key, never Q's greedy token in practice",
+            ouro_mem="Ouroboros gamma 4 whose phrase pool is filled from the corpus outputs before the first prompt "
+                     "(ouro_qwen.corpus_pool), then kept across prompts",
+            mem_rand2="the two k-means clusters with their labels permuted at random (numpy seed 0): same sizes, "
+                      "same routing by the k-means centres, random content",
+            fp16_prefix="fp32_small only: the same arm with the FP16 copies of both models")
     if args.suite in MEMORY_SUITES:
         extra["memory"] = dict(corpus=f"bundle {args.bundle.name}" if bundle else "data/memory_corpus_v1.jsonl.gz",
                                corpus_sha256=bundle_sha if bundle else MEMORY_CORPUS_SHA256,
@@ -747,7 +888,8 @@ def main():
     for arm in arms:
         mode = memory_base(arm)[1]
         if cluster_k(mode) and mode not in clusters:
-            clusters[mode] = ClusterBank(Index, seed_documents(data), corpus, k=cluster_k(mode))
+            clusters[mode] = ClusterBank(Index, seed_documents(data), corpus, k=cluster_k(mode),
+                                         shuffle=0 if random_partition(mode) else None)
     if clusters:
         extra["memory"]["mem_clusterK"] = dict(
             method="corpus prompts split once into K clusters: TF-IDF of prompt token ids (fit on the corpus only, "
@@ -773,12 +915,15 @@ def main():
                           if "ouro16_hist" in arms else {}), **extra),
         tuning="hazard prior, static tau 0.55 and confidence tau 0.5 chosen on the earlier 100-prompt trace set",
         max_new=args.max_new, draft_length=DRAFT, width=WIDTH, soft_backoff=.35, extra_p_nodes=EXTRA,
-        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR, corpus_sha256=bundle_sha if bundle else DATA_SHA256,
-        eos=sorted(eos), seed_documents=16,
-        datasets=lock["datasets"] if workload == "math" else {k: dataset_revisions[k] for k in sorted(bundle["datasets"])},
+        hazard_prior=HAZARD_PRIOR, cost_prior=COST_PRIOR,
+        corpus_sha256=(f"{DATA_SHA256}+{bundle_sha}" if workload == "mixed" else bundle_sha) if bundle else DATA_SHA256,
+        eos=sorted(eos), seed_documents=len(seed_documents(data)),
+        datasets=lock["datasets"] if workload == "math" else {k: dataset_revisions[k] for k in sorted(
+            set(bundle["datasets"]) | (set(lock["datasets"]) if workload == "mixed" else set()))},
         models={name: revisions[name] for name in paths}
                | {info["model"]: info["revision"] for info in drafter_info.values()},
-        placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)], dtype="float16",
+        placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)],
+        dtype="float32 (fp16: arms float16)" if pairs else "float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
     path = out/"manifest.json"
     if path.exists() and json.loads(path.read_bytes()) != manifest:
@@ -798,7 +943,8 @@ def main():
                                              tokenize=True, add_generation_prompt=True)
         gold = decode_ar(p, warm, eos, 24)["token_ids"]
         warm_state = build_state(args.suite, p, data, docs, out/"suffix_build", memory_docs)
-        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters, rest_mem=rest_mem)
+        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters, rest_mem=rest_mem,
+                                pairs=pairs)
         report = {}
         for arm in arms:
             res = warm_infer(warm, seed_bank(Index, data, domains), arm, 24)
@@ -808,16 +954,23 @@ def main():
         HANDOFF.clear()
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
-        infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters, rest_mem=rest_mem)
+        infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters, rest_mem=rest_mem, pairs=pairs)
         def make_bank(arm):
             base, mode = memory_base(arm)
-            if base in P_ONLY:
+            if base in P_ONLY or arm in OURO:
                 return seed_bank(Index, data, domains)
             if cluster_k(mode):
                 return clusters[mode]
             if select_k(mode):
                 return SelectBank(Index, docs, corpus, common, k=select_k(mode), lazy=args.suite != "memory")
             bank = seed_bank(Index, data, domains)
+            if mode == "mem_frozen":
+                for record in corpus:
+                    bank.append([], record["output_tokens"])
+                for key in bank.table:
+                    bank.hits(key)
+                bank.frozen = True
+                return bank
             if mode == "mem_all":
                 for record in corpus:
                     bank.append([], record["output_tokens"])

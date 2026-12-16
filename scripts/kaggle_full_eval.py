@@ -10,10 +10,29 @@ import re
 import subprocess
 from time import perf_counter
 
-from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, SUITES
+from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, REVIEW2_SUITES, SUITES
 from benchmark_online_corpus import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
+
+
+def prepare(repo, revision, out):
+    """The shared Kaggle venv at this revision; returns its python and the child environment."""
+    venv = Path("/tmp/frontier-e2e-venv")
+    log = out/"setup.log"
+    python = ensure_environment(venv, log)
+    marker = venv/"installed-revision"
+    if not marker.is_file() or marker.read_text() != revision:
+        setup_command([str(python), "-m", "pip", "install", "torch==2.9.0", "--index-url",
+                       "https://download.pytorch.org/whl/cu126"], log)
+        setup_command([str(python), "-m", "pip", "install", "-r", str(repo/"requirements-kaggle.txt")], log)
+        setup_command([str(python), "-m", "pip", "install", "--no-deps", "-e", str(repo)], log)
+        marker.write_text(revision)
+    env = child_environment(os.environ)
+    env.setdefault("HF_HOME", "/tmp/frontier-e2e-hf")
+    env["OMP_NUM_THREADS"] = "2"
+    env["PATH"] = os.pathsep.join((str(python.parent), env.get("PATH", "")))
+    return python, env
 
 
 def main():
@@ -22,7 +41,7 @@ def main():
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
-    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 257))
+    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 513))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--bundle", type=Path, help="corpus bundle for memory_llama / memory_code")
@@ -42,7 +61,7 @@ def main():
         actual = (repo/"REVISION.txt").read_text(encoding="ascii").strip()
     if actual != revision:
         raise ValueError("Source revision does not match the requested commit")
-    if args.bundle is None:
+    if args.bundle is None or args.suite == "holdout_mixed":
         load_data(args.input)
     elif not args.bundle.exists():
         raise FileNotFoundError(args.bundle)
@@ -52,24 +71,12 @@ def main():
     label = args.suite.replace("-", "_")
     out = args.output_root / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
-    venv = Path("/tmp/frontier-e2e-venv")
+    python, env = prepare(repo, revision, out)
     log = out/"setup.log"
-    python = ensure_environment(venv, log)
-    marker = venv/"installed-revision"
-    if not marker.is_file() or marker.read_text() != revision:
-        setup_command([str(python), "-m", "pip", "install", "torch==2.9.0", "--index-url",
-                       "https://download.pytorch.org/whl/cu126"], log)
-        setup_command([str(python), "-m", "pip", "install", "-r", str(repo/"requirements-kaggle.txt")], log)
-        setup_command([str(python), "-m", "pip", "install", "--no-deps", "-e", str(repo)], log)
-        marker.write_text(revision)
-    build_marker = venv/"suffix-build-tools-revision"
+    build_marker = Path("/tmp/frontier-e2e-venv")/"suffix-build-tools-revision"
     if args.suite in ("related", "related_mem") and (not build_marker.is_file() or build_marker.read_text() != revision):
         setup_command([str(python), "-m", "pip", "install", "nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4"], log)
         build_marker.write_text(revision)
-    env = child_environment(os.environ)
-    env.setdefault("HF_HOME", "/tmp/frontier-e2e-hf")
-    env["OMP_NUM_THREADS"] = "2"
-    env["PATH"] = os.pathsep.join((str(python.parent), env.get("PATH", "")))
     remaining_hours = args.hours - (perf_counter() - started) / 3600
     if remaining_hours <= 0:
         raise RuntimeError("Session budget elapsed during environment setup")
@@ -87,7 +94,10 @@ def main():
         reporter = "memory_e2e_report.py" if args.suite in MEMORY_SUITES else "full_eval_report.py"
         report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]
         report_code = run_streamed(report, cwd=repo, env=env, log_path=out/"report.log")
-        if report_code:
+        if report_code and args.suite in REVIEW2_SUITES:   # results are complete; analysed offline
+            print(f"Report step failed ({report_code}); the results ZIP is complete and is analysed offline.",
+                  flush=True)
+        elif report_code:
             raise SystemExit(report_code)
     print(out/ARCHIVE, out/("memory_e2e_analysis.zip" if args.suite in MEMORY_SUITES else "full_eval_analysis.zip"),
           flush=True)

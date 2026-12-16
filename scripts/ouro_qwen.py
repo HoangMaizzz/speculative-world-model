@@ -150,6 +150,27 @@ def verify(target, cache, prefix, draft, phrases, eos, remaining):
     return emitted, accepted, branch_accepted, corrections, pred, len(ids)
 
 
+def corpus_pool(documents, level=LEVEL, window=WINDOW):
+    """An Ouroboros phrase pool filled from stored outputs before the first request: every token of every document
+    keys the phrase of the next LEVEL - 1 tokens, with the pool's own rules (at most `window` phrases per key, a
+    repeated phrase moves to the newest slot, the oldest drops out). Gives Ouroboros the memory the method gets."""
+    bank = CacheEngine(level, window)
+    phrase = level - 1
+    for doc in documents:
+        doc = [int(t) for t in doc]
+        for i in range(len(doc) - phrase):
+            key, tup = doc[i], tuple(doc[i + 1:i + 1 + phrase])
+            row = bank.token_map.setdefault(key, [])
+            if tup in row:
+                row.remove(tup)
+                row.append(tup)
+            elif len(row) < window:
+                row.append(tup)
+            else:
+                bank.token_map[key] = row[1:] + [tup]
+    return bank
+
+
 def ouroboros_rollout(q, target, prompt, eos, limit, gamma, seed_bank=None, shared_bank=None):
     """shared_bank: a CacheEngine kept by the caller across prompts (Ouroboros with history reuse).
     It is updated in place; when omitted the phrase pool starts empty for every prompt."""

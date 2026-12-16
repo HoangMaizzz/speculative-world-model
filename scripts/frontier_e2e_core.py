@@ -37,6 +37,9 @@ class Arm:
     draft_limit: int = DRAFT
     stop_tau: float = .5  # "static": stop when S < tau (frozen hazard); "qconf": stop when prod p_top1 < tau
     width: int = WIDTH    # retrieval nodes packed into one Q forward (main tree + hedge lanes)
+    chain: bool = False   # one candidate per node (children = root_children = 1): a Staged-SD-style draft chain
+    sources: str = "all"  # "all": request history + corpus + rejected suffixes; "store": the corpus index alone
+    fake: tuple = ()      # (m, alpha): m wrong candidates of weight alpha * top hit added at every lookup
 
 
 ARMS = {
@@ -70,7 +73,44 @@ ARMS = {
     "fuse_adaedl": Arm(routing="fuse", stop="adaedl"),
     # Width check of the placement suite: the method with 64 nodes per Q forward instead of 32.
     "fixed2_stop_w64": Arm(routing="fixed2", stop="cost", width=64),
+    # Review round 2 (docs/MEMORY_E2E_PREDICTIONS.vi.md, P34-P42): Staged-SD-style chain and static store against
+    # the in-drafter tree with all sources, and the candidate-competition intervention on the GPU.
+    "chain": Arm(routing="fuse", chain=True),
+    "chain_store": Arm(routing="fuse", chain=True, sources="store"),
+    "fuse_store": Arm(routing="fuse", sources="store"),
+    "fuse_fake": Arm(routing="fuse", fake=(3, 1.)),
 }
+# Token ids used for fake candidates; real ids of the model's vocabulary that Q almost never picks.
+FAKE_RANGE = (1000, 61000)
+
+
+def fake_token(key, j, vocab=None):
+    """A deterministic wrong candidate for lookup key `key` (FNV-1a over the key, then slot j), inside FAKE_RANGE
+    and, for a small vocabulary, inside its upper half."""
+    x = 2166136261
+    for t in tuple(key) + (j + 7,):
+        x = ((x ^ (int(t) + 1)) * 16777619) % 2**32
+    low, high = FAKE_RANGE
+    if vocab is not None and high > vocab - 1:
+        low, high = min(low, (vocab - 1) // 2), vocab - 1
+    return low + x % (high - low)
+
+
+class FakeCompetitors:
+    """An index whose every non-empty hit list gains m wrong candidates, each weighted alpha times the top hit.
+    The fakes compete for tree slots and probability mass but are never Q's greedy token, so outputs and drafts
+    do not change; only the number of Q packets can. Backoff lookups (key_hits) read the plain table."""
+
+    def __init__(self, index, m, alpha, vocab=None):
+        self.index, self.m, self.alpha, self.vocab = index, m, alpha, vocab
+        self.table, self.cache = index.table, index.cache
+
+    def hits(self, key):
+        n, found = self.index.hits(key)
+        if not found:
+            return n, found
+        top = found[0][1]
+        return n, list(found) + [(fake_token(key, j, self.vocab), self.alpha * top) for j in range(self.m)]
 # When True, every round of an arm with a stop rule also records the hazard features (log p of the drafted token,
 # top-1 minus top-2 log-prob, top-8 entropy) of each drafted token, so the stop decisions can be replayed offline.
 LOG_HAZARD = False
@@ -512,7 +552,12 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
     """state_log: optional list; when given, each round appends the drafter's final hidden states
     (one fp16 row per draft token) so the state-keyed lookahead memory can be replayed offline."""
     cfg = ARMS[name]
-    policy = TreePolicy(TREE_ARMS[BASE] if cfg.width == WIDTH else replace(TREE_ARMS[BASE], width=cfg.width))
+    settings = TREE_ARMS[BASE]
+    if cfg.width != WIDTH:
+        settings = replace(settings, width=cfg.width)
+    if cfg.chain:
+        settings = replace(settings, children=1, root_children=1)
+    policy = TreePolicy(settings)
     if name == BASE:
         assert state_log is None, "state logging needs the frontier drafting path"
         return original_run(q, p, list(prompt), corpus, eos, limit, "base", tree_width=WIDTH, policy=policy)
@@ -538,9 +583,14 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         if not cfg.routing and len(missing) > 1:
             q.model(ids_tensor(q, missing[:-1]), past_key_values=cache, use_cache=True)
             counts["q_fill_calls"] += 1
-        sources = [(history, 1.), (corpus, .75)]
-        sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
-        sources += feedback.sources()
+        if cfg.sources == "store":
+            sources = [(corpus, .75)]
+        else:
+            sources = [(history, 1.), (corpus, .75)]
+            sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
+            sources += feedback.sources()
+        if cfg.fake:
+            sources = [(FakeCompetitors(idx, *cfg.fake, vocab=q.config.vocab_size), w) for idx, w in sources]
         packet_states = [] if state_log is not None else None
         packets_before = counts["draft_forwards"]
         draft, branches, probs, commit = draft_round(q, cache, prefix, min(cfg.draft_limit, remaining), eos,
