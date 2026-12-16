@@ -237,3 +237,46 @@ Ouroboros 100 câu cũ: γ=16 0,590 lượt Q mỗi token, 52,5 ms mỗi lượt
 Report (`scripts/memory_e2e_report.py`) chấm tự động P26–P33 và in bảng phân rã ms drafter / ms target mỗi token cho
 từng arm. Thời gian dự kiến: khoảng 2 giờ cho 9 arm × 200 câu (ước từ tok/s của lần Main), cộng 15–20 phút tải model và
 dựng index, tức khoảng 2,5 giờ một phiên.
+
+## Kết quả P26–P33: suite `placement` (aafc851, 16/12/2026)
+
+200/200 câu, một phiên T4×2. Phiên này chậm hơn lần Main khoảng 2% ở mọi arm (`fixed2_stop` 42,17 so với 42,9 tok/s;
+`fuse_only` 34,38 so với 35,3), tỉ lệ giữa các arm giữ nguyên. Khớp target 181–185/200 ở mọi arm có drafter.
+
+| Cấu hình | ms/token | ms drafter | ms target | Lượt Q/token | ms/lượt Q | Lượt P/token |
+|---|---|---|---|---|---|---|
+| target_ar | 62,84 | 0 | 62,37 | 0 | — | 1,0 |
+| ouro4_hist | 36,22 | 20,16 | 16,03 | 0,378 | 53,3 | 0,178 |
+| ouro16_hist | 37,23 | 28,66 | 8,52 | 0,516 | 55,5 | 0,089 |
+| fuse_only | 29,08 | 20,15 | 8,30 | 0,539 | 37,4 | 0,094 |
+| fuse_only+mem_all | 26,83 | 17,92 | 8,29 | 0,473 | 37,9 | 0,094 |
+| fuse_stop | 25,23 | 15,81 | 8,81 | 0,415 | 38,1 | 0,112 |
+| fuse_stop+mem_all | 23,36 | 14,17 | 8,59 | 0,365 | 38,8 | 0,109 |
+| fixed2_stop | 23,71 | 14,29 | 8,65 | 0,381 | 37,5 | 0,105 |
+| fixed2_stop_w64 | 23,07 | 13,90 | 8,43 | 0,361 | 38,5 | 0,104 |
+
+| ID | Quan sát | Đứng |
+|---|---|---|
+| P26 | 55,5 so với 37,4 ms mỗi lượt Q (1,49×) | có |
+| P27 | 0,516 so với 0,539 lượt Q mỗi token (0,96×) | có |
+| P28 | 0,178 so với 0,094 lượt P mỗi token (1,90×) | có |
+| P29 | 1,525× [1,507; 1,542] so với ouro4_hist; 1,567× [1,536; 1,599] so với ouro16_hist | có |
+| P30 | 1,028× [1,024; 1,032], vượt cận trên 1,013 | không |
+| P31 | lượt Q giảm 5,3%; mỗi lượt Q đắt thêm 0,99 ms | có |
+| P32 | 1,084× [1,075; 1,092]; lượt Q giảm 12,3% (đúng bằng replay); lượt P −0,11% | có |
+| P33 | tỉ số lợi 0,998 (1,082× / 1,084×); bộ nhớ bớt 2,5% lượt P khi có dừng; khớp target lệch ≤ 3 | có |
+
+**P30 hỏng theo đúng tiêu chí.** Phần drafter của W64 khớp cơ chế (P31): lượt Q giảm 5,3%, mỗi lượt đắt thêm 2,6%, nên ms
+drafter mỗi token giảm 0,39 ms (khoảng 1,7% thời gian, mô hình dự báo 1,1–1,3%). Phần còn lại của 2,8% đến từ phía target:
+mỗi lượt P của W64 rẻ hơn 2,2% (80,9 so với 82,7 ms) dù độ dài nháp (9,65 so với 9,56) và số nhánh (7,95 so với 7,94)
+gần như bằng nhau. Chênh này gắn với thứ tự chạy: thứ tự xoay vòng giữ nguyên thứ tự tương đối giữa các arm, nên W64 luôn
+chạy ngay sau `target_ar` và chạy trước W32 ở 178/200 câu. Ở 178 câu đó, tỉ số ms mỗi lượt P (W64/W32) là 0,974; ở 22 câu
+còn lại là 1,000, và lợi tốc độ là 1,017×. Ước lượng theo cơ chế: W64 nhanh hơn W32 khoảng 1,7%; con số 2,8% có phần là
+hiệu ứng thứ tự. Kết luận cho bài: bề rộng tối ưu nằm quanh W48–W64 và lợi so với W32 nhỏ (1,7–2,8%); mô hình chi phí đánh
+giá thấp khoảng 0,5 điểm phần trăm. Các kết quả chính giữ W32.
+
+Lưu ý phương pháp cho mọi suite: thứ tự xoay vòng cân bằng vị trí tuyệt đối (mỗi vị trí lệch ±0,3% ở ms mỗi lượt P) nhưng
+không cân bằng arm đứng trước. Các so sánh lệch dưới khoảng 2% giữa hai arm cạnh nhau cần một lần chạy có thứ tự cân bằng
+theo cặp (Latin square có cân bằng arm đứng trước) trước khi claim.
+
+**Tổng kết P1–P33:** 29/33 đứng; bốn chỗ hỏng là P3, P10, P25 và P30.
