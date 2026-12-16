@@ -18,14 +18,22 @@ DATA_SHA256 = "5c8835603b8242166c1549d72fd5850c181feb9e391abe3bee189147150a16b4"
 
 def load_data(path):
     path = Path(path)
+    # Found by content, not by name: the pinned JSON under any name, or inside any zip (a renamed dataset or file).
     candidates = [path] if path.is_file() else sorted(path.rglob(DATA)) + sorted(
         path.rglob("retrieval_alignment_kaggle_input.zip"))
+    if not path.is_file():
+        candidates += sorted(set(path.rglob("*.zip")) - set(candidates)) + sorted(
+            q for q in path.rglob("*.json") if q.name != DATA and q.stat().st_size < 50_000_000)
     for candidate in candidates:
         if candidate.suffix == ".zip":
-            with ZipFile(candidate) as z:
-                if DATA not in z.namelist():
-                    continue
-                raw = z.read(DATA)
+            try:
+                with ZipFile(candidate) as z:
+                    names = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == DATA]
+                    if not names:
+                        continue
+                    raw = z.read(names[0])
+            except (OSError, ValueError):
+                continue
         else:
             raw = candidate.read_bytes()
         if sha256(raw).hexdigest() == DATA_SHA256:
