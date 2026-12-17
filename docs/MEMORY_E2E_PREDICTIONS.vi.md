@@ -594,3 +594,26 @@ notebook M3 (Qwen, chỉ cần seed data) và M4 (Llama, cần bundle Llama và 
 | P66 | Trên Llama: cây hơn chuỗi ở kho tĩnh ≥ 1,12×, nguồn trực tuyến hơn kho tĩnh ở chuỗi ≥ 1,15× và ở cây ≥ 1,15×; đường chéo ≥ 1,38× (trước 1,48×); lợi của cây và lợi của nguồn đều dương ở cả hai hàng/cột | CI 95% dưới một ngưỡng |
 | P67 | Ở cả ba thứ tự, `fixed2_stop+mem_all` bớt 8–16% lượt Q mỗi token so với `fixed2_stop`; chênh giữa thứ tự lớn nhất và nhỏ nhất ≤ 3 điểm; lợi thời gian 1,03–1,11× ở mỗi thứ tự | Ra ngoài khoảng ở một thứ tự, hoặc chênh > 3 điểm |
 | P68 | Tới 1.024 token: ≤ 10% output của target chạm trần; tốc độ method + bộ nhớ so với target trong [2,6; 3,6]×, và lệch không quá 10% so với 3,12× ở trần 512 | Ngoài khoảng |
+
+## Làm lại ba bước cốt lõi của đợt 1 theo hai mock review 17/12: P69–P71 (ghi trước khi chạy, 17/12/2026 tối)
+
+Replay CPU trên log GPU sẵn có (Qwen toán `placement`/`fuse_only`, nháp cố định; Llama toán và Qwen code `fixed2_stop`,
+có điều kiện trên trace). Không chạy GPU.
+
+- **Bước 2, cùng thông tin.** Mỗi bộ 30 câu (15 + 15 theo miền, seed cố định). Pool 30 tài liệu mỗi câu: hợp của top-10
+  theo Jaccard prompt, top-10 theo 5-gram output P, top-10 theo 5-gram nháp Q. Chọn tham lam K = 3 và 10 tài liệu để tối
+  thiểu số lượt Q *biết trước đường nháp Q* (cùng thông tin với oracle xếp hạng). So với: không corpus, cả kho, top-K theo
+  từng heuristic, oracle xếp hạng (xếp đúng trong top-6 mỗi nút) trên cả kho và trên tập đã chọn. Kiểm thêm: tham lam so
+  với duyệt hết 120 tập 3-trong-10 trên 30 câu Qwen.
+- **Bước 3, độ phủ ba tầng.** Với mỗi gói Q, phân loại vì sao gói dừng: token kế của Q không có trong nguồn nào (thiếu
+  phủ thô), có nhưng bị cắt khỏi top-k của nút (cắt tỉa), có trong top-k nhưng không vào cây 32 nút (xếp hạng/ngân sách),
+  hoặc hết horizon/EOS. So arm sạch, đối thủ giả trọng số 0 / nửa / đủ, và tiêm độ phủ.
+- **Bước 5, dự báo.** Một hàng mỗi câu. Đặc trưng độ phủ dọc nháp Q như pipeline gốc (`jobB`). So: chia ngẫu nhiên 10 fold
+  (tái lập số gốc), chia theo thời gian (huấn luyện trên khối trước, dự báo khối sau), baseline chỉ-miền và Jaccard, dự báo
+  phần lợi còn lại sau 32 token đầu từ đặc trưng của 32 token đầu.
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P69 | Cùng thông tin: dư địa của oracle xếp hạng trên cả kho ≥ 2 lần dư địa của tập 10 tài liệu chọn tối ưu (đều so với cả kho, production) ở cả 3 bộ; tham lam lệch duyệt hết ≤ 1 điểm ở K = 3 | Tỉ lệ < 2 ở một bộ, hoặc tham lam lệch > 1 điểm |
+| P70 | Đối thủ giả đủ trọng số giữ tỉ lệ thiếu phủ thô (lệch ≤ 0,5 điểm) nhưng tăng tỉ lệ gói dừng do cắt tỉa + xếp hạng ≥ 5 điểm; trọng số 0 cho số lượt Q và phân loại giống hệt arm sạch; tiêm độ phủ giảm tỉ lệ dừng do thiếu phủ thô | Một điều kiện sai |
+| P71 | R² chia ngẫu nhiên của đặc trưng độ phủ ≥ 0,6 ở cả 3 bộ (tái lập); chia theo thời gian thấp hơn ≥ 0,2; dự báo phần còn lại từ 32 token đầu R² ≤ 0,2 (kết quả âm, ghi như vậy) | Một ngưỡng sai |
