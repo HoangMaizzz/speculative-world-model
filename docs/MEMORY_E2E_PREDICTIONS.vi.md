@@ -665,3 +665,23 @@ Vế 1 đứng (≥ 0,6 cả 3 bộ). Vế 2 hỏng theo chiều ngược: chia 
 thứ tự. Vế 3 đứng với chia ngẫu nhiên (0,04–0,10) nhưng Qwen toán chia theo thời gian 0,222 > 0,2. Cách đọc: độ phủ dọc đường
 nháp thật là *giải thích cơ chế* ổn định, không phải *dự báo trước khi giải mã*; 32 token đầu chỉ giải thích ≤ 0,26 phần lợi
 còn lại. Không viết "dự báo được lợi ích" trong bài. Lệch với review độc lập (R² ≈ 0 theo thời gian) cần đối chiếu đặc trưng.
+
+## Việc 6, 7 và T4 của kế hoạch offline: P73–P75 (ghi trước khi chạy, 17/12/2026 22:10)
+
+Replay CPU trên log GPU sẵn có (`experiments/redo_p69_p71/redo_lib6.py`). Kiểm tra harness trước: production W32 phải ra
+đúng 22.636 lượt Q (Qwen toán) và bộ chấm bucket W32 đúng 21.796 như task 3.
+
+- **Việc 6, phân phối của Q.** Chỉ log `placement` (Qwen toán) có `q_top8`. (a) Ô tin cậy *trễ*, không tốn thêm lượt Q:
+  biên top-1 − top-2 của Q ở token nháp ngay trước nút gốc (3 mức, thêm 1 mức "không biết" khi lệch khỏi output P),
+  đưa vào bảng đếm của bộ chấm bucket. (b) Ô tin cậy *dẫn trước* ở chính vị trí được đoán: cần lượt Q, chỉ là trần.
+  (c) Trần "Q xếp hạng gốc": ứng viên ở gốc (vẫn từ truy xuất) xếp theo xác suất thật của Q; nút sâu hơn như production.
+- **Việc 7, W64.** Bộ chấm bucket với cây 64 nút, so production W64, cả 3 bộ.
+- **T4, hình dạng kiểu Staged SD.** Cùng 32 nút, số con theo độ sâu (gốc, 1, 2, 3+) = (6, 3, 2, 1), so production (6, 6, …).
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P73 | (a) bớt thêm < 1,0 điểm % lượt Q so với bucket W32 (kết quả âm dự kiến, ghi như vậy); (c) bớt 4–8% so với production W32, không vượt "sửa xếp hạng ở tầng gốc" của đợt 1 (−7,5%) | (a) ≥ 1,0 điểm, hoặc (c) ngoài 4–8% |
+| P74 | Bucket W64 bớt ≥ 1,5 điểm % lượt Q so với production W64 ở cả 3 bộ, overhead dựng cây + học ≤ 0,3 ms mỗi lượt Q so với production W64 (Python, cùng máy) | Một bộ < 1,5 điểm, hoặc overhead > 0,3 ms |
+| P75 | Hình Staged (6, 3, 2, 1) tốn thêm ≥ 2% lượt Q so với production W32 ở cả 3 bộ | Một bộ < 2% |
+
+Đối chiếu với review độc lập (R² theo thời gian) đã làm trước phần này và là phân tích hồi cứu, không phải dự đoán; ghi ở mục kết quả.
