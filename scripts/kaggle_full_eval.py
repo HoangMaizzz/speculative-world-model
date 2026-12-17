@@ -10,7 +10,7 @@ import re
 import subprocess
 from time import perf_counter
 
-from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, REVIEW2_SUITES, SUITES
+from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, REVIEW2_SUITES, ROUND3_SUITES, SUITES, TABLE_SUITES
 from benchmark_online_corpus import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
@@ -74,7 +74,7 @@ def main():
     python, env = prepare(repo, revision, out)
     log = out/"setup.log"
     build_marker = Path("/tmp/frontier-e2e-venv")/"suffix-build-tools-revision"
-    if args.suite in ("related", "related_mem") and (not build_marker.is_file() or build_marker.read_text() != revision):
+    if args.suite in ("related", "related_mem", *TABLE_SUITES) and (not build_marker.is_file() or build_marker.read_text() != revision):
         setup_command([str(python), "-m", "pip", "install", "nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4"], log)
         build_marker.write_text(revision)
     remaining_hours = args.hours - (perf_counter() - started) / 3600
@@ -94,7 +94,7 @@ def main():
         reporter = "memory_e2e_report.py" if args.suite in MEMORY_SUITES else "full_eval_report.py"
         report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]
         report_code = run_streamed(report, cwd=repo, env=env, log_path=out/"report.log")
-        if report_code and args.suite in REVIEW2_SUITES:   # results are complete; analysed offline
+        if report_code and args.suite in REVIEW2_SUITES + ROUND3_SUITES:   # results are complete; analysed offline
             print(f"Report step failed ({report_code}); the results ZIP is complete and is analysed offline.",
                   flush=True)
         elif report_code:

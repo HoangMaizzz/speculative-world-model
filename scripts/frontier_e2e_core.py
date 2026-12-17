@@ -40,6 +40,8 @@ class Arm:
     chain: bool = False   # one candidate per node (children = root_children = 1): a Staged-SD-style draft chain
     sources: str = "all"  # "all": request history + corpus + rejected suffixes; "store": the corpus index alone
     fake: tuple = ()      # (m, alpha): m wrong candidates of weight alpha * top hit added at every lookup
+    drop: str = ""        # memory sources left out: "H" request history, "R" rejected suffixes (leave-one-out)
+    rank: str = ""        # "bucket": self-calibrating tree ranking learned from Q's own greedy tokens (rank_calibration)
 
 
 ARMS = {
@@ -79,7 +81,14 @@ ARMS = {
     "chain_store": Arm(routing="fuse", chain=True, sources="store"),
     "fuse_store": Arm(routing="fuse", sources="store"),
     "fuse_fake": Arm(routing="fuse", fake=(3, 1.)),
+    # Round 3 (docs/MEMORY_E2E_PREDICTIONS.vi.md, P58-P64): the method with the self-calibrating tree ranking, and the
+    # method without one memory source at a time (the store and cross-request outputs are left out through the bank).
+    "fixed2_rank": Arm(routing="fixed2", stop="cost", rank="bucket"),
+    "fixed2_noH": Arm(routing="fixed2", stop="cost", drop="H"),
+    "fixed2_noR": Arm(routing="fixed2", stop="cost", drop="R"),
 }
+# Self-calibrating rankers, one per arm, kept across prompts like HANDOFF (saved with the run state).
+RANKERS = {}
 # Token ids used for fake candidates; real ids of the model's vocabulary that Q almost never picks.
 FAKE_RANGE = (1000, 61000)
 
@@ -486,6 +495,10 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         if states is not None:
             # Final hidden state of every row that produced a draft token, in draft order.
             states.append(hidden_rows[used].to(torch.float16).cpu())
+        if hasattr(policy, "learn"):
+            stamp = perf_counter()
+            policy.learn(draft[start:], eos)
+            counts["rank_learn_ms"] += (perf_counter() - stamp) * 1000
         if mode == "reuse":
             known.update({draft[:start] + path: top1[row] for path, row in locations.items()})
         if need_prob:
@@ -557,7 +570,11 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         settings = replace(settings, width=cfg.width)
     if cfg.chain:
         settings = replace(settings, children=1, root_children=1)
-    policy = TreePolicy(settings)
+    if cfg.rank:
+        from rank_calibration import BucketCalibrator, CalibratedPolicy
+        policy = CalibratedPolicy(settings, RANKERS.setdefault(name, BucketCalibrator()))
+    else:
+        policy = TreePolicy(settings)
     if name == BASE:
         assert state_log is None, "state logging needs the frontier drafting path"
         return original_run(q, p, list(prompt), corpus, eos, limit, "base", tree_width=WIDTH, policy=policy)
@@ -586,8 +603,9 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         if cfg.sources == "store":
             sources = [(corpus, .75)]
         else:
-            sources = [(history, 1.), (corpus, .75)]
-            sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
+            sources = [(history, 1.), (corpus, .75)] if "H" not in cfg.drop else [(corpus, .75)]
+            if "R" not in cfg.drop:
+                sources.extend((idx, 1.5*.75**age) for age, idx in enumerate(reversed(recent)))
             sources += feedback.sources()
         if cfg.fake:
             sources = [(FakeCompetitors(idx, *cfg.fake, vocab=q.config.vocab_size), w) for idx, w in sources]

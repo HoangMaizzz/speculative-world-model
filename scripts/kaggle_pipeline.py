@@ -24,6 +24,13 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
                 llama/math bundle and HF_TOKEN)
   eagle3        the official EAGLE-3 head on the same prompts, alone and with a memory branch, in its own venv
                 (scripts/kaggle_eagle3.py, P50-P54); runs after eagle_ours, whose results ZIP gives the prompts
+  table_qwen    round 3 main table on Qwen math (P58-P64): every baseline, the method, its memory and its
+                self-calibrating ranking in one session
+  loo_qwen      round 3: the method with each memory source left out, Qwen math (P61-P62)
+  table_code    the round 3 main table on Qwen code (needs the qwen/code bundle)
+  table_llama   the round 3 main table on Llama math (needs the llama/math bundle and HF_TOKEN)
+Group M1 = table_qwen, loo_qwen (seed data only); group M2 = table_code, table_llama (both bundles, HF_TOKEN). The two
+can run in two notebooks at the same time.
 Group R1 = staged, long, audit; group R2 = holdout, fp32, llama_staged; group E = eagle_ours, eagle3. The two can run in two notebooks at the
 same time (Kaggle allows two GPU batch sessions at once): R1 needs only the seed data, R2 also the two bundles.
 Group K = the three cluster stages. They read the bundles of the earlier sessions from --bundles (any folder below
@@ -55,28 +62,32 @@ from zipfile import ZipFile
 
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
-         "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3")
+         "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3",
+         "table_qwen", "loo_qwen", "table_code", "table_llama")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
           "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
-          "E": ("eagle_ours", "eagle3")}
+          "E": ("eagle_ours", "eagle3"), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
         "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None),
         "placement": ("placement", None), "staged": ("staged", None), "long": ("long", None),
         "holdout": ("holdout_mixed", None), "fp32": ("fp32_small", None), "llama_staged": ("staged_llama", None),
-        "eagle_ours": ("eagle_ref", None)}
+        "eagle_ours": ("eagle_ref", None), "table_qwen": ("table_qwen", None), "loo_qwen": ("loo_qwen", None),
+        "table_code": ("table_code", None), "table_llama": ("table_llama", None)}
 MAX_NEW = {"long": 512}
-INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged")
+INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged", "table_qwen", "loo_qwen", "table_code",
+               "table_llama")
 AUDIT = ("audit",)
 EAGLE = ("eagle3",)
 ARCHIVE = "full_eval_results.zip"
 # Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
 BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus"),
              "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None),
-             "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None)}
-GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3")
+             "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None),
+             "table_code": ("qwen", "code", None), "table_llama": ("llama", "math", None)}
+GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600

@@ -543,3 +543,35 @@ khung EAGLE; đưa vào `eagle_gap_model.py --microbench` và commit dự báo s
 
 Nếu P57 hỏng ở phía dưới (R < 1,10) mà P56 đứng, mô hình vẫn giải thích được vì sao: microbenchmark sẽ cho thấy d hoặc b
 khác tiên nghiệm. Nếu P56 hỏng, khung hạch toán không chuyển được sang EAGLE-3 trên phần cứng mới và bài phải nói vậy.
+
+## Vòng 3: bảng chính một phiên, xếp hạng tự hiệu chỉnh, bỏ từng nguồn bộ nhớ: P58–P64 (ghi trước khi chạy, 17/12/2026)
+
+**Xếp hạng tự hiệu chỉnh** (`scripts/rank_calibration.py`, arm `fixed2_rank+mem_all`). Cây của method xếp ứng viên
+theo ước lượng xác suất drafter chọn token đó, đọc từ một bảng đếm theo ô: hạng tại node, khoảng tỉ trọng, độ sâu, số nguồn
+có token, độ dài ngữ cảnh khớp, loại nguồn. Mỗi tầng ô làm mượt về tầng thô hơn, tầng thô nhất về tỉ trọng của production.
+Nhãn miễn phí: sau mỗi lượt Q, token greedy của Q cho biết ứng viên nào đúng ở từng node trên đường của nó. Học trực
+tuyến, giữ qua các câu, lưu cùng trạng thái chạy để resume. Output không đổi: cây chỉ quyết định Q kiểm đường nào.
+
+Replay trên log GPU cũ (200 câu Main, so với cây production cùng bề rộng 32, có kho lưu sẵn): lượt Q −3,71% [−4,13; −3,31]
+(Qwen toán), −2,71% [−3,20; −2,24] (Llama toán), −3,31% [−3,91; −2,75] (Qwen code); CPU thêm 0,18–0,21 ms mỗi lượt Q
+(bộ logistic 20 đặc trưng cũ: khoảng +1 ms, gần như ăn hết lợi). Module trong repo cho kết quả trùng replay.
+
+**Bỏ từng nguồn bộ nhớ trên GPU** (suite `loo_qwen`, Qwen toán): `fixed2_noH+mem_all` (không lịch sử request),
+`fixed2_stop` (không output trong kho, chỉ 16 seed), `fixed2_stop+mem_frozen` (kho không học output của chính arm),
+`fixed2_noR+mem_all` (không hậu tố bị loại), so với `fixed2_stop+mem_all`. Replay trước đó (arm `fuse_only`): bỏ lịch sử
++17,8% lượt Q, bỏ kho +14,1%, bỏ hậu tố bị loại +12,7%, bỏ output request trước +0,1% khi đã có kho.
+
+**Bảng chính một phiên** (suite `table_qwen`, `table_llama`, `table_code`; 200 câu Main; thứ tự Williams): target, HF
+assisted, PLD, REST, SuffixDecoding, Token Recycling, Ouroboros γ=4, kiểu Staged SD (`chain_store+mem_frozen`),
+`fixed2_stop`, `fixed2_stop+mem_all`, `fixed2_rank+mem_all`. Llama bỏ Ouroboros (adapter viết cho Qwen); code bỏ REST
+(datastore là GSM8K + MATH train).
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P58 | `fixed2_rank+mem_all` bớt lượt Q mỗi token so với `fixed2_stop+mem_all` ở cả 3 setting, mỗi setting ≥ 1,5% và CI 95% không chứa 0 | Một setting < 1,5% hoặc CI chứa 0 |
+| P59 | Lợi thời gian của ranking trong [1,000; 1,030]×, CI dưới ≥ 0,995 (không chậm hơn), và bằng quy tắc 1/(1 − r·s) trừ overhead CPU sai ≤ 1,5 điểm; overhead (q_build_ms + rank_learn_ms thêm) ≤ 0,4 ms mỗi lượt Q | Một setting CI dưới < 0,995, sai quy tắc > 1,5 điểm, hoặc overhead > 0,4 ms |
+| P60 | Output của `fixed2_rank+mem_all` khớp target ở số câu lệch không quá 5 so với `fixed2_stop+mem_all` (chỉ near-tie FP16) | Lệch > 5 câu, hoặc một chỗ lệch có biên top-1 − top-2 ≥ 0,1 |
+| P61 | Trên GPU, thứ tự đóng góp lượt Q là lịch sử > kho > hậu tố bị loại > output request trước; bỏ lịch sử và bỏ kho mỗi cái tăng ≥ 8% lượt Q, bỏ hậu tố tăng ≥ 4%, bỏ output request trước thay đổi trong ±2% | Sai thứ tự hoặc sai một ngưỡng |
+| P62 | Với mỗi arm bỏ nguồn, tỉ số thời gian so với `fixed2_stop+mem_all` bằng quy tắc 1/(1 − r·s) (r từ lượt Q, s đo trong cùng phiên) sai ≤ 2 điểm | Một arm sai > 2 điểm |
+| P63 | `fixed2_stop+mem_all` hoặc `fixed2_rank+mem_all` nhanh nhất ở cả 3 setting, CI 95% của tỉ số so với baseline nhanh nhất > 1; tốc độ so với target: Qwen toán [2,6; 3,4]×, Llama toán [2,8; 3,6]×, Qwen code [2,2; 3,4]× | Một baseline không chậm hơn rõ, hoặc ngoài khoảng |
+| P64 | Kiểu Staged SD chậm hơn `fixed2_stop+mem_all` ≥ 1,35× ở cả 3 setting (T4 trước: 1,52× Qwen, 1,48× Llama); Ouroboros chậm hơn ≥ 1,5× trên Qwen toán (trước: 1,81×) | CI 95% dưới ngưỡng |

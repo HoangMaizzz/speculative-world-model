@@ -160,15 +160,37 @@ EAGLE_REF_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all")
 EAGLE_REF_PAIRS = (("target_ar", "fixed2_stop"), ("target_ar", "fixed2_stop+mem_all"),
                    ("fixed2_stop", "fixed2_stop+mem_all"))
 REVIEW2_SUITES = ("staged", "staged_llama", "long", "holdout_mixed", "fp32_small", "eagle_ref")
+# Round 3 (docs/MEMORY_E2E_PREDICTIONS.vi.md, P58-P64): the main table, one session per setting, every baseline beside
+# the method, its memory and its self-calibrating ranking; and the memory sources left out one at a time on GPU.
+# Llama drops Ouroboros (its adapter is written for Qwen); code drops REST (its datastore is GSM8K + MATH train).
+TABLE_ARMS = ("target_ar", "hf_assisted", "hf_pld", "rest", "suffix_decoding", "token_recycling", "ouro4_hist",
+              "chain_store+mem_frozen", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_rank+mem_all")
+TABLE_LLAMA_ARMS = tuple(a for a in TABLE_ARMS if a != "ouro4_hist")
+TABLE_CODE_ARMS = tuple(a for a in TABLE_ARMS if a != "rest")
+TABLE_COMPARE = ("hf_assisted", "hf_pld", "rest", "suffix_decoding", "token_recycling", "ouro4_hist",
+                 "chain_store+mem_frozen", "fixed2_stop")
+
+
+def table_pairs(arms):
+    return (tuple(("target_ar", a) for a in arms[1:]) + tuple((a, "fixed2_stop+mem_all") for a in TABLE_COMPARE if a in arms)
+            + (("fixed2_stop+mem_all", "fixed2_rank+mem_all"),))
+
+
+LOO_ARMS = ("fixed2_stop+mem_all", "fixed2_noH+mem_all", "fixed2_stop", "fixed2_stop+mem_frozen", "fixed2_noR+mem_all")
+LOO_PAIRS = tuple((a, "fixed2_stop+mem_all") for a in LOO_ARMS[1:])
+TABLE_SUITES = ("table_qwen", "table_llama", "table_code")
+ROUND3_SUITES = TABLE_SUITES + ("loo_qwen",)
+BALANCED_SUITES = REVIEW2_SUITES + ROUND3_SUITES
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
 OURO = ("ouro4_reset", "ouro4_hist", "ouro16_hist", "ouro4_hist+mem_all")
 MEMORY_SUITES = (("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
-                 + REVIEW2_SUITES)
+                 + REVIEW2_SUITES + ROUND3_SUITES)
 BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed",
-                 "eagle_ref")
-SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama", "eagle_ref": "llama"}
-SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed"}
+                 "eagle_ref", "table_llama", "table_code")
+SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama", "eagle_ref": "llama",
+                "table_llama": "llama"}
+SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed", "table_code": "code"}
 # Bundle workload each bundle suite reads (the mixed holdout reads the code bundle; its math half is the pinned data).
 BUNDLE_WORKLOAD = {"holdout_mixed": "code"}
 CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
@@ -182,23 +204,28 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "placement": (PLACEMENT_ARMS, PLACEMENT_PAIRS), "staged": (STAGED_ARMS, STAGED_PAIRS),
           "staged_llama": (STAGED_LLAMA_ARMS, STAGED_LLAMA_PAIRS), "long": (LONG_ARMS, LONG_PAIRS),
           "holdout_mixed": (HOLDOUT_ARMS, HOLDOUT_PAIRS), "fp32_small": (FP32_ARMS, FP32_PAIRS),
-          "eagle_ref": (EAGLE_REF_ARMS, EAGLE_REF_PAIRS)}
+          "eagle_ref": (EAGLE_REF_ARMS, EAGLE_REF_PAIRS),
+          "table_qwen": (TABLE_ARMS, table_pairs(TABLE_ARMS)), "table_llama": (TABLE_LLAMA_ARMS, table_pairs(TABLE_LLAMA_ARMS)),
+          "table_code": (TABLE_CODE_ARMS, table_pairs(TABLE_CODE_ARMS)), "loo_qwen": (LOO_ARMS, LOO_PAIRS)}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
                 "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
                 "staged": CONFIG, "staged_llama": CONFIG, "long": CONFIG, "fp32_small": CONFIG,
-                "holdout_mixed": HOLDOUT_CONFIG, "eagle_ref": CONFIG}
+                "holdout_mixed": HOLDOUT_CONFIG, "eagle_ref": CONFIG, "table_qwen": CONFIG, "table_llama": CONFIG,
+                "table_code": CODE_CONFIG, "loo_qwen": CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
                       **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100, "staged": 100, "staged_llama": 100,
-                      "long": 50, "fp32_small": 50, "holdout_mixed": None, "eagle_ref": 100}
+                      "long": 50, "fp32_small": 50, "holdout_mixed": None, "eagle_ref": 100,
+                      **dict.fromkeys(ROUND3_SUITES, 100)}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
                "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
                "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18,
                "placement": 18, "staged": 18, "staged_llama": FAMILIES["llama"]["eval_gpu0_layers"], "long": 18,
-               "holdout_mixed": 18, "eagle_ref": FAMILIES["llama"]["eval_gpu0_layers"]}
+               "holdout_mixed": 18, "eagle_ref": FAMILIES["llama"]["eval_gpu0_layers"], "table_qwen": 18,
+               "table_llama": FAMILIES["llama"]["eval_gpu0_layers"], "table_code": 18, "loo_qwen": 18}
 
 
 def suite_family(suite):
@@ -259,9 +286,11 @@ class RunState:
     """Cross-prompt state of the methods that keep one: Ouroboros history pool, Token Recycling matrix,
     SuffixDecoding global tree (rebuilt by replaying earlier responses). Saved after every prompt."""
 
-    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None, ouro16=None, ouro_mem=None):
+    def __init__(self, ouro=None, recycling=None, suffix=None, suffix_mem=None, ouro16=None, ouro_mem=None,
+                 rankers=None):
         self.ouro, self.recycling, self.suffix, self.suffix_mem = ouro, recycling, suffix, suffix_mem
         self.ouro16, self.ouro_mem = ouro16, ouro_mem
+        self.rankers = rankers      # frontier_e2e_core.RANKERS: self-calibrating rankers, learned across prompts
 
     def dump(self):
         out = {}
@@ -278,6 +307,8 @@ class RunState:
             out["suffix"] = list(self.suffix.history)
         if self.suffix_mem is not None:
             out["suffix_mem"] = list(self.suffix_mem.history)
+        if self.rankers:
+            out["rankers"] = {arm: r.state() for arm, r in self.rankers.items()}
         return out
 
     def load(self, state):
@@ -294,6 +325,10 @@ class RunState:
             self.suffix.replay(state["suffix"])
         if self.suffix_mem is not None:
             self.suffix_mem.replay(state["suffix_mem"])
+        if self.rankers is not None and state.get("rankers"):
+            from rank_calibration import BucketCalibrator
+            self.rankers.clear()
+            self.rankers.update({arm: BucketCalibrator().load(s) for arm, s in state["rankers"].items()})
 
 
 def williams(n):
@@ -514,7 +549,7 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
             write_results(out, manifest, rows, paired)
             print(f"Time budget reached after {len(rows)} prompts; resume from {out/ARCHIVE}", flush=True)
             return rows, False
-        order = arm_order(i, manifest["arms"], balanced=manifest.get("suite") in REVIEW2_SUITES)
+        order = arm_order(i, manifest["arms"], balanced=manifest.get("suite") in BALANCED_SUITES)
         runs = {}
         for arm in order:
             bank, select_ms = banks[arm], 0.
@@ -648,6 +683,13 @@ def build_state(suite, p, data, seed_docs, suffix_build, memory_docs=()):
         return RunState(ouro=CacheEngine(LEVEL, WINDOW))
     if suite == "placement":
         return RunState(ouro=CacheEngine(LEVEL, WINDOW), ouro16=CacheEngine(LEVEL, WINDOW))
+    if suite in TABLE_SUITES:
+        from build_suffix_decoding import load as load_suffix
+        from frontier_e2e_core import RANKERS
+        from related_baselines import SuffixProposer, TokenRecyclingProposer
+        return RunState(ouro=CacheEngine(LEVEL, WINDOW) if suite == "table_qwen" else None,
+                        recycling=TokenRecyclingProposer(p.config.vocab_size),
+                        suffix=SuffixProposer(load_suffix(suffix_build), seed_documents=seed_docs), rankers=RANKERS)
     if suite == "staged":
         from ouro_qwen import corpus_pool
         return RunState(ouro=CacheEngine(LEVEL, WINDOW), ouro_mem=corpus_pool(memory_docs))
@@ -845,6 +887,31 @@ def main():
                                           min_token_prob=.1, use_tree_spec=True, seed_documents=16,
                                           global_tree="kept across prompts",
                                           mem_all="global tree also seeded with every memory-corpus output"))
+    if args.suite in TABLE_SUITES:
+        if "rest" in arms:
+            rest, rest_meta = prepare_rest(out, tokenizer, lock["datasets"] | lock["rest_datasets"])
+            extra["rest_datastore"] = rest_meta
+        extra["round3"] = dict(
+            predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md, P58-P64",
+            rank="fixed2_rank: the method's tree ranked by a count table over (rank, share bin, depth, sources hitting "
+                 "the token, longest context, source kinds), smoothed level by level toward the share, learned online "
+                 "from Q's own greedy tokens (scripts/rank_calibration.py), kept across prompts",
+            mem_frozen="seed documents + every corpus output, never updated with the arm's outputs (a static store)",
+            chain="Staged-SD-style: one retrieved chain per Q forward from the static store",
+            suffix_decoding=dict(source="ArcticInference 0.3.0 suffix tree core (vendored)", max_tree_depth=64,
+                                 max_spec_tokens=64, max_spec_factor=1.0, max_spec_offset=0.0, min_token_prob=.1,
+                                 use_tree_spec=True, seed_documents=16, global_tree="kept across prompts"),
+            token_recycling=dict(source="Luowaterbi/TokenRecycling@1b4c05c ported", topk=8, template="2.2.2",
+                                 matrix="kept across prompts"),
+            hf=dict(transformers=transformers.__version__, pld=dict(prompt_lookup_num_tokens=10,
+                    max_matching_ngram_size=2), assisted=dict(num_assistant_tokens=20, schedule="constant",
+                    assistant_confidence_threshold=.4)))
+    if args.suite == "loo_qwen":
+        extra["round3"] = dict(
+            predictions="docs/MEMORY_E2E_PREDICTIONS.vi.md, P58-P64",
+            leave_one_out=dict(noH="no request history source", noC="fixed2_stop: no store outputs (seeds only)",
+                               noX="mem_frozen: the store never learns the arm's own outputs",
+                               noR="no rejected-suffix sources"))
     if args.suite == "related":
         rest, rest_meta = prepare_rest(out, tokenizer, lock["datasets"] | lock["rest_datasets"])
         extra = dict(rest_datastore=rest_meta,
@@ -959,6 +1026,8 @@ def main():
                                wall_ms=res["counts"]["wall_ms"])
         atomic(out/"preflight.json", report)
         HANDOFF.clear()
+        from frontier_e2e_core import RANKERS
+        RANKERS.clear()
         print("Warmup first differing token vs serial P:",
               {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
         infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters, rest_mem=rest_mem, pairs=pairs)
