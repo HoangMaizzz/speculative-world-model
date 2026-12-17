@@ -13,7 +13,7 @@ BUNDLES = Path("/kaggle/input")
 RESUME = None  # Phiên trước hết giờ: gắn output của phiên đó làm input rồi điền thư mục của nó ở đây.
 HOURS = 11.3
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "99622913f6f617437b30cbaf6687be0ccecfd851"
+REF = "d40314c4bf9a02413f857d18d4358272e5bfedca"
 
 if RESUME and not Path(RESUME).is_dir():
     raise FileNotFoundError(RESUME)
