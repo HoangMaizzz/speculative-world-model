@@ -1,0 +1,42 @@
+# Canonical numbers for the paper (single source, 17/12/2026)
+
+Answers W7 of the 17/12 mock review. Every number in the paper, abstract and report comes from this table. When a
+run is redone, update the row here first.
+
+## Conventions
+
+- Speed ratio = (ms per output token of the baseline) / (ms per output token of the arm), from totals over prompts.
+- 95% intervals: paired bootstrap over prompts (4,000 resamples).
+- "Q calls" = drafter forwards.
+- Three agreement columns, never merged: **same drafts** (two arms produce identical drafts round by round), **same
+  output** (two arms produce identical outputs), **matches P** (output equals sequential greedy P).
+- No "Theorem 1" and no "Proposition 2". The cost-based stopping rule and the two-node hedge are design rules with
+  measured effects. The closed-form τ* failed its pre-registered test (T3) and is not claimed.
+- "Staged-SD-style" means our own arm `chain_store+mem_frozen`: a static retrieval chain inside the drafter over a
+  frozen store. It is inspired by Staged SD, not a reimplementation of it. Paper name: **"static retrieval chain
+  (Staged-SD-inspired)"**.
+
+## Numbers
+
+| Claim | Value | Source |
+|---|---|---|
+| Pre-registered predictions scored so far | 45 of 53 hold. Withdrawn before running: P48–P49. Pending: P43–P47 (GB10), P55–P57 (GB10), P58–P68 (round 3 and follow-ups) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
+| Fixed horizon: cross-arm replay error | −0.02% / +0.02% total Q calls; 178 / 175 of 200 prompts exact; self-replay 200/200 | `docs/C1_FIXED_HORIZON.md`, `experiments/c1/` |
+| Adaptive stopping: conditional replay | Forward +1.1 to +2.6%; backward +4.2 to +8.2%. The two directions bracket the measured corpus saving in 5/5 trace pairs | same |
+| Shorter first-round draft is a prefix of the longer one | 384/384 cases | same |
+| Same drafts / same output at fixed horizon (`fuse_only` vs `+mem_all`, FP16) | 173/200 / 200/200 | `experiments/divergence/agreement_pairs.csv` |
+| Same output across memory, adaptive stopping | 184–192 of 200 prompts (holdout 280/300) | same |
+| Matches P, all drafting arms and baselines, 9 suites | 172–188 of 200 prompts; holdout 273–275 of 300; 512 tokens 93–94 of 100 | `experiments/divergence/agreement_arms.csv` |
+| Logged FP16 margin at the first divergence | 0, 0.0156 or 0.0312 in every suite except the holdout (0.0625 at `mbpp:70`). Unique cases: 70 / 60 / 42 / 1 | `experiments/divergence/cases.json`; FP32 recompute pending (`kaggle/cell_divergence_fp32.py`) |
+| Main table, Qwen math, one session (`table_qwen`) | Method 2.89× [2.84; 2.94] vs target. Method is faster than: Token Recycling 1.51×, Ouroboros 1.66×, SuffixDecoding 1.80×, static chain 1.86×, HF PLD 2.02×, HF assisted 2.14×, REST 2.79× | `experiments/round3/table_qwen_*` |
+| Store (external corpus) gain, same session | 1.083× [1.072; 1.093] | same |
+| Self-calibrating ranking on GPU | −3.14% [−2.58; −3.70] Q calls; 1.009× [1.003; 1.015] speed; +0.46 ms CPU per Q call | same |
+| Held-out 300 prompts / 512-token outputs | 2.65× / 3.12× vs target | earlier sessions (`holdout_mixed`, `long`) |
+| Tree + all sources vs static chain over a frozen store (staged session) | 1.52× (Qwen), 1.48× (Llama) | `staged`, `staged_llama` |
+| Ouroboros given the same corpus | **0.995× [0.988; 1.002]** (38.50 → 38.70 ms/token); the method is 1.80× faster than Ouroboros in that session | `staged` |
+| Fake candidates (decoy) on GPU | Q calls 1.255×, time 1.169× slower, outputs unchanged 200/200 | `staged` (`fuse_fake+mem_all`) |
+| Coverage explains per-prompt savings | R² 0.80–0.89 (random 10-fold), 0.81–0.88 (time-ordered). Prompt similarity ≤ 0.24. Not predictive: the first 32 tokens give R² 0.03–0.26 for the remaining saving | P71, `experiments/redo_p69_p71/` |
+| Ranking vs selection, equal information | Ranking oracle −21 to −28% Q calls vs the full store; best 10 chosen documents −0.7 to −3.4%; ratio 6.4–37.9 | P69 |
+| Perfect coverage at every node | −13 to −15% Q calls only; the stops move to ranking / tree budget | P70 |
+| EAGLE-3 on T4 (untuned default tree) | Method speedup / EAGLE-3 speedup = 1.27× [1.23; 1.32]; MATH-500 1.46×, GSM8K 1.06× | `eagle3_results` |
+| Cost stopping rule | 1.15× vs no stopping; 13–15% faster than a fixed length; a tuned static threshold reaches 1.005× [1.000; 1.009] of it; 98.6–100% of the best threshold per drafter | stopping-rule GPU runs |
