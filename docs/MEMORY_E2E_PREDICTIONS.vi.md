@@ -502,3 +502,44 @@ Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi ch�
 - **P54.** Nhánh bộ nhớ tăng token/vòng 3,8% nhưng phần thêm (truy xuất 0,13 ms/token, head thêm 0,4 ms/token, verify cây lớn hơn)
   ăn hết. GSM8K: 0,957×; MATH-500: 0,995×. Cùng corpus: trong bước kiểm của drafter 1,055×, trong Ouroboros 1,005×, phía verifier
   của EAGLE-3 0,980×. Chỗ đặt quyết định giá trị của bộ nhớ.
+
+## Khoảng cách method–EAGLE-3 trên GB10: P55–P57 (ghi trước khi chạy, 17/12/2026)
+
+**Mô hình** (`scripts/eagle_gap_model.py`). Thời gian mỗi token của mỗi bên, tính theo đơn vị một bước tự hồi quy của target
+trong khung code của chính bên đó:
+
+- method: t_m = q·a + p·(1 + d_m) + o_m
+- EAGLE-3: t_E = r·(b + 1 + d_E) + o_E
+- Tăng tốc = 1/t; khoảng cách R = t_E / t_m.
+
+Số lượt không phụ thuộc phần cứng (greedy): q = 0,400 lượt Q/token, p = 0,1195 lượt verify/token (khoảng 97 nút mỗi lượt),
+r = 0,1881 vòng EAGLE-3/token (60 nút). Tỉ số chi phí đo trên T4: a = 0,357 (một forward Q so với một bước AR), d_m = 0,272,
+b = 0,556 (8 forward của head mỗi vòng), d_E = 0,422, o_m = 0,011, o_E = 0,015. Mô hình tái tạo T4: method 3,27× (đo 3,29×),
+EAGLE-3 2,59× (đo 2,59×), R = 1,263 (đo 1,273).
+
+Hai hệ quả của mô hình, dùng để đọc kết quả GB10:
+- Verify rẻ đi (d nhỏ lại) làm R giảm: EAGLE-3 verify nhiều lần hơn mỗi token (0,188 so với 0,120) và mỗi lần đắt hơn.
+- Drafter rẻ đi so với bước AR làm R tăng: method trả cho drafter 0,143 bước AR mỗi token, EAGLE-3 trả cho head 0,105.
+- Nếu verify và drafter đều miễn phí, R → r/p = 1,57: phần lõi của khoảng cách là method nhận khoảng 8,4 token mỗi lượt
+  verify, EAGLE-3 nhận 5,3 token mỗi vòng.
+
+**Tiên nghiệm cho GB10.** Cân bằng tính toán/băng thông của GB10 khoảng gấp 4 lần T4 (đo được khoảng 100 TFLOPS BF16 và
+khoảng 205 GB/s), nên phần chi phí thêm của một lượt verify rộng (d) còn 0,2–0,8 lần T4. Forward của drafter và head là băng
+thông cộng overhead, trong khi bước AR 8B chậm đi vì băng thông thấp hơn, nên a, b, o còn 0,5–1,1 lần T4 (head và Q lệch nhau
+tối đa 0,15). Lưới 1027 điểm: R từ 1,08 đến 1,47; phân vị 5/50/95% là 1,135 / 1,248 / 1,387. Kịch bản trung tâm (d × 0,45,
+drafter × 0,85): method 3,77×, EAGLE-3 3,08×, R = 1,23.
+
+**Thiết kế GB10.** Cùng 200 câu Main, cùng model, FP16, greedy, HF eager cho method; EAGLE-3 chính thức `cb7e0841` với
+total_token 60, depth 7, top_k 10 như trên T4. Thêm một arm phụ: EAGLE-3 với total_token chọn trên 20 câu dev tách riêng
+(trong {32, 48, 60, 80}), báo cáo bên cạnh, không tính vào P55–P57. Trước lượt E2E chạy microbenchmark đo sáu thời gian:
+bước AR và lượt verify khoảng 97 nút trong khung của method, một forward Q, bước AR, một vòng head và lượt verify 60 nút trong
+khung EAGLE; đưa vào `eagle_gap_model.py --microbench` và commit dự báo số trước khi chạy E2E.
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P55 | Token mỗi vòng của EAGLE-3 trên GB10 bằng T4 (5,32) sai lệch ≤ 3%; số forward head mỗi vòng không đổi | Lệch > 3% |
+| P56 | Đưa sáu thời gian microbenchmark GB10 vào mô hình (số lượt lấy từ T4): dự báo tăng tốc của mỗi bên và R sai ≤ 8% tương đối so với E2E | Một trong ba sai > 8% |
+| P57 | R trên GB10 nằm trong [1,10; 1,40], ước lượng điểm 1,23: method vẫn hơn EAGLE-3, khoảng cách thu hẹp nhẹ so với T4 (1,27) | CI 95% của R ra ngoài [1,10; 1,40] |
+
+Nếu P57 hỏng ở phía dưới (R < 1,10) mà P56 đứng, mô hình vẫn giải thích được vì sao: microbenchmark sẽ cho thấy d hoặc b
+khác tiên nghiệm. Nếu P56 hỏng, khung hạch toán không chuyển được sang EAGLE-3 trên phần cứng mới và bài phải nói vậy.
