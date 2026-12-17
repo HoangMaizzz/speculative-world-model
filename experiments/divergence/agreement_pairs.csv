@@ -1,0 +1,15 @@
+suite,pair,n,same_drafts,same_output,match_P
+table_qwen,fixed2_stop | fixed2_stop+mem_all,200,0.0,189,183 | 179
+table_qwen,fixed2_stop+mem_all | fixed2_rank+mem_all,200,6.0,192,179 | 182
+placement,fuse_only | fuse_only+mem_all,200,173.0,200,181 | 181
+placement,fuse_stop | fuse_stop+mem_all,200,0.0,186,185 | 182
+staged,fuse_store+mem_frozen | fuse_only+mem_all,200,169.0,200,181 | 181
+staged,chain_store+mem_frozen | chain+mem_all,200,174.0,200,181 | 181
+staged,fuse_only+mem_all | fuse_fake+mem_all,200,175.0,200,181 | 181
+staged,ouro4_hist | ouro4_hist+mem_all,200,,187,183 | 184
+staged_llama,fuse_store+mem_frozen | fuse_only+mem_all,200,157.0,200,175 | 175
+long_512,fixed2_stop | fixed2_stop+mem_all,100,0.0,93,93 | 94
+holdout_mixed,fixed2_stop | fixed2_stop+mem_all,300,0.0,280,274 | 273
+cluster_qwen,fixed2_stop | fixed2_stop+mem_all,200,0.0,189,181 | 184
+cluster_llama,fixed2_stop | fixed2_stop+mem_all,200,1.0,184,177 | 177
+cluster_code,fixed2_stop | fixed2_stop+mem_all,200,0.0,190,186 | 187
