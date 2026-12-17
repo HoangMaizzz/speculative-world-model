@@ -450,9 +450,16 @@ def q_top(q, prompt, reference, k=Q_TOP):
     return dict(ids=top.tolist(), logprobs=[[round(v, 3) for v in row] for row in logprobs.tolist()])
 
 
-def compare_to_reference(rows_runs, prompt, diagnose):
+def reference_arm(arms, reference=REFERENCE):
+    """The arm whose output the others are compared with: target_ar when the suite runs it, else the suite's first arm
+    (the clean method arm of loo_qwen, decoy_qwen, order_s*, grid_llama). Columns keep the name exact_vs_target."""
+    arms = list(arms)
+    return reference if reference in arms else arms[0]
+
+
+def compare_to_reference(rows_runs, prompt, diagnose, reference_name=REFERENCE):
     exact, diff, mismatch = {}, {}, {}
-    reference = rows_runs[REFERENCE]["tokens"]
+    reference = rows_runs[reference_name]["tokens"]
     for arm, run in rows_runs.items():
         position = first_difference(reference, run["tokens"])
         exact[arm], diff[arm] = position is None, position
@@ -481,8 +488,9 @@ def write_results(out, manifest, rows, paired, finished=False):
                              exact_vs_target=sum(row["exact"][arm] for row in group), counts=counts)
         contrasts = {}
         pairs = SUITES[manifest.get("suite", "main")][1]
-        bases = [(BASE, a) for a in manifest["arms"] if a not in (BASE, REFERENCE)] if BASE in manifest["arms"] else []
-        for base, arm in ([(REFERENCE, a) for a in manifest["arms"] if a != REFERENCE] + bases + list(pairs)):
+        ref = reference_arm(manifest["arms"], manifest.get("reference", REFERENCE))
+        bases = [(BASE, a) for a in manifest["arms"] if a not in (BASE, ref)] if BASE in manifest["arms"] else []
+        for base, arm in ([(ref, a) for a in manifest["arms"] if a != ref] + bases + list(pairs)):
             same = [r for r in group if r["runs"][base]["tokens"] == r["runs"][arm]["tokens"]]
             contrasts[f"{arm}_vs_{base}"] = dict(all=paired(group, base, arm), exact_only=paired(same, base, arm),
                                                  exact_count=len(same))
@@ -590,7 +598,8 @@ def evaluate(out, manifest, banks, infer, paired, *, handoff=None, state=None, d
             print(f"{i+1}/{len(manifest['prompts'])} {prompt['id']} {arm} {counts['wall_ms']/1000:.2f}s "
                   f"Q={counts.get('draft_forwards', 0)} P={counts.get('rounds', 0)} tok={len(run['tokens'])}",
                   flush=True)
-        exact, diff, mismatch = compare_to_reference(runs, prompt["prompt_tokens"], diagnose)
+        exact, diff, mismatch = compare_to_reference(runs, prompt["prompt_tokens"], diagnose,
+                                                     reference_arm(manifest["arms"], manifest.get("reference", REFERENCE)))
         row = dict(position=i, signature=signature, prompt=prompt["id"], dataset=prompt["dataset"], order=order,
                    runs=runs, exact=exact, first_difference=diff, mismatch=mismatch)
         if annotate is not None:
@@ -997,7 +1006,7 @@ def main():
                                      "hazard prior unchanged from the 1.5B drafter")
     manifest = json.loads(canonical(dict(
         revision=args.revision, suite=args.suite, family=family, workload=workload,
-        arms=list(arms), reference=REFERENCE, base=BASE, method=METHOD,
+        arms=list(arms), reference=reference_arm(arms), base=BASE, method=METHOD,
         prompts=prompts, prompt_config_sha256=sha256(prompt_config.read_bytes()).hexdigest(),
         historical_sha256=config["historical_sha256"],
         settings={arm: asdict(FRONTIER_ARMS[settings_name(arm)]) for arm in arms if settings_name(arm) in FRONTIER_ARMS},

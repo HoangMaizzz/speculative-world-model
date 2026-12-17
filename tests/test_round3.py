@@ -206,3 +206,29 @@ def test_zero_weight_decoys_leave_the_tree_and_drafts_unchanged():
             assert [r["draft"] for r in zero["rounds"]] == [r["draft"] for r in clean["rounds"]]
             for key in ("draft_forwards", "tree_nodes"):
                 assert zero["counts"][key] == clean["counts"][key], key
+
+
+def test_suites_without_target_ar_evaluate(tmp_path):
+    """loo_qwen, decoy_qwen, order_s*, grid_llama run no target_ar: the first arm is the reference (Kaggle crash 17/12)."""
+    import benchmark_full_eval as E
+    for suite in ("loo_qwen", "decoy_qwen", "order_s1", "grid_llama"):
+        arms = list(E.SUITES[suite][0])
+        assert "target_ar" not in arms and E.reference_arm(arms) == arms[0]
+        out = tmp_path/suite
+        (out/"rows").mkdir(parents=True)
+        prompts = [dict(id=f"gsm8k:{i}", dataset="gsm8k", prompt_tokens=[1, 2, 10 + i]) for i in range(3)]
+        manifest = dict(arms=arms, prompts=prompts, max_new=8, suite=suite, reference="target_ar")
+
+        def infer(prompt, bank, arm):
+            tokens = [4, 5] if arm != arms[-1] else [4, 6]
+            return dict(tokens=tokens, counts=dict(wall_ms=10.0, draft_forwards=1, rounds=1, draft_ms=1.0), rounds=[])
+
+        rows, finished = E.evaluate(out, manifest, {a: F.Index() for a in arms}, infer,
+                                    lambda *a, **k: {})
+        assert finished and len(rows) == 3
+        assert all(r["exact"][arms[0]] and not r["exact"][arms[-1]] for r in rows)
+        with ZipFile(out/E.ARCHIVE) as z:
+            summary = json.loads(z.read("summary.json"))
+            assert "per_prompt.csv" in z.namelist()
+        comparisons = summary["groups"]["all"]["comparisons"]
+        assert all(f"{a}_vs_{arms[0]}" in comparisons for a in arms[1:])
