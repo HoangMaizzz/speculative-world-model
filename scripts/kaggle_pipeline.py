@@ -20,7 +20,11 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   fp32          E2E suite fp32_small (P40): Qwen2.5-0.5B -> 1.5B in FP32 and FP16
   llama_staged  E2E suite staged_llama (P42): the staged comparison with the Llama pair (needs the llama/math bundle
                 and HF_TOKEN)
-Group R1 = staged, long, audit; group R2 = holdout, fp32, llama_staged. The two can run in two notebooks at the
+  eagle_ours    E2E suite eagle_ref: target, fixed2_stop, fixed2_stop+mem_all on the Llama pair (task 5; needs the
+                llama/math bundle and HF_TOKEN)
+  eagle3        the official EAGLE-3 head on the same prompts, alone and with a memory branch, in its own venv
+                (scripts/kaggle_eagle3.py, P50-P54); runs after eagle_ours, whose results ZIP gives the prompts
+Group R1 = staged, long, audit; group R2 = holdout, fp32, llama_staged; group E = eagle_ours, eagle3. The two can run in two notebooks at the
 same time (Kaggle allows two GPU batch sessions at once): R1 needs only the seed data, R2 also the two bundles.
 Group K = the three cluster stages. They read the bundles of the earlier sessions from --bundles (any folder below
 it holding memory_corpus.zip, told apart by the family and workload in each manifest), or from this output's own
@@ -51,23 +55,28 @@ from zipfile import ZipFile
 
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
-         "staged", "long", "audit", "holdout", "fp32", "llama_staged")
+         "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
-          "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged")}
+          "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
+          "E": ("eagle_ours", "eagle3")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
         "code_cluster": ("cluster_code", None), "llama_cluster": ("cluster_llama", None),
         "placement": ("placement", None), "staged": ("staged", None), "long": ("long", None),
-        "holdout": ("holdout_mixed", None), "fp32": ("fp32_small", None), "llama_staged": ("staged_llama", None)}
+        "holdout": ("holdout_mixed", None), "fp32": ("fp32_small", None), "llama_staged": ("staged_llama", None),
+        "eagle_ours": ("eagle_ref", None)}
 MAX_NEW = {"long": 512}
 INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged")
 AUDIT = ("audit",)
+EAGLE = ("eagle3",)
+ARCHIVE = "full_eval_results.zip"
 # Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
 BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus"),
-             "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None)}
-GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged")
+             "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None),
+             "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None)}
+GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600
@@ -161,6 +170,9 @@ def eval_finished(archive):
 
 
 def done(stage, folder):
+    if stage in EAGLE:
+        result = only(folder, "eagle3_results.json")
+        return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
     if stage in AUDIT:
         result = only(folder, "audit_results.json")
         return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
@@ -211,6 +223,14 @@ def drop_weights(hf_home, owner):
 
 def command_for(stage, args, root, prior, scripts):
     remaining = args.hours - (perf_counter() - args.started) / 3600
+    if stage in EAGLE:
+        prompts = only(stage_dir(root, "eagle_ours"), ARCHIVE)
+        bundle = find_bundle([getattr(args, "bundles", None)], "llama", "math")
+        if prompts is None or bundle is None:
+            raise RuntimeError("eagle3 needs the finished eagle_ours stage and the llama/math bundle")
+        return [sys.executable, "-u", str(scripts/"kaggle_eagle3.py"), "--prompts", str(prompts), "--bundle",
+                str(bundle), "--revision", args.revision, "--output-root", str(stage_dir(root, stage)),
+                "--hours", f"{remaining:.3f}"]
     if stage in AUDIT:
         return [sys.executable, "-u", str(scripts/"kaggle_audit.py"), "--input", args.input, "--revision", args.revision,
                 "--output-root", str(stage_dir(root, stage))]

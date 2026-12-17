@@ -281,3 +281,35 @@ def test_williams_order_balances_slot_and_predecessor(n):
     arms = [f"a{i}" for i in range(n)]
     assert sorted(E.arm_order(4, arms, balanced=True)) == sorted(arms)
     assert E.arm_order(4, arms) == E.arm_order(4, arms, balanced=False)
+
+
+def test_eagle_group_and_commands(tmp_path):
+    import json
+    from zipfile import ZipFile
+    assert K.expand("E") == ["eagle_ours", "eagle3"]
+    assert {"eagle_ours", "eagle3"} <= set(K.GATED)
+    E.register_memory_arms()
+    arms, pairs = E.SUITES["eagle_ref"]
+    assert arms == E.EAGLE_REF_ARMS and E.suite_family("eagle_ref") == "llama" and "eagle_ref" in E.BUNDLE_SUITES
+    bundles = tmp_path/"bundles"
+    bundles.mkdir()
+    with ZipFile(bundles/"llama.zip", "w") as z:
+        z.writestr("manifest.json", json.dumps(dict(protocol="memory-bundle-v2", family="llama", workload="math",
+                                                    finished=True)))
+        z.writestr("outputs.jsonl", "{}\n")
+    args = SimpleNamespace(hours=11.0, started=__import__("time").perf_counter(), revision="a" * 40, input="/in",
+                           bundles=str(bundles))
+    root = tmp_path/"work"
+    with pytest.raises(RuntimeError):
+        K.command_for("eagle3", args, root, None, ROOT/"scripts")        # eagle_ours not finished yet
+    archive = K.stage_dir(root, "eagle_ours")/"full_eval_200_x"/K.ARCHIVE
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(b"zip")
+    cmd = K.command_for("eagle3", args, root, None, ROOT/"scripts")
+    assert cmd[2].endswith("kaggle_eagle3.py") and cmd[cmd.index("--prompts") + 1] == str(archive)
+    assert cmd[cmd.index("--bundle") + 1].endswith("llama.zip")
+    ours = K.command_for("eagle_ours", args, root, None, ROOT/"scripts")
+    assert ours[ours.index("--suite") + 1] == "eagle_ref" and "--bundle" in ours
+    assert not K.done("eagle3", tmp_path)
+    (tmp_path/"eagle3_results.json").write_text(json.dumps(dict(finished=True)))
+    assert K.done("eagle3", tmp_path)

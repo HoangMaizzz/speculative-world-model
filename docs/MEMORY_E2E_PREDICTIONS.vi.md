@@ -436,3 +436,33 @@ forward có chứa nút đó). Dự đoán áp dụng cho cách tích hợp này
 Ý nghĩa cho bài: P43 và P48 kiểm tính bất biến ở phần cứng và drafter mới; P45, P46 và P49 kiểm khung hạch toán dự báo được
 cả trường hợp bộ nhớ ít giúp. Lợi nhỏ trên EAGLE-3 không làm hỏng claim nếu P49 đứng: claim là bộ nhớ đáng giá đúng bằng
 phần thời gian drafter mà nó bớt được.
+
+### Sửa P48–P49 và thêm P50–P54: EAGLE-3 trên T4 (ghi trước khi chạy, 17/12/2026)
+
+**Rút P48–P49 trước mọi lần chạy.** Đọc mã EAGLE-3 chính thức (SafeAILab/EAGLE `cb7e0841`, `cnets.Model.topK_genrate`)
+cho thấy ở mỗi độ sâu, đầu vào của head là hidden state do chính nó sinh ra ở bước trước
+(`input_hidden = out_hidden[:, out_ids]`). Một token lấy từ bộ nhớ ở hai bước phía trước chưa có đầu vào cho tới khi bước
+trước nó chạy xong, nên không thể kiểm nhiều token bộ nhớ trong một forward của head như drafter của method. Head luôn chạy
+depth + 1 forward mỗi vòng, bất kể bộ nhớ. Vậy "bộ nhớ trong bước kiểm của drafter" chỉ áp dụng cho drafter là mô hình ngôn
+ngữ chỉ nhận token; đây là ranh giới phạm vi của claim, sẽ ghi trong bài. Với EAGLE-3, chỗ đặt chính xác duy nhất còn lại
+là phía verifier: một continuation lấy từ bộ nhớ được thêm vào cây của EAGLE-3 thành một nhánh từ gốc
+(`scripts/eagle_memory.py`), target kiểm trong cùng forward, output vẫn là greedy của target. Đó là chỗ đặt khác (kiểu REST)
+và được báo cáo như vậy.
+
+**Thiết kế (nhóm E, một notebook).** `eagle_ours`: suite `eagle_ref` (target_ar, fixed2_stop, fixed2_stop+mem_all) trên cặp
+Llama, 200 câu Main. `eagle3`: cùng 200 câu (đọc từ ZIP của `eagle_ours`), ba arm theo thứ tự Williams trong mã EAGLE
+chính thức: `naive` (target một mình, cùng mã KV với EAGLE-3), `eagle3` (head chính thức `yuhuili/EAGLE3-LLaMA3.1-Instruct-8B`,
+total_token 60, depth 7, top_k 10, greedy), `eagle3_mem` (thêm nhánh bộ nhớ ≤ 10 token: lịch sử request 1,0, corpus Llama
+0,75, output trước của arm 0,75, khóa 2–4 token). Đo thời gian head, verify, truy xuất; số vòng; token mỗi vòng; nhánh nào
+thắng. Kiểm trên CPU bằng mã EAGLE chính thức với target và head ngẫu nhiên (`tests/test_eagle3_t4.py`).
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P50 | `eagle3` khớp `naive` ≥ 180/200 câu; `eagle3_mem` khớp `eagle3` ≥ 190/200 | Dưới ngưỡng |
+| P51 | Phần thời gian head trong `eagle3` (head_ms / wall) ≤ 0,35 | > 0,35 |
+| P52 | `eagle3` nhanh hơn `naive` 1,8–3,5× | CI 95% nằm ngoài khoảng |
+| P53 | Tỉ số (tốc độ method so với target_ar của `eagle_ref`) / (tốc độ `eagle3` so với `naive`) nằm trong [0,9; 1,6]: trên T4, method không thua EAGLE-3 quá 10% về hệ số tăng tốc (ước lượng: method khoảng 3,1×, EAGLE-3 khoảng 2,5× vì verify cây 60 nút đắt trên T4) | Ngoài khoảng |
+| P54 | Nhánh bộ nhớ được chọn ở ≥ 3% số vòng; `eagle3_mem` so với `eagle3` trong [0,98; 1,10]× | Dưới 3% vòng, hoặc CI 95% nằm ngoài khoảng |
+
+P43–P47 (GB10) giữ nguyên. Kết quả P53 so hai khung code khác nhau (HF eager của method, mã KV riêng của EAGLE), nên so hệ
+số tăng tốc so với target của chính khung đó, không so ms/token tuyệt đối.

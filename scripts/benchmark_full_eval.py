@@ -154,14 +154,20 @@ FP32_ARMS = ("target_ar", "fuse_only", "fuse_only+mem_all", "fp16:target_ar", "f
 FP32_PAIRS = (("fuse_only", "fuse_only+mem_all"), ("fp16:fuse_only", "fp16:fuse_only+mem_all"),
               ("fp16:target_ar", "target_ar"))
 FP32_MODELS = ("Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct")
-REVIEW2_SUITES = ("staged", "staged_llama", "long", "holdout_mixed", "fp32_small")
+# eagle_ref (task 5): our method on the Llama pair, the same session and prompts as the EAGLE-3 run that follows it
+# (scripts/eagle3_t4.py reads its prompts from this suite's results ZIP).
+EAGLE_REF_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all")
+EAGLE_REF_PAIRS = (("target_ar", "fixed2_stop"), ("target_ar", "fixed2_stop+mem_all"),
+                   ("fixed2_stop", "fixed2_stop+mem_all"))
+REVIEW2_SUITES = ("staged", "staged_llama", "long", "holdout_mixed", "fp32_small", "eagle_ref")
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
 OURO = ("ouro4_reset", "ouro4_hist", "ouro16_hist", "ouro4_hist+mem_all")
 MEMORY_SUITES = (("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
                  + REVIEW2_SUITES)
-BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed")
-SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama"}
+BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed",
+                 "eagle_ref")
+SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama", "eagle_ref": "llama"}
 SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed"}
 # Bundle workload each bundle suite reads (the mixed holdout reads the code bundle; its math half is the pinned data).
 BUNDLE_WORKLOAD = {"holdout_mixed": "code"}
@@ -175,23 +181,24 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           **{suite: (CLUSTER_ARMS, CLUSTER_PAIRS) for suite in CLUSTER_SUITES},
           "placement": (PLACEMENT_ARMS, PLACEMENT_PAIRS), "staged": (STAGED_ARMS, STAGED_PAIRS),
           "staged_llama": (STAGED_LLAMA_ARMS, STAGED_LLAMA_PAIRS), "long": (LONG_ARMS, LONG_PAIRS),
-          "holdout_mixed": (HOLDOUT_ARMS, HOLDOUT_PAIRS), "fp32_small": (FP32_ARMS, FP32_PAIRS)}
+          "holdout_mixed": (HOLDOUT_ARMS, HOLDOUT_PAIRS), "fp32_small": (FP32_ARMS, FP32_PAIRS),
+          "eagle_ref": (EAGLE_REF_ARMS, EAGLE_REF_PAIRS)}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
                 "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
                 "staged": CONFIG, "staged_llama": CONFIG, "long": CONFIG, "fp32_small": CONFIG,
-                "holdout_mixed": HOLDOUT_CONFIG}
+                "holdout_mixed": HOLDOUT_CONFIG, "eagle_ref": CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
                       **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100, "staged": 100, "staged_llama": 100,
-                      "long": 50, "fp32_small": 50, "holdout_mixed": None}
+                      "long": 50, "fp32_small": 50, "holdout_mixed": None, "eagle_ref": 100}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
                "memory_llama": FAMILIES["llama"]["eval_gpu0_layers"], "memory_code": 18, "related_mem": 18,
                "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18,
                "placement": 18, "staged": 18, "staged_llama": FAMILIES["llama"]["eval_gpu0_layers"], "long": 18,
-               "holdout_mixed": 18}
+               "holdout_mixed": 18, "eagle_ref": FAMILIES["llama"]["eval_gpu0_layers"]}
 
 
 def suite_family(suite):
