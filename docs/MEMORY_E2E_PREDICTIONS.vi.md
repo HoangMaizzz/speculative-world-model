@@ -765,3 +765,8 @@ Số liệu: `experiments/round3/table_qwen_*`.
 - **P64 (Qwen): đứng.** Kiểu Staged SD chậm hơn 1,86× (≥ 1,35; T4 trước 1,52×), Ouroboros chậm hơn 1,66× (≥ 1,5; trước 1,81×).
 
 P58–P60, P63–P64 còn chờ Llama và code (M2); P61–P62 chờ `loo_qwen`.
+
+Ghi chú vận hành (17/12 22:30): `loo_qwen` của M1 dừng sau câu 1 vì so khớp output luôn lấy `target_ar` làm mốc, mà suite
+này (và `decoy_qwen`, `order_s*`, `grid_llama`) không chạy target. Sửa ở `d40314c`: thiếu target thì lấy arm đầu của suite
+(arm sạch) làm mốc; có test hồi quy. Chưa có dữ liệu nào của `loo_qwen` được dùng; dự đoán P61–P62 giữ nguyên. Chạy lại
+`loo_qwen` cùng M3 trong `kaggle/cell_m1b_m3.py`; M4 dùng revision đã sửa.
