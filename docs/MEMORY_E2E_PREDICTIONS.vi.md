@@ -329,3 +329,63 @@ tĩnh (seed + 3.000 output corpus, không cập nhật, không lịch sử yêu 
 | P42 | Lượt Q/token của `chain_store+mem_frozen` ≥ 1,6× `fuse_only+mem_all`; nhanh hơn ≥ 1,2× | replay Llama −46,0% lượt Q |
 
 Tiêu chí hỏng: một dự đoán hỏng khi khoảng tin cậy 95% nằm hẳn ngoài ngưỡng đã ghi. Kết quả nào cũng được báo cáo.
+
+### Kết quả P34–P42 (17/12/2026)
+
+Hai notebook chạy song song ở commit `52e045b`, mọi suite xong trọn vẹn, thứ tự Williams cân bằng đúng (mỗi cặp arm
+trước–sau xuất hiện như nhau, lệch tối đa 1 lần). Tỉ số là tỉ số tổng theo token, khoảng tin cậy 95% là bootstrap ghép cặp
+theo câu (4.000 lần lấy mẫu, seed 0). File kết quả: `full_eval_results_staged.zip`, `full_eval_results_long.zip`,
+`audit_results.json`, `full_eval_results_holdout.zip`, `full_eval_results_200.zip` (fp32_small),
+`full_eval_results_llama_staged.zip`.
+
+**Suite `staged` (Qwen toán, 200 câu Main).**
+
+| Cấu hình | ms/token | Lượt Q/token | ms/lượt Q | Nút/lượt Q | Khớp target |
+|---|---|---|---|---|---|
+| target_ar | 62,70 | 0 | — | — | 200 |
+| chain_store+mem_frozen (kiểu Staged SD) | 39,45 | 0,905 | 33,8 | 7,5 | 181 |
+| chain+mem_all | 30,88 | 0,648 | 34,0 | 8,1 | 181 |
+| fuse_store+mem_frozen | 32,87 | 0,673 | 35,7 | 26,9 | 181 |
+| fuse_only+mem_all | 26,03 | 0,473 | 36,4 | 28,2 | 181 |
+| fixed2_stop+mem_all | 21,40 | 0,340 | 36,1 | 29,9 | 183 |
+| fuse_fake+mem_all | 30,43 | 0,594 | 36,3 | 27,9 | 181 |
+| ouro4_hist | 38,50 | 0,378 | 59,5 | — | 183 |
+| ouro4_hist+mem_all | 38,70 | 0,365 | 61,9 | — | 184 |
+
+Năm arm cây/chuỗi cho output giống hệt nhau ở 200/200 câu; 19 câu lệch target là cùng một tập ở cả năm arm. Nháp từng vòng
+giống hệt `fuse_only+mem_all` ở 169–175/200 câu (near-tie FP16, xem P41).
+
+**Suite `long` (100 câu, tối đa 512 token):** target_ar 62,83 ms/token; `fixed2_stop` 21,90 (0,377 lượt Q/token);
+`fixed2_stop+mem_all` 20,17 (0,333). Khớp target 93 và 94/100; 20/100 câu chạm trần.
+
+**Audit (100 câu × 48 vị trí, drafter 1,5B):** FP16 gói cây lật argmax ở 2/4.800 vị trí (biên 0 và 0,016), đoạn tuần tự
+không mặt nạ cây lật đúng 2 vị trí đó; |Δlogit| trung vị 0,031, max 0,082. FP32: 0/4.800, |Δlogit| max 0,0001.
+
+**Suite `holdout_mixed` (300 câu mới):** target_ar 64,07 ms/token; `fixed2_stop` 26,33; `+mem_all` 24,15; `+mem_cluster2`
+24,09; `+mem_rand2` 24,55. K-means tách gần đúng theo miền (một cụm 2.502 self_oss + 474 MBPP, cụm kia toán + 24 self_oss).
+
+**Suite `fp32_small` (0.5B → 1.5B, 100 câu):** FP32 `fuse_only` và `fuse_only+mem_all`: output 100/100 và nháp 100/100 giống
+hệt, khớp target 100/100; FP16: output 100/100, nháp 85/100, khớp target FP32 87/100; riêng target FP16 khớp target FP32
+91/100.
+
+**Suite `staged_llama` (200 câu Main):** target_ar 67,67 ms/token; kiểu Staged SD 41,63 (1,268 lượt Q/token);
+`fuse_store+mem_frozen` 36,11 (0,978); `fuse_only+mem_all` 28,14 (0,635); `fixed2_stop+mem_all` 21,66 (0,398). Output giống
+hệt giữa các arm cây/chuỗi ở 200/200 câu.
+
+| ID | Quan sát | Đứng |
+|---|---|---|
+| P34 | Lượt Q 1,914× [1,886; 1,943]; thời gian 1,515× [1,499; 1,532] (MATH-500 1,49×, GSM8K 1,54×) | có |
+| P35 | Cây giảm 25,6% [24,9; 26,4] ở kho tĩnh; đủ nguồn giảm 28,4% [27,1; 29,7] ở chuỗi (replay: 25,6% và 28,5%) | có |
+| P36 | Lượt Q 1,255× [1,248; 1,263]; thời gian 1,169× [1,164; 1,173]; output giống hệt 200/200 | có |
+| P37 | Ouroboros + corpus so với không corpus 1,005× [0,998; 1,012] (lượt Q −3,6%, mỗi lượt đắt hơn 4%); method nhanh hơn 1,808× [1,787; 1,831] | có |
+| P38 | So với target 3,115× [3,034; 3,197]; so với không bộ nhớ 1,086× [1,074; 1,099]; chạm trần 20/100 | có |
+| P39 | (a) toán 1,080× [1,068; 1,093], code 1,100× [1,086; 1,113]; (b) 2 cụm/cả kho 0,997× [0,994; 1,001]; (c) ngẫu nhiên/2 cụm lượt Q 1,028× [1,022; 1,034] | có |
+| P40 | FP32 output 100/100, nháp 100/100, khớp target 100/100; lượt Q giảm 1,156× [1,137; 1,177] (FP32) và 1,157× (FP16) | có |
+| P41 | FP16 lật 2/4.800 (0,04%), biên 0 và 0,016; FP32 lật 0 | có |
+| P42 | Lượt Q 1,996× [1,962; 2,030]; thời gian 1,479× [1,462; 1,496] | có |
+
+**Tổng kết P34–P42: 9/9 đứng.** Ba điểm cho bài: (1) khoảng cách với kiểu Staged SD đo bằng thời gian thật là 1,5× ở cả hai
+họ model, và tách thành hai phần đều có lợi riêng (cây ở bước kiểm của drafter; nguồn trực tuyến), gần như nhân với nhau;
+(2) hai can thiệp nhân quả trên GPU: đối thủ giả làm chậm 17% mà không đổi output, còn cùng corpus đặt vào Ouroboros không
+giúp gì; (3) bất biến đúng tuyệt đối ở FP32; lệch ở FP16 là near-tie của phép tính nhiều token, có cả khi không có cây.
+Phân cụm bộ nhớ không đem lại lợi so với dùng cả kho, nhưng phân hoạch sai thì thiệt: bộ nhớ tự định tuyến.
