@@ -735,3 +735,33 @@ Overhead dựng cây + học (ms mỗi lượt Q, bucket W64 trừ production W6
   cây rộng đều theo trọng số truy xuất tốt hơn hình kiểu Staged SD với cùng 32 node, mức chênh nhỏ.
 
 Tổng sổ sau P73–P75: 45/53 đứng.
+
+### Kết quả vòng 3, phần Qwen toán (`table_qwen`, 17/12/2026 22:20)
+
+Một phiên T4×2, 200 câu Main, 11 arm, revision `416cc0c`. Tốc độ = tỉ số tổng ms/token, KTC 95% bootstrap ghép cặp theo câu.
+Số liệu: `experiments/round3/table_qwen_*`.
+
+| Arm | ms/token | So với target | `fixed2_stop+mem_all` nhanh hơn arm này | Khớp target |
+|---|---|---|---|---|
+| `fixed2_rank+mem_all` | 21,68 | 2,915× [2,859; 2,969] | 0,991× [0,986; 0,997] | 182/200 |
+| `fixed2_stop+mem_all` | 21,88 | 2,889× [2,838; 2,940] | — | 179/200 |
+| `fixed2_stop` (không kho) | 23,69 | 2,668× | 1,083× [1,072; 1,093] | 183/200 |
+| Token Recycling | 33,07 | 1,911× | 1,512× [1,489; 1,535] | 188/200 |
+| Ouroboros γ=4 | 36,27 | 1,742× | 1,658× [1,637; 1,680] | 183/200 |
+| SuffixDecoding | 39,37 | 1,605× | 1,800× [1,772; 1,829] | 185/200 |
+| Kiểu Staged SD (chuỗi + kho tĩnh) | 40,79 | 1,550× | 1,864× [1,823; 1,907] | 181/200 |
+| HF PLD | 44,23 | 1,429× | 2,022× [1,989; 2,055] | 186/200 |
+| HF assisted | 46,90 | 1,348× | 2,144× [2,118; 2,170] | 184/200 |
+| REST | 61,05 | 1,035× | 2,791× [2,739; 2,841] | 186/200 |
+| target | 63,20 | 1 | 2,889× | 200/200 |
+
+- **P58 (Qwen): đứng.** Xếp hạng tự hiệu chỉnh bớt 3,14% [2,58; 3,70] lượt Q mỗi token (replay dự báo 3,71%).
+- **P59 (Qwen): hỏng ở vế overhead.** Nhanh hơn 1,0089× [1,0030; 1,0145] (trong [1,000; 1,030], CI dưới ≥ 0,995); quy tắc
+  1/(1 − r·s) trừ overhead CPU dự báo 1,0115, sai 0,26 điểm. Nhưng overhead dựng cây + học thêm 0,464 ms mỗi lượt Q
+  (q_build 1,354 + learn 0,071 so với 0,961), vượt ngưỡng 0,4. Lượt Q ≈ 36,7 ms.
+- **P60 (Qwen): đứng.** Khớp target 182 so với 179 câu (lệch 3 ≤ 5); mọi chỗ lệch có biên top-1 − top-2 ≤ 0,031.
+- **P63 (Qwen): đứng.** Method nhanh nhất; 2,89–2,92× so với target, trong [2,6; 3,4]; nhanh hơn baseline mạnh nhất
+  (Token Recycling) 1,51×, CI dưới 1,49.
+- **P64 (Qwen): đứng.** Kiểu Staged SD chậm hơn 1,86× (≥ 1,35; T4 trước 1,52×), Ouroboros chậm hơn 1,66× (≥ 1,5; trước 1,81×).
+
+P58–P60, P63–P64 còn chờ Llama và code (M2); P61–P62 chờ `loo_qwen`.
