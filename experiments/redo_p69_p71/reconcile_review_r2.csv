@@ -1,0 +1,13 @@
+set,features,target,random,blocked
+qwen_math,"review: corpus-only 4-gram hit, top1 (2)",review: 1−q15/q13,0.37270093894158907,0.04006560309639806
+qwen_math,"review: corpus-only 4-gram hit, top1 (2)",ours: saved calls per token,0.18711980031445452,-0.14520596547751885
+qwen_math,ours: Δ coverage all sources (6),review: 1−q15/q13,0.8623885362848482,0.8038997657887322
+qwen_math,ours: Δ coverage all sources (6),ours: saved calls per token,0.8196233090322952,0.785808122340138
+llama_math,"review: corpus-only 4-gram hit, top1 (2)",review: 1−q15/q13,0.4053719732149338,0.18454707135983373
+llama_math,"review: corpus-only 4-gram hit, top1 (2)",ours: saved calls per token,0.22140179257526782,0.09298491497354999
+llama_math,ours: Δ coverage all sources (6),review: 1−q15/q13,0.5879545135549277,0.5017885955334558
+llama_math,ours: Δ coverage all sources (6),ours: saved calls per token,0.8067896699196431,0.7846862067611879
+qwen_code,"review: corpus-only 4-gram hit, top1 (2)",review: 1−q15/q13,0.28751782727247177,0.06856450380666024
+qwen_code,"review: corpus-only 4-gram hit, top1 (2)",ours: saved calls per token,0.25583455999861837,-0.04968612253741567
+qwen_code,ours: Δ coverage all sources (6),review: 1−q15/q13,0.8100749423890472,0.7761159933580299
+qwen_code,ours: Δ coverage all sources (6),ours: saved calls per token,0.8910824580841193,0.849343673180568

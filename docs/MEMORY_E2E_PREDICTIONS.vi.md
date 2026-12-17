@@ -490,7 +490,7 @@ trên tỉ số tổng thời gian / tổng token.
 | P53 | (3,29 / 2,59) = 1,27× [1,23; 1,32]; không bộ nhớ 1,21× [1,17; 1,25] | Đứng |
 | P54 | Nhánh bộ nhớ thắng 6,2% số vòng (đứng); `eagle3`/`eagle3_mem` = 0,980× [0,970; 0,989]: CI chạm khoảng dự đoán nên đứng theo tiêu chí, nhưng ước lượng điểm dưới 0,98 | Đứng theo chữ; thực tế bộ nhớ làm EAGLE-3 chậm khoảng 2% |
 
-Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi chạy; P43–P47 chờ GB10). Cập nhật 17/12 sau P69–P71: 44/50 (P71 hỏng).
+Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi chạy; P43–P47 chờ GB10). Cập nhật 17/12 sau P69–P71: 44/50 (P71 hỏng); sau P73–P75: 45/53 (P74, P75 hỏng).
 
 Đọc kết quả:
 - **P50.** Cây verify lớn hơn (60 + 10 nút) đổi cách làm tròn FP16, nên near-tie lật ở câu khác: `eagle3` lệch `naive` ở 16 câu,
@@ -685,3 +685,53 @@ Replay CPU trên log GPU sẵn có (`experiments/redo_p69_p71/redo_lib6.py`). Ki
 | P75 | Hình Staged (6, 3, 2, 1) tốn thêm ≥ 2% lượt Q so với production W32 ở cả 3 bộ | Một bộ < 2% |
 
 Đối chiếu với review độc lập (R² theo thời gian) đã làm trước phần này và là phân tích hồi cứu, không phải dự đoán; ghi ở mục kết quả.
+
+### Đối chiếu R² theo thời gian với review độc lập (17/12, hồi cứu)
+
+Review độc lập ra R² chia theo thời gian ≈ 0 (Qwen toán 0,040; code 0,069); P71 của mình ra 0,81–0,88. Tái lập đúng số của họ
+bằng cách cài lại hàm `r2()` của họ (OLS, 40% đầu rồi 3 khối 20%) trên chính CSV của họ, rồi hoán đổi đặc trưng và biến đích.
+Replay khớp nhau: tổng lượt Q của arm đầy đủ bằng nhau từng câu ở Qwen toán và code (200/200); Llama của họ là trace khác.
+
+| Bộ | Đặc trưng | Đích của họ (1 − q15/q13): ngẫu nhiên / thời gian | Đích của mình (lượt Q bớt mỗi token): ngẫu nhiên / thời gian |
+|---|---|---|---|
+| Qwen toán | Của họ: độ phủ 4-gram *chỉ của corpus* (2) | 0,373 / 0,040 | 0,187 / −0,145 |
+| Qwen toán | Của mình: *phần độ phủ corpus thêm vào* trên mọi nguồn (6) | 0,862 / 0,804 | 0,820 / 0,786 |
+| Qwen code | Của họ | 0,288 / 0,069 | 0,256 / −0,050 |
+| Qwen code | Của mình | 0,810 / 0,776 | 0,891 / 0,849 |
+| Llama (trace khác nhau) | Của họ / của mình | 0,405 / 0,185 — 0,588 / 0,502 | 0,221 / 0,093 — 0,807 / 0,785 |
+
+Khác biệt nằm ở đặc trưng, không ở cách chia hay biến đích. Độ phủ tuyệt đối của corpus trôi theo thời gian vì lịch sử,
+hậu tố và output tích lũy dần cũng phủ những chỗ đó; phần độ phủ *biên* mà corpus thêm vào thì giữ quan hệ ổn định.
+Cả hai đều đo trên đường nháp thật nên vẫn là giải thích cơ chế, không phải dự báo trước. Kết luận P71 không đổi.
+
+### Kết quả P73–P75 (17/12/2026 22:20)
+
+Harness khớp trước khi chạy: production W32 22.636 và bucket W32 21.796 lượt Q (Qwen toán), như task 3. Trên 181/200 câu
+có `q_top8` khớp output, top-1 của Q trùng y[k] ở 94,8% vị trí (trùng y[k+1] chỉ 1,1%), nên chỉ mục đúng.
+Phần trăm là lượt Q, KTC 95% bootstrap ghép cặp theo câu.
+
+| So sánh | Qwen toán | Llama toán | Qwen code |
+|---|---|---|---|
+| (6a) bucket + ô tin cậy trễ của Q, so bucket W32 | +0,92% [+0,65; +1,20] | — | — |
+| (6b) bucket + ô tin cậy dẫn trước (trần), so bucket W32 | +0,77% [+0,52; +1,02] | — | — |
+| (6c) Q xếp hạng gốc (trần), so production W32 | −6,15% [−6,59; −5,70] | — | — |
+| Bucket W32 so production W32 (nhắc lại) | −3,71% | −2,71% | −3,31% |
+| Production W64 so production W32 | −6,67% | −5,67% | −6,43% |
+| (7) Bucket W64 so production W64 | −3,85% [−4,26; −3,46] | −2,33% [−2,79; −1,89] | −2,89% [−3,45; −2,39] |
+| Bucket W64 so production W32 | −10,27% | −7,86% | −9,14% |
+| (T4) Staged (6, 3, 2, 1) so production W32 | +2,42% [+2,05; +2,79] | +1,73% [+1,39; +2,08] | +1,39% [+1,02; +1,78] |
+
+Overhead dựng cây + học (ms mỗi lượt Q, bucket W64 trừ production W64): lần chấm (2 replay chia 2 lõi) 0,22 / 0,39 / 0,50;
+đo lại từng replay một, 2 lần: Llama 0,29, code 0,37.
+
+- **P73 đứng.** (a) Ô tin cậy của Q còn làm bucket tệ đi 0,9% (thêm ô làm loãng bảng đếm); cả trần dẫn trước cũng tệ đi.
+  Biên tin cậy của Q không phải tín hiệu xếp hạng hữu ích ở dạng ô đếm. (c) Biết phân phối thật của Q ở gốc chỉ gỡ 6,2%,
+  dưới mức sửa xếp hạng gốc bằng oracle (−7,5%) vì ứng viên vẫn phải có trong top-6 truy xuất. Một đầu dự báo kiểu Medusa
+  ở gốc là trần ~6% và cần thêm tính toán của Q, nên không đưa vào method.
+- **P74 hỏng (vế overhead).** Lượt Q đạt ở cả 3 bộ (−2,3 đến −3,9 điểm), nhưng overhead Python 0,29–0,50 ms > 0,3 ở code
+  (cả hai lần đo) và ở Llama trong lần chấm. Với lượt Q ~23,6 ms (ước lượng task 3) lợi ròng drafter vẫn dương khoảng 1–3%.
+  Bucket W64 so production W32 bớt 7,9–10,3% lượt Q, nhưng mỗi node W64 tốn thêm thời gian Q; cần GB10/T4 để quyết.
+- **P75 hỏng.** Hình Staged tệ hơn production ở cả 3 bộ, nhưng chỉ 1,4–2,4%, dưới ngưỡng 2% ở Llama và code. Kết luận:
+  cây rộng đều theo trọng số truy xuất tốt hơn hình kiểu Staged SD với cùng 32 node, mức chênh nhỏ.
+
+Tổng sổ sau P73–P75: 45/53 đứng.
