@@ -490,7 +490,7 @@ trên tỉ số tổng thời gian / tổng token.
 | P53 | (3,29 / 2,59) = 1,27× [1,23; 1,32]; không bộ nhớ 1,21× [1,17; 1,25] | Đứng |
 | P54 | Nhánh bộ nhớ thắng 6,2% số vòng (đứng); `eagle3`/`eagle3_mem` = 0,980× [0,970; 0,989]: CI chạm khoảng dự đoán nên đứng theo tiêu chí, nhưng ước lượng điểm dưới 0,98 | Đứng theo chữ; thực tế bộ nhớ làm EAGLE-3 chậm khoảng 2% |
 
-Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi chạy; P43–P47 chờ GB10).
+Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi chạy; P43–P47 chờ GB10). Cập nhật 17/12 sau P69–P71: 44/50 (P71 hỏng).
 
 Đọc kết quả:
 - **P50.** Cây verify lớn hơn (60 + 10 nút) đổi cách làm tròn FP16, nên near-tie lật ở câu khác: `eagle3` lệch `naive` ở 16 câu,
@@ -617,3 +617,51 @@ có điều kiện trên trace). Không chạy GPU.
 | P69 | Cùng thông tin: dư địa của oracle xếp hạng trên cả kho ≥ 2 lần dư địa của tập 10 tài liệu chọn tối ưu (đều so với cả kho, production) ở cả 3 bộ; tham lam lệch duyệt hết ≤ 1 điểm ở K = 3 | Tỉ lệ < 2 ở một bộ, hoặc tham lam lệch > 1 điểm |
 | P70 | Đối thủ giả đủ trọng số giữ tỉ lệ thiếu phủ thô (lệch ≤ 0,5 điểm) nhưng tăng tỉ lệ gói dừng do cắt tỉa + xếp hạng ≥ 5 điểm; trọng số 0 cho số lượt Q và phân loại giống hệt arm sạch; tiêm độ phủ giảm tỉ lệ dừng do thiếu phủ thô | Một điều kiện sai |
 | P71 | R² chia ngẫu nhiên của đặc trưng độ phủ ≥ 0,6 ở cả 3 bộ (tái lập); chia theo thời gian thấp hơn ≥ 0,2; dự báo phần còn lại từ 32 token đầu R² ≤ 0,2 (kết quả âm, ghi như vậy) | Một ngưỡng sai |
+
+### Kết quả P69–P71 (17/12/2026, replay CPU; file `.cache/redo_step{2,3,5}_*.json` của phiên phân tích)
+
+**P69 — đứng.** 30 câu mỗi bộ (15 + 15 theo miền, seed 0). Lượt Q tổng, so với cả kho (production):
+
+| Bộ | Không corpus | Cả kho | Chọn tối ưu 3 | Chọn tối ưu 10 | Oracle xếp hạng, cả kho | Oracle xếp hạng, 10 đã chọn | Tỉ lệ dư địa xếp hạng / chọn [KTC 95% bootstrap theo câu] |
+|---|---|---|---|---|---|---|---|
+| Qwen toán | 4.109 | 3.663 | 3.770 (+2,9%) | 3.636 (−0,7%) | 2.640 (−27,9%) | 2.887 (−21,2%) | 37,9 [≥ 15,2] |
+| Llama toán | 2.665 | 2.511 | 2.481 (−1,2%) | 2.430 (−3,2%) | 1.990 (−20,7%) | 2.017 (−19,7%) | 6,4 [4,2; 17,4] |
+| Qwen code | 2.558 | 2.356 | 2.326 (−1,3%) | 2.276 (−3,4%) | 1.816 (−22,9%) | 1.884 (−20,0%) | 6,8 [4,4; 14,6] |
+
+Top-K theo heuristic đều không hơn cả kho: top-10 theo Jaccard prompt +4,0 đến +8,7% lượt Q; theo 5-gram output P −0,7 đến +4,2%;
+theo 5-gram nháp Q −0,0 đến +3,2%. Tham lam so với duyệt hết 120 tập 3-trong-10 (30 câu Qwen): tham lam 3.770 lượt Q, duyệt hết 3.767 (lệch 0,07 điểm so với lượt Q không corpus; tham lam kém hơn ở 3/30 câu, mỗi câu 1 lượt). Đứng cả hai vế.
+
+**P70 — đứng với mẫu số token, có ghi chú.** Lý do dừng gói Q, trên 100 token commit (trên toàn bộ 200 câu mỗi bộ):
+
+| Bộ, điều kiện | Lượt Q | Thiếu phủ thô | Cắt top-k | Xếp hạng/ngân sách cây | Hết horizon/EOS |
+|---|---|---|---|---|---|
+| Qwen toán sạch | 22.636 | 17,89 | 5,63 | 14,41 | 9,36 |
+| đối thủ giả trọng số 0 | 22.636 | giống hệt | | | |
+| đối thủ giả nửa / đủ | 26.307 / 27.409 | 17,89 / 17,89 | 14,10 / 14,80 | 13,62 / 15,22 | 9,36 |
+| tiêm độ phủ nửa / đủ | 20.812 / 19.250 | 9,03 / 0 | 2,84 / 0 | 22,26 / 30,86 | 9,36 |
+| Llama toán sạch → giả đủ | 16.061 → 18.800 | 14,02 → 14,02 | 5,30 → 11,78 | 9,16 → 9,61 | 12,19 |
+| Llama tiêm đủ | 13.844 | 0 | 0 | 22,87 | 12,19 |
+| Qwen code sạch → giả đủ | 15.326 → 18.404 | 9,63 → 9,63 | 2,39 → 6,11 | 7,34 → 9,91 | 11,98 |
+| Qwen code tiêm đủ | 13.347 | 0 | 0 | 15,31 | 11,98 |
+
+Đối thủ giả đủ trọng số: thiếu phủ thô không đổi (cùng số đếm), cắt tỉa + xếp hạng tăng 6,3–10,0 / 100 token (9,4–11,5 điểm
+tỉ phần gói). Trọng số 0: lượt Q và phân loại giống hệt arm sạch ở cả 3 bộ. Tiêm độ phủ đưa thiếu phủ thô về 0.
+Ghi chú: đăng ký trước không ghi mẫu số. Tính theo tỉ phần gói thì vế "giữ thiếu phủ thô ≤ 0,5 điểm" hỏng (−5,0 đến −6,6 điểm)
+chỉ vì số gói tăng; số đếm thiếu phủ thô thì giống hệt. Ghi là đứng theo mẫu số token, kèm ghi chú này.
+**Phát hiện chính:** độ phủ hoàn hảo tại mọi nút chỉ giảm lượt Q 13–15% (Qwen toán 22.636 → 19.250; Llama 16.061 → 13.844;
+code 15.326 → 13.347), vì các gói đó chuyển sang dừng do xếp hạng/ngân sách cây. Độ phủ cần nhưng không đủ; điểm nghẽn tiếp theo
+là xếp hạng trong cây 32 nút, khớp P69.
+
+**P71 — hỏng (vế 2).** RidgeCV trên 6 đặc trưng độ phủ dọc nháp Q (như `jobB`), 200 câu mỗi bộ, R² / Spearman:
+
+| Bộ | Độ phủ, chia ngẫu nhiên | Độ phủ, chia theo thời gian | Chỉ miền (thời gian) | Jaccard (thời gian) | 32 token đầu → phần còn lại (ngẫu nhiên / thời gian) |
+|---|---|---|---|---|---|
+| Qwen toán | 0,799 / 0,90 | 0,813 / 0,88 | 0,134 | 0,117 | 0,095 / 0,222 |
+| Llama toán | 0,800 / 0,86 | 0,815 / 0,84 | −0,001 | 0,087 | 0,040 / 0,034 |
+| Qwen code | 0,894 / 0,93 | 0,878 / 0,91 | 0,237 | 0,159 | 0,081 / 0,135 |
+
+Vế 1 đứng (≥ 0,6 cả 3 bộ). Vế 2 hỏng theo chiều ngược: chia theo thời gian (khối mở rộng, huấn luyện trên 50% đầu rồi dự báo
+5 khối kế, baseline là trung bình tập huấn luyện) không thấp hơn chia ngẫu nhiên, nên quan hệ độ phủ → tiết kiệm không do rò rỉ
+thứ tự. Vế 3 đứng với chia ngẫu nhiên (0,04–0,10) nhưng Qwen toán chia theo thời gian 0,222 > 0,2. Cách đọc: độ phủ dọc đường
+nháp thật là *giải thích cơ chế* ổn định, không phải *dự báo trước khi giải mã*; 32 token đầu chỉ giải thích ≤ 0,26 phần lợi
+còn lại. Không viết "dự báo được lợi ích" trong bài. Lệch với review độc lập (R² ≈ 0 theo thời gian) cần đối chiếu đặc trưng.
