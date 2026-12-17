@@ -466,3 +466,39 @@ thắng. Kiểm trên CPU bằng mã EAGLE chính thức với target và head n
 
 P43–P47 (GB10) giữ nguyên. Kết quả P53 so hai khung code khác nhau (HF eager của method, mã KV riêng của EAGLE), nên so hệ
 số tăng tốc so với target của chính khung đó, không so ms/token tuyệt đối.
+
+### Kết quả P50–P54: EAGLE-3 trên T4 (3ec2b88, chạy 17/12/2026)
+
+Cả hai notebook chạy đủ 200/200 câu Main (100 MATH-500 + 100 GSM8K), Llama-3.1-8B-Instruct ở revision của manifest, T4×2,
+FP16, greedy. EAGLE ghim `cb7e0841`, head `yuhuili/EAGLE3-LLaMA3.1-Instruct-8B`. CI là bootstrap cặp theo câu (4000 mẫu)
+trên tỉ số tổng thời gian / tổng token.
+
+| Arm | ms/token | Tăng tốc so với target cùng khung | Ghi chú |
+|---|---|---|---|
+| target_ar (khung của method, HF eager) | 66,65 | — | |
+| fixed2_stop | 21,33 | 3,11× [3,05; 3,17] | 0,439 lượt Q/token, 0,123 lượt P/token |
+| fixed2_stop+mem_all | 20,25 | 3,28× [3,21; 3,35] | bộ nhớ 1,055× [1,046; 1,065] trên cùng phiên |
+| naive (khung EAGLE) | 68,27 | — | |
+| eagle3 | 26,40 | 2,59× [2,50; 2,67] | head 7,14 + verify 18,27 ms/token; 5,32 token/vòng |
+| eagle3_mem | 26,96 | 2,53× | nhánh bộ nhớ thắng 447/7198 vòng (6,2%); 5,52 token/vòng |
+
+| ID | Kết quả | Đứng? |
+|---|---|---|
+| P50 | `eagle3` khớp `naive` 184/200 (đứng); `eagle3_mem` khớp `eagle3` 179/200 (< 190) | **Hỏng một nửa** |
+| P51 | Phần thời gian head 0,271 | Đứng |
+| P52 | 2,59× [2,50; 2,67] | Đứng |
+| P53 | (3,29 / 2,59) = 1,27× [1,23; 1,32]; không bộ nhớ 1,21× [1,17; 1,25] | Đứng |
+| P54 | Nhánh bộ nhớ thắng 6,2% số vòng (đứng); `eagle3`/`eagle3_mem` = 0,980× [0,970; 0,989]: CI chạm khoảng dự đoán nên đứng theo tiêu chí, nhưng ước lượng điểm dưới 0,98 | Đứng theo chữ; thực tế bộ nhớ làm EAGLE-3 chậm khoảng 2% |
+
+Tổng: 42/47 dự đoán ghi trước đứng (P48–P49 rút trước khi chạy; P43–P47 chờ GB10).
+
+Đọc kết quả:
+- **P50.** Cây verify lớn hơn (60 + 10 nút) đổi cách làm tròn FP16, nên near-tie lật ở câu khác: `eagle3` lệch `naive` ở 16 câu,
+  `eagle3_mem` ở 19 câu, hai tập không trùng nên hai arm chỉ khớp nhau 179/200. Cùng mức nhiễu này thấy giữa hai khung: `naive`
+  khớp target_ar của method 178/200. Ngưỡng 190 đặt quá chặt so với nhiễu FP16 giữa các cách cài đặt.
+- **P53.** So ms/token tuyệt đối cũng cho 1,30× [1,26; 1,35] vì hai target chỉ chênh 2,4%. Theo bộ: MATH-500 method 3,42× so với
+  EAGLE-3 2,35×; GSM8K 3,15× so với 2,96×. Verify cây 60 nút chiếm 69% thời gian của EAGLE-3 trên T4; head chính thức huấn luyện
+  trên dữ liệu chat, không phải toán. Cả hai điểm cần ghi rõ trong bài.
+- **P54.** Nhánh bộ nhớ tăng token/vòng 3,8% nhưng phần thêm (truy xuất 0,13 ms/token, head thêm 0,4 ms/token, verify cây lớn hơn)
+  ăn hết. GSM8K: 0,957×; MATH-500: 0,995×. Cùng corpus: trong bước kiểm của drafter 1,055×, trong Ouroboros 1,005×, phía verifier
+  của EAGLE-3 0,980×. Chỗ đặt quyết định giá trị của bộ nhớ.
