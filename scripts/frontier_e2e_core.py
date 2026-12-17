@@ -86,6 +86,10 @@ ARMS = {
     "fixed2_rank": Arm(routing="fixed2", stop="cost", rank="bucket"),
     "fixed2_noH": Arm(routing="fixed2", stop="cost", drop="H"),
     "fixed2_noR": Arm(routing="fixed2", stop="cost", drop="R"),
+    # Follow-up (P65): the same 3 fake candidates per lookup at weight 0 (placebo: lookup and insertion work, tree
+    # unchanged) and at half the top hit's weight.
+    "fuse_fake0": Arm(routing="fuse", fake=(3, 0.)),
+    "fuse_fakeh": Arm(routing="fuse", fake=(3, .5)),
 }
 # Self-calibrating rankers, one per arm, kept across prompts like HANDOFF (saved with the run state).
 RANKERS = {}

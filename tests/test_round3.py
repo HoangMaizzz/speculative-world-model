@@ -169,3 +169,40 @@ def test_round3_pipeline_groups_and_commands(tmp_path):
     for stage, name in (("table_code", "qwen_code.zip"), ("table_llama", "llama_math.zip")):
         cmd = K.command_for(stage, args, tmp_path, None, ROOT/"scripts")
         assert cmd[cmd.index("--bundle") + 1].endswith(name)
+
+
+def test_followup_suites_and_groups(tmp_path):
+    E.register_memory_arms()
+    for suite in E.FOLLOWUP_SUITES:
+        arms, pairs = E.SUITES[suite]
+        assert len(set(arms)) == len(arms) and all(a in arms and b in arms for a, b in pairs)
+        assert suite in E.MEMORY_SUITES and suite in E.BALANCED_SUITES
+        for arm in arms:
+            assert arm == "target_ar" or E.settings_name(arm) in F.ARMS, arm
+    assert E.PROMPTS_PER_DOMAIN["eos_qwen"] == 50 and E.PROMPTS_PER_DOMAIN["order_s2"] == 100
+    assert len(set(E.ORDER_SEEDS.values())) == 3 and "grid_llama" in E.BUNDLE_SUITES
+    assert F.ARMS["fuse_fake0"].fake == (3, 0.) and F.ARMS["fuse_fakeh"].fake == (3, .5)
+    assert K.expand("M3") == ["decoy", "order1", "order2", "order3", "eos"] and K.expand("M4") == ["llama_grid"]
+    assert "llama_grid" in K.GATED and set(K.GROUPS["M3"] + K.GROUPS["M4"]) <= set(K.INDEPENDENT)
+    args = SimpleNamespace(hours=11.0, started=__import__("time").perf_counter(), revision="a" * 40, input="/in",
+                           bundles=None)
+    cmd = K.command_for("eos", args, tmp_path, None, ROOT/"scripts")
+    assert cmd[cmd.index("--max-new") + 1] == "1024" and cmd[cmd.index("--suite") + 1] == "eos_qwen"
+    cmd = K.command_for("order3", args, tmp_path, None, ROOT/"scripts")
+    assert cmd[cmd.index("--suite") + 1] == "order_s3"
+
+
+def test_zero_weight_decoys_leave_the_tree_and_drafts_unchanged():
+    q, p = llama(7), llama(3)
+    infer = E.make_infer(q, p, {47}, 32, E.RunState(), measure=False)
+    with torch.inference_mode():
+        for ids in PROMPTS:
+            gold = decode_ar(p, ids, {47}, 32)["token_ids"]
+            E.register_memory_arms()
+            clean = infer(ids, corpus_with(gold), "fuse_only+mem_all")
+            zero = infer(ids, corpus_with(gold), "fuse_fake0+mem_all")
+            half = infer(ids, corpus_with(gold), "fuse_fakeh+mem_all")
+            assert clean["tokens"] == zero["tokens"] == half["tokens"] == gold
+            assert [r["draft"] for r in zero["rounds"]] == [r["draft"] for r in clean["rounds"]]
+            for key in ("draft_forwards", "tree_nodes"):
+                assert zero["counts"][key] == clean["counts"][key], key

@@ -29,6 +29,12 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
   loo_qwen      round 3: the method with each memory source left out, Qwen math (P61-P62)
   table_code    the round 3 main table on Qwen code (needs the qwen/code bundle)
   table_llama   the round 3 main table on Llama math (needs the llama/math bundle and HF_TOKEN)
+  decoy         follow-up (P65): fake candidates at weight 0 / half / full beside the clean arm, Qwen math
+  order1..3     follow-up (P67): fixed2_stop with and without the corpus over three independently reset prompt orders
+  eos           follow-up (P68): target and the method up to 1,024 new tokens on 50 + 50 Main prompts
+  llama_grid    follow-up (P66): the full Llama 2x2, chain vs tree x static store vs all sources (llama/math bundle,
+                HF_TOKEN)
+Group M3 = decoy, order1, order2, order3, eos (seed data only); group M4 = llama_grid. Run after M1/M2, in parallel.
 Group M1 = table_qwen, loo_qwen (seed data only); group M2 = table_code, table_llama (both bundles, HF_TOKEN). The two
 can run in two notebooks at the same time.
 Group R1 = staged, long, audit; group R2 = holdout, fp32, llama_staged; group E = eagle_ours, eagle3. The two can run in two notebooks at the
@@ -63,11 +69,13 @@ from zipfile import ZipFile
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
          "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3",
-         "table_qwen", "loo_qwen", "table_code", "table_llama")
+         "table_qwen", "loo_qwen", "table_code", "table_llama", "decoy", "order1", "order2", "order3", "eos",
+         "llama_grid")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
           "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
-          "E": ("eagle_ours", "eagle3"), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama")}
+          "E": ("eagle_ours", "eagle3"), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama"),
+          "M3": ("decoy", "order1", "order2", "order3", "eos"), "M4": ("llama_grid",)}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
@@ -75,10 +83,12 @@ EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memor
         "placement": ("placement", None), "staged": ("staged", None), "long": ("long", None),
         "holdout": ("holdout_mixed", None), "fp32": ("fp32_small", None), "llama_staged": ("staged_llama", None),
         "eagle_ours": ("eagle_ref", None), "table_qwen": ("table_qwen", None), "loo_qwen": ("loo_qwen", None),
-        "table_code": ("table_code", None), "table_llama": ("table_llama", None)}
-MAX_NEW = {"long": 512}
+        "table_code": ("table_code", None), "table_llama": ("table_llama", None), "decoy": ("decoy_qwen", None),
+        "order1": ("order_s1", None), "order2": ("order_s2", None), "order3": ("order_s3", None),
+        "eos": ("eos_qwen", None), "llama_grid": ("grid_llama", None)}
+MAX_NEW = {"long": 512, "eos": 1024}
 INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged", "table_qwen", "loo_qwen", "table_code",
-               "table_llama")
+               "table_llama", "decoy", "order1", "order2", "order3", "eos", "llama_grid")
 AUDIT = ("audit",)
 EAGLE = ("eagle3",)
 ARCHIVE = "full_eval_results.zip"
@@ -86,8 +96,10 @@ ARCHIVE = "full_eval_results.zip"
 BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus"),
              "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None),
              "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None),
-             "table_code": ("qwen", "code", None), "table_llama": ("llama", "math", None)}
-GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama")
+             "table_code": ("qwen", "code", None), "table_llama": ("llama", "math", None),
+             "llama_grid": ("llama", "math", None)}
+GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama",
+         "llama_grid")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600

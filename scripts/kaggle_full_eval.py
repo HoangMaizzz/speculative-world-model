@@ -10,7 +10,8 @@ import re
 import subprocess
 from time import perf_counter
 
-from benchmark_full_eval import ARCHIVE, BUNDLE_SUITES, MEMORY_SUITES, REVIEW2_SUITES, ROUND3_SUITES, SUITES, TABLE_SUITES
+from benchmark_full_eval import (ARCHIVE, BUNDLE_SUITES, FOLLOWUP_SUITES, MEMORY_SUITES, REVIEW2_SUITES, ROUND3_SUITES,
+                                  SUITES, TABLE_SUITES)
 from benchmark_online_corpus import load_data
 from kaggle_extension_cell import run_streamed
 from kaggle_single_cell import check_gpus, child_environment, ensure_environment, setup_command
@@ -41,7 +42,7 @@ def main():
     parser.add_argument("--input", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
-    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 513))
+    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 1025))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--bundle", type=Path, help="corpus bundle for memory_llama / memory_code")
@@ -94,7 +95,7 @@ def main():
         reporter = "memory_e2e_report.py" if args.suite in MEMORY_SUITES else "full_eval_report.py"
         report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]
         report_code = run_streamed(report, cwd=repo, env=env, log_path=out/"report.log")
-        if report_code and args.suite in REVIEW2_SUITES + ROUND3_SUITES:   # results are complete; analysed offline
+        if report_code and args.suite in REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES:   # results are complete; analysed offline
             print(f"Report step failed ({report_code}); the results ZIP is complete and is analysed offline.",
                   flush=True)
         elif report_code:

@@ -575,3 +575,22 @@ assisted, PLD, REST, SuffixDecoding, Token Recycling, Ouroboros γ=4, kiểu Sta
 | P62 | Với mỗi arm bỏ nguồn, tỉ số thời gian so với `fixed2_stop+mem_all` bằng quy tắc 1/(1 − r·s) (r từ lượt Q, s đo trong cùng phiên) sai ≤ 2 điểm | Một arm sai > 2 điểm |
 | P63 | `fixed2_stop+mem_all` hoặc `fixed2_rank+mem_all` nhanh nhất ở cả 3 setting, CI 95% của tỉ số so với baseline nhanh nhất > 1; tốc độ so với target: Qwen toán [2,6; 3,4]×, Llama toán [2,8; 3,6]×, Qwen code [2,2; 3,4]× | Một baseline không chậm hơn rõ, hoặc ngoài khoảng |
 | P64 | Kiểu Staged SD chậm hơn `fixed2_stop+mem_all` ≥ 1,35× ở cả 3 setting (T4 trước: 1,52× Qwen, 1,48× Llama); Ouroboros chậm hơn ≥ 1,5× trên Qwen toán (trước: 1,81×) | CI 95% dưới ngưỡng |
+
+## Theo phản biện 17/12: P65–P68 (ghi trước khi chạy, 17/12/2026)
+
+Phản biện độc lập 17/12 (`review_2026-12-17` trong thư mục dự án) đề xuất bốn kiểm tra GPU; chạy sau vòng 3 trong hai
+notebook M3 (Qwen, chỉ cần seed data) và M4 (Llama, cần bundle Llama và HF_TOKEN). Ghi trước khi chạy.
+
+- `decoy_qwen`: `fuse_only+mem_all` sạch, cùng ba ứng viên giả mỗi lần tra ở trọng số 0 (placebo: tra cứu và chèn,
+  cây không đổi; ứng viên trọng số 0 không bao giờ vào cây), nửa trọng số và ngang trọng số lớn nhất. 200 câu Main.
+- `grid_llama`: đủ 2×2 trên Llama trong một phiên (chuỗi/cây × kho tĩnh/đủ nguồn), bù ô chuỗi + đủ nguồn còn thiếu.
+- `order_s1..s3`: `fixed2_stop` và `fixed2_stop+mem_all` trên cùng 200 câu Main, ba thứ tự request xáo độc lập, mỗi lần kho
+  và trạng thái reset.
+- `eos_qwen`: target và `fixed2_stop+mem_all` tới 1.024 token mới trên 50 + 50 câu Main (để đo gần tới EOS).
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P65 | Placebo trọng số 0: lượt Q và số nút cây bằng arm sạch (lệch tổng ≤ 0,5%), thời gian trong [0,98; 1,02]×. Nửa trọng số: lượt Q tăng 12–24%; ngang trọng số: tăng 20–31% (lần GPU trước 25,5%). Output mỗi arm giả khớp arm sạch ≥ 190/200 câu | Một ngưỡng sai |
+| P66 | Trên Llama: cây hơn chuỗi ở kho tĩnh ≥ 1,12×, nguồn trực tuyến hơn kho tĩnh ở chuỗi ≥ 1,15× và ở cây ≥ 1,15×; đường chéo ≥ 1,38× (trước 1,48×); lợi của cây và lợi của nguồn đều dương ở cả hai hàng/cột | CI 95% dưới một ngưỡng |
+| P67 | Ở cả ba thứ tự, `fixed2_stop+mem_all` bớt 8–16% lượt Q mỗi token so với `fixed2_stop`; chênh giữa thứ tự lớn nhất và nhỏ nhất ≤ 3 điểm; lợi thời gian 1,03–1,11× ở mỗi thứ tự | Ra ngoài khoảng ở một thứ tự, hoặc chênh > 3 điểm |
+| P68 | Tới 1.024 token: ≤ 10% output của target chạm trần; tốc độ method + bộ nhớ so với target trong [2,6; 3,6]×, và lệch không quá 10% so với 3,12× ở trần 512 | Ngoài khoảng |

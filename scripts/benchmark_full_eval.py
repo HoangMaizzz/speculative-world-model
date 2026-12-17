@@ -180,16 +180,31 @@ LOO_ARMS = ("fixed2_stop+mem_all", "fixed2_noH+mem_all", "fixed2_stop", "fixed2_
 LOO_PAIRS = tuple((a, "fixed2_stop+mem_all") for a in LOO_ARMS[1:])
 TABLE_SUITES = ("table_qwen", "table_llama", "table_code")
 ROUND3_SUITES = TABLE_SUITES + ("loo_qwen",)
-BALANCED_SUITES = REVIEW2_SUITES + ROUND3_SUITES
+# Follow-up to the 17/12 review (docs/MEMORY_E2E_PREDICTIONS.vi.md, P65-P68): decoys at weight 0 / half / full on the
+# GPU, the full Llama 2x2 (chain vs tree x static store vs all sources), the memory gain over three independently
+# reset prompt orders, and generation up to 1,024 tokens.
+DECOY_ARMS = ("fuse_only+mem_all", "fuse_fake0+mem_all", "fuse_fakeh+mem_all", "fuse_fake+mem_all")
+DECOY_PAIRS = tuple(("fuse_only+mem_all", a) for a in DECOY_ARMS[1:])
+GRID_LLAMA_ARMS = ("chain_store+mem_frozen", "fuse_store+mem_frozen", "chain+mem_all", "fuse_only+mem_all")
+GRID_LLAMA_PAIRS = (("chain_store+mem_frozen", "fuse_store+mem_frozen"), ("chain_store+mem_frozen", "chain+mem_all"),
+                    ("fuse_store+mem_frozen", "fuse_only+mem_all"), ("chain+mem_all", "fuse_only+mem_all"),
+                    ("chain_store+mem_frozen", "fuse_only+mem_all"))
+ORDER_ARMS = ("fixed2_stop", "fixed2_stop+mem_all")
+ORDER_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"),)
+ORDER_SEEDS = {"order_s1": 101, "order_s2": 202, "order_s3": 303}
+EOS_ARMS = ("target_ar", "fixed2_stop+mem_all")
+EOS_PAIRS = (("target_ar", "fixed2_stop+mem_all"),)
+FOLLOWUP_SUITES = ("decoy_qwen", "grid_llama", "eos_qwen") + tuple(ORDER_SEEDS)
+BALANCED_SUITES = REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
 OURO = ("ouro4_reset", "ouro4_hist", "ouro16_hist", "ouro4_hist+mem_all")
 MEMORY_SUITES = (("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
-                 + REVIEW2_SUITES + ROUND3_SUITES)
+                 + REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES)
 BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed",
-                 "eagle_ref", "table_llama", "table_code")
+                 "eagle_ref", "table_llama", "table_code", "grid_llama")
 SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama", "eagle_ref": "llama",
-                "table_llama": "llama"}
+                "table_llama": "llama", "grid_llama": "llama"}
 SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed", "table_code": "code"}
 # Bundle workload each bundle suite reads (the mixed holdout reads the code bundle; its math half is the pinned data).
 BUNDLE_WORKLOAD = {"holdout_mixed": "code"}
@@ -206,18 +221,20 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "holdout_mixed": (HOLDOUT_ARMS, HOLDOUT_PAIRS), "fp32_small": (FP32_ARMS, FP32_PAIRS),
           "eagle_ref": (EAGLE_REF_ARMS, EAGLE_REF_PAIRS),
           "table_qwen": (TABLE_ARMS, table_pairs(TABLE_ARMS)), "table_llama": (TABLE_LLAMA_ARMS, table_pairs(TABLE_LLAMA_ARMS)),
-          "table_code": (TABLE_CODE_ARMS, table_pairs(TABLE_CODE_ARMS)), "loo_qwen": (LOO_ARMS, LOO_PAIRS)}
+          "table_code": (TABLE_CODE_ARMS, table_pairs(TABLE_CODE_ARMS)), "loo_qwen": (LOO_ARMS, LOO_PAIRS),
+          "decoy_qwen": (DECOY_ARMS, DECOY_PAIRS), "grid_llama": (GRID_LLAMA_ARMS, GRID_LLAMA_PAIRS),
+          "eos_qwen": (EOS_ARMS, EOS_PAIRS), **{s: (ORDER_ARMS, ORDER_PAIRS) for s in ORDER_SEEDS}}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
                 "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
                 "staged": CONFIG, "staged_llama": CONFIG, "long": CONFIG, "fp32_small": CONFIG,
                 "holdout_mixed": HOLDOUT_CONFIG, "eagle_ref": CONFIG, "table_qwen": CONFIG, "table_llama": CONFIG,
-                "table_code": CODE_CONFIG, "loo_qwen": CONFIG}
+                "table_code": CODE_CONFIG, "loo_qwen": CONFIG, **dict.fromkeys(FOLLOWUP_SUITES, CONFIG)}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
                       **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100, "staged": 100, "staged_llama": 100,
                       "long": 50, "fp32_small": 50, "holdout_mixed": None, "eagle_ref": 100,
-                      **dict.fromkeys(ROUND3_SUITES, 100)}
+                      **dict.fromkeys(ROUND3_SUITES, 100), **dict.fromkeys(FOLLOWUP_SUITES, 100), "eos_qwen": 50}
 # Drafter suite: 0.5B + 1.5B share cuda:0 and 3B sits on cuda:1, so only 16 target layers go to cuda:0
 # (about 12.7 GB of weights per GPU; the main run's peak extra memory was under 0.11 GB).
 GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict.fromkeys(DRAFTER_SUITES, 16),
@@ -225,7 +242,8 @@ GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict
                "cluster_qwen": 18, "cluster_llama": FAMILIES["llama"]["eval_gpu0_layers"], "cluster_code": 18,
                "placement": 18, "staged": 18, "staged_llama": FAMILIES["llama"]["eval_gpu0_layers"], "long": 18,
                "holdout_mixed": 18, "eagle_ref": FAMILIES["llama"]["eval_gpu0_layers"], "table_qwen": 18,
-               "table_llama": FAMILIES["llama"]["eval_gpu0_layers"], "table_code": 18, "loo_qwen": 18}
+               "table_llama": FAMILIES["llama"]["eval_gpu0_layers"], "table_code": 18, "loo_qwen": 18,
+               **dict.fromkeys(FOLLOWUP_SUITES, 18), "grid_llama": FAMILIES["llama"]["eval_gpu0_layers"]}
 
 
 def suite_family(suite):
@@ -763,7 +781,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--suite", choices=tuple(SUITES), default="main")
-    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 513))
+    parser.add_argument("--max-new", type=int, default=256, choices=range(1, 1025))
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--hours", type=float, default=11.0,
                         help="stop cleanly before starting a prompt after this many hours (Kaggle limit 12h)")
@@ -828,6 +846,8 @@ def main():
         expected_counts = json.loads(prompt_config.read_text())["counts"]
     else:
         prompts = plan(tokenizer, dataset_revisions, excluded, prompt_config, domains, per_domain=per_domain)
+        if args.suite in ORDER_SEEDS:   # same prompts, an independent stream order; every store starts empty again
+            Random(ORDER_SEEDS[args.suite]).shuffle(prompts)
         expected_counts = {d: per_domain for d in domains}
     if Counter(prompt["dataset"] for prompt in prompts) != expected_counts:
         raise ValueError(f"{args.suite} requires {expected_counts} prompts")

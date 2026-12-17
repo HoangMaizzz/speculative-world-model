@@ -131,6 +131,8 @@ class TreePolicy:
                         weights[token] = max(weights[token], .65 * largest if largest else 1.)
             denominator = weights.total()
             for token, weight in weights.most_common(top_k):
+                if weight <= 0:     # zero-weight placebo candidates (P65) never enter the tree
+                    continue
                 heappush(heap, (-mass * weight / denominator, path + (token,)))
 
         if depth:
