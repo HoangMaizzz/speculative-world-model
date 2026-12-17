@@ -389,3 +389,50 @@ họ model, và tách thành hai phần đều có lợi riêng (cây ở bướ
 (2) hai can thiệp nhân quả trên GPU: đối thủ giả làm chậm 17% mà không đổi output, còn cùng corpus đặt vào Ouroboros không
 giúp gì; (3) bất biến đúng tuyệt đối ở FP32; lệch ở FP16 là near-tie của phép tính nhiều token, có cả khi không có cây.
 Phân cụm bộ nhớ không đem lại lợi so với dùng cả kho, nhưng phân hoạch sai thì thiệt: bộ nhớ tự định tuyến.
+
+## GB10 và EAGLE-3: P43–P49 (ghi trước khi chạy, 17/12/2026)
+
+**Khung dự đoán.** Thời gian mỗi token tách thành phần drafter và phần target: T = N_Q·C_Q + N_P·C_P + overhead. Bộ nhớ bớt
+một tỉ lệ r lượt drafter; nếu s là phần thời gian drafter của cấu hình không bộ nhớ, thì lợi về thời gian là 1/(1 − r·s).
+Số lượt (N_Q, N_P mỗi token) chỉ phụ thuộc model, bộ nhớ và câu hỏi, không phụ thuộc phần cứng (greedy, bất biến). Chi phí
+mỗi lượt (C_Q, C_P) và do đó s phụ thuộc phần cứng và runtime. Vì vậy lượt GB10 kiểm hai thứ: số lượt có giữ nguyên
+không, và thời gian có theo đúng chi phí mỗi lượt đo được ở GB10 không.
+
+Kiểm lại quy tắc trên dữ liệu T4 đã có (sai số = dự báo − đo, theo điểm phần trăm):
+
+| Lần chạy | r (lượt Q bớt) | s (phần drafter) | Dự báo | Đo được | Sai số |
+|---|---|---|---|---|---|
+| long, fixed2_stop | 11,78% | 0,601 | 1,076× | 1,086× | −1,0 |
+| holdout_mixed, fixed2_stop | 12,47% | 0,595 | 1,080× | 1,090× | −1,0 |
+| fp32_small, fuse_only (FP32) | 13,52% | 0,758 | 1,114× | 1,104× | +1,0 |
+| fp32_small, fuse_only (FP16) | 13,55% | 0,826 | 1,126× | 1,107× | +1,9 |
+
+Tham số T4 làm mốc (staged, Qwen, 200 câu Main): `fixed2_stop+mem_all` 0,340 lượt Q và 0,100 lượt P mỗi token, s = 0,57,
+36,1 ms/lượt Q, 83,1 ms/lượt P; `fuse_only+mem_all` 0,473 và 0,094; kiểu Staged SD 0,905 và 0,094. GB10 (DGX Spark) có
+băng thông bộ nhớ 273 GB/s dùng chung CPU và GPU, nên ở batch 1 cả Q lẫn P bị giới hạn băng thông; tỉ lệ khối lượng trọng
+số Q/P (1,5B/7B ≈ 0,21) thấp hơn tỉ lệ chi phí mỗi lượt đo ở T4 (36,1/83,1 ≈ 0,43). Do đó s trên GB10 dự kiến thấp hơn T4
+và lợi của bộ nhớ nhỏ hơn.
+
+Quy trình: trước bất kỳ lượt E2E nào trên GB10, chạy microbenchmark C_Q (theo số nút) và C_P (theo số nút và độ sâu) của
+cặp Qwen, ghi vào repo, rồi tính dự báo số cho P45–P46 theo công thức ở trên và commit trước khi chạy E2E.
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P43 | Số lượt Q và lượt P mỗi token trên GB10 (cùng model, FP16, greedy, 200 câu Main) bằng số trên T4 của cùng arm, sai lệch ≤ 3% với mọi arm có drafter | Một arm lệch > 3% |
+| P44 | s (phần thời gian drafter) của `fixed2_stop` trên GB10 thấp hơn T4 (0,60) | s_GB10 ≥ 0,60 |
+| P45 | Lợi của bộ nhớ (`fixed2_stop+mem_all` so với `fixed2_stop`) trên GB10 bằng 1/(1 − r·s_GB10) với r lấy từ T4, sai số ≤ 2 điểm; và vẫn ≥ 1,03× | Sai số > 2 điểm hoặc CI 95% nằm dưới 1,03× |
+| P46 | Tốc độ mọi arm so với target trên GB10 bằng dự báo từ số lượt T4 nhân chi phí mỗi lượt đo bằng microbenchmark GB10, sai số ≤ 10% tương đối | Một arm sai > 10% |
+| P47 | Cây + đủ nguồn vẫn nhanh hơn kiểu Staged SD ≥ 1,30× trên GB10 (T4: 1,52×; tỉ số lượt Q 1,91× không đổi theo phần cứng) | CI 95% nằm dưới 1,30× |
+
+**EAGLE-3 (Llama-3.1-8B, head EAGLE-3 chính thức).** Bộ nhớ được tích hợp theo cùng nguyên tắc: ứng viên từ bộ nhớ được
+kiểm trong forward của head, và cây nháp của EAGLE-3 giữ nguyên (mọi nút mà EAGLE-3 sẽ mở vẫn được mở, logit của nó lấy từ
+forward có chứa nút đó). Dự đoán áp dụng cho cách tích hợp này; nếu phải đổi cây nháp thì ghi dự đoán mới trước khi chạy.
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P48 | Bất biến: ở FP32, output của EAGLE-3 + bộ nhớ giống hệt EAGLE-3 ở ≥ 99/100 câu; ở FP16, mọi chỗ lệch có biên top-1 − top-2 < 0,1 | Dưới 99/100 ở FP32, hoặc một chỗ lệch FP16 có biên ≥ 0,1 |
+| P49 | Bộ nhớ bớt ≥ 8% lượt forward của head; lợi về thời gian bằng 1/(1 − r_E·s_E) sai số ≤ 2 điểm, với s_E là phần thời gian của head trong EAGLE-3 không bộ nhớ. Vì head rẻ (s_E nhỏ), lợi dự kiến nhỏ, khoảng 1,01–1,06× | r_E < 8%, hoặc sai số > 2 điểm |
+
+Ý nghĩa cho bài: P43 và P48 kiểm tính bất biến ở phần cứng và drafter mới; P45, P46 và P49 kiểm khung hạch toán dự báo được
+cả trường hợp bộ nhớ ít giúp. Lợi nhỏ trên EAGLE-3 không làm hỏng claim nếu P49 đứng: claim là bộ nhớ đáng giá đúng bằng
+phần thời gian drafter mà nó bớt được.
