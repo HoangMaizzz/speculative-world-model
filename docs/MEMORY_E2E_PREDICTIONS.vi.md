@@ -844,3 +844,21 @@ Tổng sổ: 53/63 đứng. Còn P66 (M4), P43–P47 và P55–P57 (GB10).
 - FP32 chọn token của target ở 110 ca, của arm ở 63 ca (Qwen 82/39, Llama 28/24): FP16 tuần tự cũng không phải "đúng" ở
   hơn một phần ba số ca. Chỗ lệch là hòa thật của P, không phải lỗi của cây hay của bộ nhớ.
 - Ca `mbpp:70` (biên FP16 0,0625): FP32 cho chênh 0,028, chọn token của target.
+
+### Kết quả M4, lưới 2×2 trên Llama (`grid_llama`, 18/12/2026 11:20)
+
+Revision `d40314c`, Llama 3.2-1B / 3.1-8B, toán, 200 câu, một phiên. `experiments/round3/llama_grid_*`, `m4_grid.json`.
+
+| | Kho tĩnh | Đủ nguồn (lịch sử, hậu tố, kho, output) |
+|---|---|---|
+| Chuỗi | 39,31 ms/token, 1,268 lượt Q/token | 30,31 ms/token, 0,846 |
+| Cây 32 nút | 34,19 ms/token, 0,978 | 26,79 ms/token, 0,636 |
+
+- Cây hơn chuỗi: 1,150× [1,143; 1,157] ở kho tĩnh (ngưỡng 1,12), 1,131× [1,127; 1,136] ở đủ nguồn.
+- Nguồn trực tuyến hơn kho tĩnh: 1,297× [1,282; 1,313] ở chuỗi, 1,276× [1,261; 1,292] ở cây (ngưỡng 1,15).
+- Đường chéo: 1,467× [1,451; 1,484] (ngưỡng 1,38; lần trước 1,48×).
+- Output của cả 4 arm giống nhau 200/200 câu (horizon cố định).
+
+**P66 đứng** (mọi CI dưới đều trên ngưỡng, cả bốn hiệu ứng dương). Lưới 2×2 giờ đủ trên hai họ model.
+
+Tổng sổ: 54/64 đứng. Còn P43–P47 và P55–P57 (GB10).
