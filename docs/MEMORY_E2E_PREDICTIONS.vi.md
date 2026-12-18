@@ -835,3 +835,12 @@ Số liệu `experiments/round3/{loo,decoy,order1-3,eos}_*`, `m3_results.json`.
 lệch −2,5% so với 3,12× ở trần 512; khớp target 92/100. **P68 đứng.**
 
 Tổng sổ: 53/63 đứng. Còn P66 (M4), P43–P47 và P55–P57 (GB10).
+
+### Tính lại FP32 mọi chỗ lệch đầu tiên so với target (W2, 18/12/2026 09:20, phân tích, không phải dự đoán)
+
+173 ca duy nhất (121 Qwen, 52 Llama) từ 9 suite, P chạy FP32 trên đúng prefix đã khớp (`experiments/divergence/divergence_fp32.jsonl`).
+- Ở cả 173 ca, hai token top-1 và top-2 của P ở FP32 chính là token của target và token của arm (không ca nào là token thứ ba).
+- Chênh logit giữa hai token ở FP32: trung vị 0,012, 99% ≤ 0,038, lớn nhất 0,053; 168/173 ≤ 0,031, cả 173 ≤ 0,0625.
+- FP32 chọn token của target ở 110 ca, của arm ở 63 ca (Qwen 82/39, Llama 28/24): FP16 tuần tự cũng không phải "đúng" ở
+  hơn một phần ba số ca. Chỗ lệch là hòa thật của P, không phải lỗi của cây hay của bộ nhớ.
+- Ca `mbpp:70` (biên FP16 0,0625): FP32 cho chênh 0,028, chọn token của target.
