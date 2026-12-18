@@ -902,3 +902,38 @@ Qwen code `fixed2_stop`). Kiểm harness trước: production Qwen toán phải 
   ≥ 3 điểm ở cả 3 bộ, và chi phí CPU trong replay ≤ 1,0 ms mỗi lượt Q. Không qua cổng thì không chạy GPU; ghi kết quả âm.
 - **P81 (dự đoán):** tiết kiệm của biến thể chọn trên phần giữ lại nằm trong [4%; 8%] ở cả 3 bộ (tức là cổng nhiều khả năng
   không qua hoặc qua sát ngưỡng). Hỏng nếu một bộ ra ngoài khoảng.
+
+### Kết quả P81 và cổng bộ xếp hạng (18/12/2026, replay CPU, `experiments/ranker2/`)
+
+Harness lặp lại đúng: production Qwen toán 22.636 lượt Q, bucket 21.796. Đã thử trên dev (câu 0–99, so với production):
+
+| Biến thể | Qwen toán | Llama toán | Qwen code |
+|---|---|---|---|
+| Bucket (production calibrated) | −2,94% | −1,99% | −2,50% |
+| Bucket, làm trơn 4 / 16 | −2,70 / −3,11% | −1,66 / −2,09% | −2,46 / −2,64% |
+| Bucket + ô token | −3,03% | −2,09% | −3,26% |
+| Nguồn nháp Q (production, prior 1) | +0,09% | −0,43% | −1,24% |
+| Bucket + nguồn nháp Q, prior 2 / 1 / 0,5 / **0,25** | −1,79 / −2,78 / −3,70 / **−4,07%** | −1,33 / −2,02 / −2,62 / **−3,17%** | −3,58 / −4,14 / −4,43 / **−5,14%** |
+| Chỉ phần nháp Q bị P loại, prior 1 | −2,79% | −1,42% | −3,08% |
+
+Nguồn nháp Q: chỉ mục mọi token Q đã nháp ở các vòng trước (cả phần P loại), giữ qua các câu, có bit nguồn riêng trong ô
+bucket. Không đổi output (Mệnh đề 1: chỉ đổi số lượt Q). Chọn trên dev: bucket + nguồn nháp Q, prior 0,25.
+
+**Phần giữ lại (câu 100–199), đọc một lần:**
+
+| Bộ | Production (lượt Q) | Bucket | Biến thể chọn | Hơn bucket | ms/lượt Q (production) |
+|---|---|---|---|---|---|
+| Qwen toán | 11.258 | −4,49% | −6,24% | 1,75 điểm | 0,818 (0,452) |
+| Llama toán | 8.109 | −3,43% | −4,88% | 1,46 điểm | 0,942 (0,492) |
+| Qwen code | 7.833 | −4,10% | −6,78% | 2,68 điểm | 0,961 (0,527) |
+
+- **Cổng G không qua:** cần ≥ 7% ở cả 3 bộ và hơn bucket ≥ 3 điểm; đạt 4,9–6,8% và 1,5–2,7 điểm (chi phí CPU ≤ 1,0 ms thì qua).
+  Không chạy GPU. Ước theo quy tắc chi phí, phần thêm so với bucket chỉ khoảng 1% tốc độ sau khi trừ chi phí CPU.
+- **P81 đứng** (cả 3 bộ trong [4%; 8%]).
+- Ghi chú trung thực: (1) lần chạy dev đầu tiên in luôn tổng phần giữ lại của 5 biến thể prior 1 trước khi sửa script; việc
+  chọn chỉ dùng số dev. (2) Prior tốt nhất nằm ở mép lưới (0,25); prior nhỏ hơn có thể nhỉnh hơn một chút, nhưng xu hướng
+  từ 0,5 xuống 0,25 chỉ thêm 0,5–0,7 điểm, không đủ khoảng cách tới cổng.
+- Cách đọc cho bài: dư địa 21–28% của oracle là trần thông tin hoàn hảo về đường đi của Q; các tín hiệu rẻ từ truy xuất và từ
+  chính nháp cũ của Q chỉ lấy được khoảng 1/4 dư địa. Bài giữ bộ xếp hạng bucket như hiện tại và nêu đây là giới hạn đã đo.
+
+Tổng sổ: 55/70 đứng. Còn P76–P80 (EAGLE-3 tinh chỉnh, đang chạy), P43–P47 và P55–P57 (GB10).
