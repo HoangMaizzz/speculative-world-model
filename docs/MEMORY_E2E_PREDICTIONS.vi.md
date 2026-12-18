@@ -770,3 +770,30 @@ Ghi chú vận hành (17/12 22:30): `loo_qwen` của M1 dừng sau câu 1 vì so
 này (và `decoy_qwen`, `order_s*`, `grid_llama`) không chạy target. Sửa ở `d40314c`: thiếu target thì lấy arm đầu của suite
 (arm sạch) làm mốc; có test hồi quy. Chưa có dữ liệu nào của `loo_qwen` được dùng; dự đoán P61–P62 giữ nguyên. Chạy lại
 `loo_qwen` cùng M3 trong `kaggle/cell_m1b_m3.py`; M4 dùng revision đã sửa.
+
+### Kết quả vòng 3, bảng chính đủ 3 setting (`table_llama`, `table_code`, 18/12/2026 08:10)
+
+Cùng revision `416cc0c`, mỗi setting một phiên T4×2, 200 câu. `experiments/round3/round3_tables.json`.
+
+| | Qwen toán | Llama toán | Qwen code |
+|---|---|---|---|
+| Method (`fixed2_stop+mem_all`) so với target | 2,889× [2,838; 2,940] | 3,287× [3,222; 3,352] | 2,951× [2,877; 3,024] |
+| Baseline nhanh nhất | Token Recycling 1,911× | Token Recycling 1,973× | SuffixDecoding 1,945× |
+| Method nhanh hơn baseline nhanh nhất | 1,512× [1,489; 1,535] | 1,667× [1,637; 1,696] | 1,518× [1,478; 1,557] |
+| Method nhanh hơn chuỗi tĩnh (kiểu Staged SD) | 1,864× [1,823; 1,907] | 1,912× [1,865; 1,959] | 2,112× [2,067; 2,155] |
+| Kho lưu sẵn (`fixed2_stop` → `+mem_all`) | 1,083× [1,072; 1,093] | 1,042× [1,033; 1,051] | 1,082× [1,070; 1,095] |
+| Xếp hạng tự hiệu chỉnh: lượt Q bớt | 3,14% [2,58; 3,70] | 2,94% [2,27; 3,62] | 3,36% [2,71; 4,00] |
+| Xếp hạng: tốc độ; quy tắc chi phí; sai | 1,0089× [1,0030; 1,0145]; 1,0114; −0,26 điểm | 1,0073× [1,0018; 1,0131]; 1,0049; +0,24 | 1,0096× [1,0039; 1,0151]; 1,0116; −0,19 |
+| Overhead xếp hạng (ms mỗi lượt Q) | +0,464 | +0,456 | +0,453 |
+| Khớp target: xếp hạng / method | 182 / 179 | 175 / 172 | 184 / 188 |
+
+Baseline khác (so với target): Llama — kiểu Staged SD 1,720×, HF assisted 1,716×, SuffixDecoding 1,551×, HF PLD 1,417×,
+REST 1,139×; code — Token Recycling 1,780×, Ouroboros 1,681×, HF PLD 1,483×, kiểu Staged SD 1,397×, HF assisted 1,248×.
+
+- **P58 đứng** (3/3 setting ≥ 1,5%, CI không chứa 0).
+- **P59 hỏng** ở vế overhead (0,45–0,46 ms > 0,4 ở cả 3); tốc độ, CI dưới và quy tắc chi phí (sai ≤ 0,26 điểm) đều đạt.
+- **P60 đứng** (lệch 3 / 3 / 4 câu ≤ 5; biên ≤ 0,031).
+- **P63 đứng** (method nhanh nhất ở cả 3, CI so với baseline nhanh nhất > 1,47; tốc độ so với target trong khoảng ở cả 3).
+- **P64 đứng** (chuỗi tĩnh chậm hơn 1,86–2,11×; Ouroboros chậm hơn 1,66× trên Qwen toán).
+
+Tổng sổ: 49/58 đứng. P61–P62 chờ `loo_qwen`; P65–P68 chờ M3/M4.
