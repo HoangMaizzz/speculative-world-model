@@ -20,7 +20,7 @@ run is redone, update the row here first.
 
 | Claim | Value | Source |
 |---|---|---|
-| Pre-registered predictions scored so far | 54 of 64 hold (18/12). Withdrawn before running: P48–P49. Pending: P43–P47 and P55–P57 (GB10) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
+| Pre-registered predictions scored so far | 60 of 70 hold (18/12, after P76–P81). Withdrawn before running: P48–P49. Pending: P43–P47 and P55–P57 (GB10) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
 | Fixed horizon: cross-arm replay error | −0.02% / +0.02% total Q calls; 178 / 175 of 200 prompts exact; self-replay 200/200 | `docs/C1_FIXED_HORIZON.md`, `experiments/c1/` |
 | Adaptive stopping: conditional replay | Forward +1.1 to +2.6%; backward +4.2 to +8.2%. The two directions bracket the measured corpus saving in 5/5 trace pairs | same |
 | Shorter first-round draft is a prefix of the longer one | 384/384 cases | same |
@@ -46,3 +46,5 @@ run is redone, update the row here first.
 | Perfect coverage at every node | −13 to −15% Q calls only; the stops move to ranking / tree budget | P70 |
 | EAGLE-3 on T4 (untuned default tree) | Method speedup / EAGLE-3 speedup = 1.27× [1.23; 1.32]; MATH-500 1.46×, GSM8K 1.06× | `eagle3_results` |
 | Cost stopping rule | 1.15× vs no stopping; 13–15% faster than a fixed length; a tuned static threshold reaches 1.005× [1.000; 1.009] of it; 98.6–100% of the best threshold per drafter | stopping-rule GPU runs |
+| EAGLE-3 tuned tree on T4 (W5-iii), 160 held-out prompts | Best tree T16-D4-K6 (sweep on 40 prompts); tuned/default 1.030× [1.018; 1.042]; method / tuned EAGLE-3 1.223× [1.183; 1.267] (GSM8K 1.047×, MATH-500 1.377×); tuned EAGLE-3 vs naive 2.687× | `experiments/eagle_tune/eagle_tune_results.zip` |
+| New ranker on CPU (P81) | Bucket + Q-draft source: −6.24 / −4.88 / −6.78% Q calls vs production on held-out prompts 100–199 (gate 7% not met; not used in the paper's method) | `experiments/ranker2/` |

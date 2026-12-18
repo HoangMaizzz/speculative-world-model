@@ -937,3 +937,36 @@ bucket. Không đổi output (Mệnh đề 1: chỉ đổi số lượt Q). Ch�
   chính nháp cũ của Q chỉ lấy được khoảng 1/4 dư địa. Bài giữ bộ xếp hạng bucket như hiện tại và nêu đây là giới hạn đã đo.
 
 Tổng sổ: 55/70 đứng. Còn P76–P80 (EAGLE-3 tinh chỉnh, đang chạy), P43–P47 và P55–P57 (GB10).
+
+### Kết quả P76–P80: EAGLE-3 với cây tinh chỉnh cho T4 (18/12/2026, Kaggle T4 ×2, commit 75b9398, 200/200 câu)
+
+Quét 7 cây trên 40 câu (ms/token): T16-D4-K6 25,28; T48-D6-K10 25,77; T40-D6-K8 25,79; T32-D6-K8 25,92; T60-D7-K10 (mặc
+định) 26,23; T24-D5-K8 26,31; T32-D8-K6 26,82. Cây được chọn: **16 nút, sâu 4, top-k 6**.
+
+Trên 160 câu giữ lại (CI 95%, bootstrap ghép cặp):
+
+| | EAGLE-3 mặc định | EAGLE-3 tinh chỉnh |
+|---|---|---|
+| Tốc độ so với naive | 2,609× [2,511; 2,704] | 2,687× [2,611; 2,763] |
+| Token mỗi vòng | 5,31 | 4,11 |
+| Tỉ phần thời gian verify | 70,1% | 76,6% |
+| Method / EAGLE-3, chung | 1,260× [1,210; 1,315] | **1,223× [1,183; 1,267]** |
+| Method / EAGLE-3, GSM8K (80 câu) | 1,046× | **1,047× [1,025; 1,068]** |
+| Method / EAGLE-3, MATH-500 (80 câu) | 1,447× | **1,377× [1,318; 1,438]** |
+| Output khớp naive | 102/160 | 110/160 |
+
+Tinh chỉnh / mặc định: 1,030× [1,018; 1,042] (GSM8K 0,999×, MATH-500 1,051×).
+
+- **P76 đứng** (1,030×, trong [1,03; 1,12], CI dưới > 1). Sát mép dưới: cây tinh chỉnh chỉ nhanh hơn 3%.
+- **P77 đứng** (T = 16 ≤ 40).
+- **P78 đứng** (1,223× trong [1,10; 1,25]).
+- **P79 đứng** (GSM8K 1,047× trong [0,95; 1,08]).
+- **P80 đứng** (MATH-500 1,377× ≥ 1,30).
+- Kiểm tra phụ: EAGLE-3 mặc định 2,609× so với 2,59× lần trước (lệch 0,7%, trong ±5%). Output EAGLE-3 khớp naive chỉ
+  102–110/160 câu, thấp hơn các arm của mình (172–188/200); chưa phân tích nguyên nhân, không tính vào sổ.
+
+Cách đọc cho bài: W5(iii) đã sửa. Trên T4, method nhanh hơn EAGLE-3 với cây tốt nhất của nó 1,22× chung; trên GSM8K hai
+bên gần ngang (1,05×), trên MATH-500 method hơn rõ (1,38×). Câu trong bài: "1,22× so với EAGLE-3 đã tinh chỉnh cây cho
+cùng GPU, không cần huấn luyện head".
+
+Tổng sổ: 60/70 đứng. Còn P43–P47 và P55–P57 (GB10).
