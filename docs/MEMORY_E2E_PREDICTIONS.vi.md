@@ -888,3 +888,17 @@ cây EAGLE-3 khớp naive ở phần lớn câu (lệch chỉ do hòa FP16 như 
 
 Hệ quả cho bài: nếu P78 đứng, câu "nhanh hơn EAGLE-3" giữ nguyên nhưng con số trong bài đổi sang tỉ số với cây tinh chỉnh.
 Nếu tỉ số xuống dưới 1,05, bài chỉ nói method ngang EAGLE-3 trên T4 mà không cần huấn luyện, và nhấn mạnh MATH-500.
+
+### Đăng ký trước P81 và ngưỡng cổng cho bộ xếp hạng mới (18/12/2026, trước khi thử biến thể nào)
+
+Mục tiêu (W5(v)/5-trên-6): lấy ít nhất 1/3 dư địa giữa xếp hạng production và oracle xếp hạng (−21 đến −28% lượt Q, P69).
+Replay CPU trên log GPU sẵn có (`redo_lib6.replay`, cây 32 nút, 3 bộ: Qwen toán `placement/fuse_only`, Llama toán và
+Qwen code `fixed2_stop`). Kiểm harness trước: production Qwen toán phải ra đúng 22.636 lượt Q, bộ chấm bucket 21.796.
+
+- **Chia dev / giữ lại:** câu 0–99 (theo thứ tự chạy) là dev, câu 100–199 là giữ lại. Mọi biến thể được thử và chọn chỉ
+  trên dev. Bộ xếp hạng học trực tuyến từ câu 0 như production, nhưng số lượt Q so sánh chỉ đếm trên câu 100–199.
+  Biến thể tốt nhất trên dev (tổng tiết kiệm trên 3 bộ) chạy **một lần** trên phần giữ lại.
+- **Cổng lên GPU (G):** trên phần giữ lại, biến thể chọn giảm lượt Q so với production ≥ 7,0% ở cả 3 bộ, hơn bộ chấm bucket
+  ≥ 3 điểm ở cả 3 bộ, và chi phí CPU trong replay ≤ 1,0 ms mỗi lượt Q. Không qua cổng thì không chạy GPU; ghi kết quả âm.
+- **P81 (dự đoán):** tiết kiệm của biến thể chọn trên phần giữ lại nằm trong [4%; 8%] ở cả 3 bộ (tức là cổng nhiều khả năng
+  không qua hoặc qua sát ngưỡng). Hỏng nếu một bộ ra ngoài khoảng.
