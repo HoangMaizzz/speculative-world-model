@@ -20,7 +20,7 @@ run is redone, update the row here first.
 
 | Claim | Value | Source |
 |---|---|---|
-| Pre-registered predictions scored so far | 49 of 58 hold (18/12). Withdrawn before running: P48–P49. Pending: P43–P47 (GB10), P55–P57 (GB10), P61–P62 (`loo_qwen`), P65–P68 (M3/M4) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
+| Pre-registered predictions scored so far | 53 of 63 hold (18/12). Withdrawn before running: P48–P49. Pending: P43–P47 (GB10), P55–P57 (GB10), P66 (M4) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
 | Fixed horizon: cross-arm replay error | −0.02% / +0.02% total Q calls; 178 / 175 of 200 prompts exact; self-replay 200/200 | `docs/C1_FIXED_HORIZON.md`, `experiments/c1/` |
 | Adaptive stopping: conditional replay | Forward +1.1 to +2.6%; backward +4.2 to +8.2%. The two directions bracket the measured corpus saving in 5/5 trace pairs | same |
 | Shorter first-round draft is a prefix of the longer one | 384/384 cases | same |
@@ -36,7 +36,10 @@ run is redone, update the row here first.
 | Held-out 300 prompts / 512-token outputs | 2.65× / 3.12× vs target | earlier sessions (`holdout_mixed`, `long`) |
 | Tree + all sources vs static chain over a frozen store (staged session) | 1.52× (Qwen), 1.48× (Llama) | `staged`, `staged_llama` |
 | Ouroboros given the same corpus | **0.995× [0.988; 1.002]** (38.50 → 38.70 ms/token); the method is 1.80× faster than Ouroboros in that session | `staged` |
-| Fake candidates (decoy) on GPU | Q calls 1.255×, time 1.169× slower, outputs unchanged 200/200 | `staged` (`fuse_fake+mem_all`) |
+| Fake candidates (decoy) on GPU | Replicated 18/12: full weight +25.5% Q calls, 1.169× slower; half weight +18.7%, 1.124×; zero-weight placebo: identical Q calls and tree nodes, 1.008× time; outputs 200/200 identical in every arm | `experiments/round3/decoy_*` |
+| Leave one source out (GPU, Qwen math) | Removing request history +22.9% Q calls (full is 1.144× faster); external store +12.9% (1.083×); rejected suffixes +3.0% (1.018×); earlier requests' outputs +0.15% (1.000×). Cost rule within 1.35 points | `experiments/round3/loo_*` |
+| Store gain under 3 reset request orders | −11.30 / −11.31 / −11.28% Q calls; 1.081 / 1.080 / 1.076× | `experiments/round3/order*` |
+| Outputs up to 1,024 tokens | 3/100 target outputs hit the cap (median 338 tokens); method 3.04× [2.96; 3.13] vs target | `experiments/round3/eos_*` |
 | Coverage explains per-prompt savings | R² 0.80–0.89 (random 10-fold), 0.81–0.88 (time-ordered). Prompt similarity ≤ 0.24. Not predictive: the first 32 tokens give R² 0.03–0.26 for the remaining saving | P71, `experiments/redo_p69_p71/` |
 | Ranking vs selection, equal information | Ranking oracle −21 to −28% Q calls vs the full store; best 10 chosen documents −0.7 to −3.4%; ratio 6.4–37.9 | P69 |
 | Perfect coverage at every node | −13 to −15% Q calls only; the stops move to ranking / tree budget | P70 |

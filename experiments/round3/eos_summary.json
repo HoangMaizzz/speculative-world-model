@@ -1,0 +1,230 @@
+{
+  "completed": 100,
+  "planned": 100,
+  "complete": true,
+  "finished": true,
+  "groups": {
+    "all": {
+      "arms": {
+        "target_ar": {
+          "output_tokens": 39505,
+          "tokens_per_second": 15.87897018358711,
+          "exact_vs_target": 100,
+          "counts": {
+            "wall_ms": 2487881.7419049838,
+            "prefill_ms": 10363.316364986531,
+            "verify_ms": 2477291.450754008,
+            "rounds": 39505,
+            "draft_forwards": 0,
+            "accepted": 0,
+            "index_update_ms": 226.97478599002352
+          }
+        },
+        "fixed2_stop+mem_all": {
+          "output_tokens": 39696,
+          "tokens_per_second": 48.2919329198369,
+          "exact_vs_target": 92,
+          "counts": {
+            "prefill_ms": 13363.88198698478,
+            "width_32": 12989,
+            "q_build_ms": 13163.69107585706,
+            "draft_forwards": 12989,
+            "tree_nodes": 370486,
+            "shadow_nodes": 18464,
+            "q_packets_with_shadow": 9232,
+            "displaced_nodes": 16274,
+            "q_used_nodes": 27194,
+            "q_zero_hit": 2942,
+            "q_candidate_nodes": 388950,
+            "handoff_early": 2084,
+            "p_tree_calls": 3757,
+            "draft_tokens": 40183,
+            "feedback_ms": 10.888090040680254,
+            "rounds": 3757,
+            "accepted": 36026,
+            "main_accepted": 33918,
+            "branch_accepted": 2108,
+            "verifier_branch_nodes": 29913,
+            "p_branch_wins": 1378,
+            "p_branch_extra_committed": 2108,
+            "draft_ms": 483085.5324040678,
+            "verify_ms": 317597.3059409334,
+            "maintenance_ms": 7641.064134011685,
+            "reused_shadow_kv": 858,
+            "wall_ms": 822000.6448260027,
+            "index_update_ms": 309.3059100028768
+          }
+        }
+      },
+      "comparisons": {
+        "fixed2_stop+mem_all_vs_target_ar": {
+          "all": {
+            "n": 100,
+            "wall_ratio": 3.026617749711872,
+            "ci95": [
+              2.9347976639519344,
+              3.1210603672459296
+            ]
+          },
+          "exact_only": {
+            "n": 92,
+            "wall_ratio": 3.047506188852627,
+            "ci95": [
+              2.961659051498605,
+              3.1318464453391703
+            ]
+          },
+          "exact_count": 92
+        }
+      }
+    },
+    "gsm8k": {
+      "arms": {
+        "target_ar": {
+          "output_tokens": 14131,
+          "tokens_per_second": 15.91842378748982,
+          "exact_vs_target": 50,
+          "counts": {
+            "wall_ms": 887713.519167988,
+            "prefill_ms": 5282.2379579884,
+            "verify_ms": 882356.1629530122,
+            "rounds": 14131,
+            "draft_forwards": 0,
+            "accepted": 0,
+            "index_update_ms": 75.11825698747998
+          }
+        },
+        "fixed2_stop+mem_all": {
+          "output_tokens": 14090,
+          "tokens_per_second": 45.18056636581145,
+          "exact_vs_target": 47,
+          "counts": {
+            "prefill_ms": 6760.4549690076965,
+            "width_32": 4811,
+            "q_build_ms": 4995.24502496206,
+            "draft_forwards": 4811,
+            "tree_nodes": 138466,
+            "shadow_nodes": 6682,
+            "q_packets_with_shadow": 3341,
+            "displaced_nodes": 5982,
+            "q_used_nodes": 9805,
+            "q_zero_hit": 1155,
+            "q_candidate_nodes": 145148,
+            "handoff_early": 940,
+            "p_tree_calls": 1470,
+            "draft_tokens": 14616,
+            "feedback_ms": 4.224652006087126,
+            "rounds": 1470,
+            "accepted": 12662,
+            "main_accepted": 11737,
+            "branch_accepted": 925,
+            "verifier_branch_nodes": 11705,
+            "p_branch_wins": 609,
+            "p_branch_extra_committed": 925,
+            "draft_ms": 178830.6143370828,
+            "verify_ms": 123241.16158996912,
+            "maintenance_ms": 2906.274335946364,
+            "reused_shadow_kv": 380,
+            "wall_ms": 311859.74708502175,
+            "index_update_ms": 119.4594040098309
+          }
+        }
+      },
+      "comparisons": {
+        "fixed2_stop+mem_all_vs_target_ar": {
+          "all": {
+            "n": 50,
+            "wall_ratio": 2.846515228289377,
+            "ci95": [
+              2.744884455272735,
+              2.953965084136527
+            ]
+          },
+          "exact_only": {
+            "n": 47,
+            "wall_ratio": 2.8566555913191336,
+            "ci95": [
+              2.751890257616313,
+              2.965038193432306
+            ]
+          },
+          "exact_count": 47
+        }
+      }
+    },
+    "math500": {
+      "arms": {
+        "target_ar": {
+          "output_tokens": 25374,
+          "tokens_per_second": 15.857082798831756,
+          "exact_vs_target": 50,
+          "counts": {
+            "wall_ms": 1600168.222736996,
+            "prefill_ms": 5081.078406998131,
+            "verify_ms": 1594935.287800996,
+            "rounds": 25374,
+            "draft_forwards": 0,
+            "accepted": 0,
+            "index_update_ms": 151.85652900254354
+          }
+        },
+        "fixed2_stop+mem_all": {
+          "output_tokens": 25606,
+          "tokens_per_second": 50.19397604346005,
+          "exact_vs_target": 45,
+          "counts": {
+            "prefill_ms": 6603.427017977083,
+            "width_32": 8178,
+            "q_build_ms": 8168.446050895,
+            "draft_forwards": 8178,
+            "tree_nodes": 232020,
+            "shadow_nodes": 11782,
+            "q_packets_with_shadow": 5891,
+            "displaced_nodes": 10292,
+            "q_used_nodes": 17389,
+            "q_zero_hit": 1787,
+            "q_candidate_nodes": 243802,
+            "handoff_early": 1144,
+            "p_tree_calls": 2287,
+            "draft_tokens": 25567,
+            "feedback_ms": 6.663438034593128,
+            "rounds": 2287,
+            "accepted": 23364,
+            "main_accepted": 22181,
+            "branch_accepted": 1183,
+            "verifier_branch_nodes": 18208,
+            "p_branch_wins": 769,
+            "p_branch_extra_committed": 1183,
+            "draft_ms": 304254.9180669848,
+            "verify_ms": 194356.1443509643,
+            "maintenance_ms": 4734.7897980653215,
+            "reused_shadow_kv": 478,
+            "wall_ms": 510140.89774098096,
+            "index_update_ms": 189.84650599304587
+          }
+        }
+      },
+      "comparisons": {
+        "fixed2_stop+mem_all_vs_target_ar": {
+          "all": {
+            "n": 50,
+            "wall_ratio": 3.1367181690840744,
+            "ci95": [
+              3.00218181779351,
+              3.2656174582407616
+            ]
+          },
+          "exact_only": {
+            "n": 45,
+            "wall_ratio": 3.175533088104575,
+            "ci95": [
+              3.0575009191188007,
+              3.2962652811342346
+            ]
+          },
+          "exact_count": 45
+        }
+      }
+    }
+  }
+}

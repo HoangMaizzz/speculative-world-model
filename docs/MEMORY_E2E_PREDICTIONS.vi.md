@@ -797,3 +797,41 @@ REST 1,139×; code — Token Recycling 1,780×, Ouroboros 1,681×, HF PLD 1,483�
 - **P64 đứng** (chuỗi tĩnh chậm hơn 1,86–2,11×; Ouroboros chậm hơn 1,66× trên Qwen toán).
 
 Tổng sổ: 49/58 đứng. P61–P62 chờ `loo_qwen`; P65–P68 chờ M3/M4.
+
+### Kết quả `loo_qwen` và M3 (18/12/2026 09:00)
+
+Revision `d40314c`, Qwen toán, 200 câu (eos: 100 câu, 50 MATH-500 + 50 GSM8K, trần 1.024 token).
+Số liệu `experiments/round3/{loo,decoy,order1-3,eos}_*`, `m3_results.json`.
+
+**Bỏ từng nguồn (so với `fixed2_stop+mem_all`):**
+
+| Nguồn bỏ đi | Lượt Q mỗi token | Bản đủ nhanh hơn | Quy tắc 1/(1 − r·s) | Sai |
+|---|---|---|---|---|
+| Lịch sử của request | +22,85% [+21,05; +24,83] | 1,1437× [1,1320; 1,1563] | 1,1303 | +1,35 điểm |
+| Kho lưu sẵn (corpus) | +12,85% [+11,22; +14,54] | 1,0825× [1,0711; 1,0941] | 1,0734 | +0,91 |
+| Hậu tố bị loại | +2,97% [+2,52; +3,43] | 1,0177× [1,0137; 1,0217] | 1,0171 | +0,06 |
+| Output request trước | +0,15% [−0,10; +0,44] | 1,0000× [0,9971; 1,0031] | 1,0009 | −0,09 |
+
+- **P61 hỏng** (một ngưỡng): đúng thứ tự lịch sử > kho > hậu tố > output trước, lịch sử và kho ≥ 8%, output trước trong ±2%,
+  nhưng bỏ hậu tố chỉ +2,97% (ngưỡng ≥ 4%). Replay trên chính trace này kẹp đúng con số GPU: thêm hậu tố vào log không-hậu-tố
+  −2,57%, bỏ hậu tố khỏi log đủ +3,76% (GPU 2,97%). Con số +12,8% của đợt 1 lấy từ trace khác (placement) và không dùng cho bài.
+- **P62 đứng**: quy tắc chi phí sai ≤ 1,35 điểm ở cả 4 arm.
+
+**Đối thủ giả (so với arm sạch `fuse_only+mem_all`):**
+
+| Arm | Lượt Q | Nút cây | Thời gian | Output giống arm sạch |
+|---|---|---|---|---|
+| Trọng số 0 (placebo) | 0,00% (200/200 câu bằng nhau) | +0,00% | 1,0080× [1,0063; 1,0096] | 200/200 |
+| Nửa trọng số | +18,73% [+18,20; +19,26] | +17,61% | 1,1242× | 200/200 |
+| Đủ trọng số | +25,51% [+24,81; +26,21] | +24,22% | 1,1685× | 200/200 |
+
+- **P65 đứng**: placebo không đổi lượt Q hay nút cây, thời gian +0,8% (trong ±2%, chi phí CPU của bước tra ứng viên giả);
+  liều–đáp ứng đúng; trọng số đủ lặp lại gần như chính xác lần GPU trước (25,5% lượt Q, 1,169× thời gian).
+
+**Ba thứ tự request reset:** bộ nhớ bớt 11,30% / 11,31% / 11,28% lượt Q mỗi token, nhanh hơn 1,081× / 1,080× / 1,076×
+(CI dưới ≥ 1,065). **P67 đứng** (trong 8–16%, chênh 0,03 điểm ≤ 3, thời gian trong 1,03–1,11×).
+
+**Output tới 1.024 token:** target chạm trần 3/100 câu (độ dài trung vị 338); method nhanh hơn target 3,041× [2,957; 3,126],
+lệch −2,5% so với 3,12× ở trần 512; khớp target 92/100. **P68 đứng.**
+
+Tổng sổ: 53/63 đứng. Còn P66 (M4), P43–P47 và P55–P57 (GB10).
