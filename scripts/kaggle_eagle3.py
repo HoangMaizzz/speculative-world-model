@@ -25,7 +25,8 @@ PACKAGES = ["transformers==4.53.1", "accelerate==0.26.0", "safetensors", "huggin
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prompts", type=Path, required=True)
-    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--bundle", type=Path, default=None)
+    parser.add_argument("--script", default="eagle3_t4.py", choices=("eagle3_t4.py", "eagle3_tune.py"))
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--hours", type=float, default=10.)
@@ -38,7 +39,7 @@ def main():
     if actual != args.revision:
         raise ValueError("Source revision does not match the requested commit")
     check_gpus()
-    out = args.output_root/f"eagle3_{args.revision[:10]}"
+    out = args.output_root/f"{Path(args.script).stem}_{args.revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     log = out/"setup.log"
     venv = Path("/tmp/eagle3-venv")
@@ -59,8 +60,9 @@ def main():
     env = child_environment(os.environ)
     env.setdefault("HF_HOME", "/tmp/frontier-e2e-hf")
     env["OMP_NUM_THREADS"] = "2"
-    code = run_streamed([str(python), "-u", str(repo/"scripts/eagle3_t4.py"), "--eagle-src", str(src), "--prompts",
-                         str(args.prompts), "--bundle", str(args.bundle), "--output", str(out), "--revision",
+    bundle = ["--bundle", str(args.bundle)] if args.bundle else []
+    code = run_streamed([str(python), "-u", str(repo/"scripts"/args.script), "--eagle-src", str(src), "--prompts",
+                         str(args.prompts), *bundle, "--output", str(out), "--revision",
                          args.revision, "--hours", f"{max(args.hours - .2, .1):.3f}"],
                         cwd=repo, env=env, log_path=out/"run.log")
     if code:

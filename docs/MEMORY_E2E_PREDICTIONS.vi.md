@@ -862,3 +862,29 @@ Revision `d40314c`, Llama 3.2-1B / 3.1-8B, toán, 200 câu, một phiên. `exper
 **P66 đứng** (mọi CI dưới đều trên ngưỡng, cả bốn hiệu ứng dương). Lưới 2×2 giờ đủ trên hai họ model.
 
 Tổng sổ: 54/64 đứng. Còn P43–P47 và P55–P57 (GB10).
+
+### Đăng ký trước P76–P80: EAGLE-3 với cây tinh chỉnh cho T4 (W5(iii), 18/12/2026, trước khi chạy)
+
+Lý do: lần so sánh 17/12 dùng cây mặc định của EAGLE-3 (60 nút, sâu 7, top-k 10). Trên T4 bước kiểm tra cây 60 nút chiếm
+69% thời gian của EAGLE-3, nên reviewer có thể nói ta so với một EAGLE-3 chưa được chỉnh cho GPU này.
+
+Thiết kế (`scripts/eagle3_tune.py`, stage `eagle_tune`):
+- Quét 7 cây (T, D, K) = (60,7,10), (48,6,10), (40,6,8), (32,6,8), (24,5,8), (16,4,6), (32,8,6) trên 40 câu
+  (mỗi câu thứ 5 trong 200 câu của `eagle_ref`, đủ hai bộ dữ liệu), thứ tự xoay vòng. Luật chọn, cố định từ trước:
+  ms/token tổng thấp nhất trên 40 câu này, hòa thì lấy cây nhỏ hơn.
+- Chạy chính: cả 200 câu, ba arm naive / EAGLE-3 mặc định / EAGLE-3 tinh chỉnh, thứ tự Williams, một phiên.
+  Số chính tính trên **160 câu không dùng để quét**. Tốc độ của method lấy từ kết quả `eagle_ref` trên đúng các câu đó
+  (fixed2_stop+mem_all so với target_ar, cùng một phiên), tỉ số method/EAGLE dùng bootstrap ghép cặp chung qua câu, 4.000 lần.
+
+Dự đoán (trên 160 câu giữ lại):
+- **P76**: EAGLE-3 tinh chỉnh nhanh hơn EAGLE-3 mặc định 3–12% (tỉ số tốc độ trong [1,03; 1,12]), CI dưới > 1,00.
+- **P77**: cây được chọn có tổng số nút T ≤ 40.
+- **P78**: tốc độ method / tốc độ EAGLE-3 tinh chỉnh nằm trong [1,10; 1,25] (lần trước với cây mặc định: 1,27×).
+- **P79**: riêng GSM8K, tỉ số đó nằm trong [0,95; 1,08] (lần trước 1,06×).
+- **P80**: riêng MATH-500, tỉ số đó ≥ 1,30 (lần trước 1,46×).
+
+Kiểm tra phụ, không tính vào sổ: EAGLE-3 mặc định trong phiên này lặp lại 2,59× so với naive trong ±5%; output của cả hai
+cây EAGLE-3 khớp naive ở phần lớn câu (lệch chỉ do hòa FP16 như W2).
+
+Hệ quả cho bài: nếu P78 đứng, câu "nhanh hơn EAGLE-3" giữ nguyên nhưng con số trong bài đổi sang tỉ số với cây tinh chỉnh.
+Nếu tỉ số xuống dưới 1,05, bài chỉ nói method ngang EAGLE-3 trên T4 mà không cần huấn luyện, và nhấn mạnh MATH-500.

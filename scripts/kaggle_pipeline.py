@@ -22,6 +22,9 @@ Stages (docs/MEMORY_E2E_PREDICTIONS.vi.md, P9-P18):
                 and HF_TOKEN)
   eagle_ours    E2E suite eagle_ref: target, fixed2_stop, fixed2_stop+mem_all on the Llama pair (task 5; needs the
                 llama/math bundle and HF_TOKEN)
+  eagle_tune    EAGLE-3 with its draft tree tuned for T4 (scripts/eagle3_tune.py, P76-P78): sweep 7 trees on 40 prompts,
+                then naive / default tree / best tree on all 200 eagle_ref prompts. Needs the finished eagle_ref
+                results (full_eval_results ZIP of an earlier E session) under --bundles or --input, and HF_TOKEN
   eagle3        the official EAGLE-3 head on the same prompts, alone and with a memory branch, in its own venv
                 (scripts/kaggle_eagle3.py, P50-P54); runs after eagle_ours, whose results ZIP gives the prompts
   table_qwen    round 3 main table on Qwen math (P58-P64): every baseline, the method, its memory and its
@@ -68,13 +71,13 @@ from zipfile import ZipFile
 
 ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_mem",
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
-         "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3",
+         "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3", "eagle_tune",
          "table_qwen", "loo_qwen", "table_code", "table_llama", "decoy", "order1", "order2", "order3", "eos",
          "llama_grid")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
           "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
-          "E": ("eagle_ours", "eagle3"), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama"),
+          "E": ("eagle_ours", "eagle3"), "ET": ("eagle_tune",), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama"),
           "M3": ("decoy", "order1", "order2", "order3", "eos"), "M4": ("llama_grid",)}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
@@ -91,6 +94,7 @@ INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged", "ta
                "table_llama", "decoy", "order1", "order2", "order3", "eos", "llama_grid")
 AUDIT = ("audit",)
 EAGLE = ("eagle3",)
+TUNE = ("eagle_tune",)
 ARCHIVE = "full_eval_results.zip"
 # Cluster stages take a finished bundle from an earlier session (or from this output's corpus stage).
 BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": ("llama", "math", "llama_corpus"),
@@ -98,7 +102,7 @@ BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": (
              "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None),
              "table_code": ("qwen", "code", None), "table_llama": ("llama", "math", None),
              "llama_grid": ("llama", "math", None)}
-GATED = ("llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama",
+GATED = ("eagle_tune", "llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama",
          "llama_grid")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
@@ -193,6 +197,9 @@ def eval_finished(archive):
 
 
 def done(stage, folder):
+    if stage in TUNE:
+        result = only(folder, "eagle_tune_results.json")
+        return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
     if stage in EAGLE:
         result = only(folder, "eagle3_results.json")
         return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
@@ -237,6 +244,36 @@ def find_bundle(roots, family, workload):
     return next(iter(found.values()), None)
 
 
+def find_suite_results(roots, suite):
+    """The finished results of `suite` under any of `roots`: a full_eval ZIP of any name, or the folder Kaggle unpacks
+    it into (manifest.json, summary.json, rows/). An error if there are several different ones, None if none."""
+    found = {}
+    for root in roots:
+        if root is None or not Path(root).is_dir():
+            continue
+        for path in sorted(Path(root).rglob("*.zip")):
+            try:
+                with ZipFile(path) as z:
+                    manifest = json.loads(z.read("manifest.json"))
+                    finished = json.loads(z.read("summary.json")).get("finished")
+            except (OSError, KeyError, ValueError):
+                continue
+            if manifest.get("suite") == suite and finished:
+                found.setdefault(manifest.get("revision"), path)
+        for m in sorted(Path(root).rglob("manifest.json")):
+            folder = m.parent
+            try:
+                manifest = json.loads(m.read_bytes())
+                finished = json.loads((folder/"summary.json").read_bytes()).get("finished")
+            except (OSError, KeyError, ValueError):
+                continue
+            if manifest.get("suite") == suite and finished and (folder/"rows").is_dir():
+                found.setdefault(manifest.get("revision"), folder)
+    if len(found) > 1:
+        raise ValueError(f"Several different {suite} results: {sorted(map(str, found.values()))}")
+    return next(iter(found.values()), None)
+
+
 def drop_weights(hf_home, owner):
     """Free disk when the queue moves to the other model family (about 18 GB of weights each)."""
     for path in sorted((Path(hf_home)/"hub").glob(f"models--{owner}--*")):
@@ -246,6 +283,15 @@ def drop_weights(hf_home, owner):
 
 def command_for(stage, args, root, prior, scripts):
     remaining = args.hours - (perf_counter() - args.started) / 3600
+    if stage in TUNE:
+        prompts = find_suite_results([getattr(args, "bundles", None), args.input], "eagle_ref")
+        if prompts is None:
+            raise RuntimeError("eagle_tune needs the finished eagle_ref results (full_eval_results_200_eagle.zip): "
+                               "attach them as a dataset")
+        print(f"eagle_tune: prompts {prompts}", flush=True)
+        return [sys.executable, "-u", str(scripts/"kaggle_eagle3.py"), "--script", "eagle3_tune.py",
+                "--prompts", str(prompts), "--revision", args.revision,
+                "--output-root", str(stage_dir(root, stage)), "--hours", f"{remaining:.3f}"]
     if stage in EAGLE:
         prompts = only(stage_dir(root, "eagle_ours"), ARCHIVE)
         bundle = find_bundle([getattr(args, "bundles", None)], "llama", "math")
