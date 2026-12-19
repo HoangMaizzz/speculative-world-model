@@ -998,6 +998,25 @@ Kiểm tra phụ, không tính vào sổ: AR lượt 1 ở cap 512 trùng 256 to
 
 Tổng sổ trước lần chạy này: 60/70 đứng; P82–P86 đang chờ.
 
+### Kết quả P82–P85 (19/12/2026, Kaggle T4×2, `experiments/specbench/cap512/`)
+
+Phần 6 arm chạy đủ 160/160 hàng MT (protocol `specbench-two-v1-cap512`). Bước audit FP32 bị hết bộ nhớ GPU 0 (lm_head
+offload 2 GiB chuyển lên GPU 0 khi đã đầy, cộng logits cả chuỗi tới 1.552 token); đã sửa ở `75f898e` (chỉ logits vị trí
+cuối, GPU 0 tối đa 10 GiB) và chạy lại riêng bằng `kaggle/cell_specbench_fp32.py`. P86 còn chờ.
+
+| | Kết quả cap 512 | Dự đoán | |
+|---|---|---|---|
+| P82: A11/AR | 1,932× [1,827; 2,045] | [1,55; 1,95], CI dưới > 1,40 | đứng (sát mép trên) |
+| P83: A11/TR | 1,277× [1,235; 1,322] | ≥ 1,10×, CI dưới > 1,00 | đứng |
+| P84: index prompt, ms/token | −7,91% [−6,02; −9,97] | 4–12% | đứng |
+| P85: AR chạm cap | 56/160 (35,0%) | ≤ 56/160 | đứng (đúng bằng mốc) |
+
+Thêm (không tính vào sổ): A11/PLD 1,530×, A11/SD 1,486×, A11/A01 1,086×; index prompt giảm lượt Q 12,4% [9,4; 15,6].
+ms/token: AR 63,97, TR 42,29, PLD 50,68, SD 49,21, A01 35,97, A11 33,12. Output trùng AR: A11 123/160 (cap 256: 140/160),
+TR 118, PLD 123, SD 125, A01 124. Kiểm tra phụ: AR lượt 1 trùng 256 token đầu với lần cap 256 ở 80/80 câu.
+
+Tổng sổ: 64/74 đứng; P86 và P43–P47, P55–P57 (GB10) đang chờ.
+
 ### Quy trình GB10 cụ thể hoá trước khi chạy (19/12/2026; dự đoán P43–P47, P55–P57 giữ nguyên)
 
 Mã: `gb10/` (Docker trên NGC PyTorch, driver theo stage, kiểm môi trường), `scripts/device_profile.py` (SWM_DEVICE=gb10:
