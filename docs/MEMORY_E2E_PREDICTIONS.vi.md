@@ -970,3 +970,30 @@ bên gần ngang (1,05×), trên MATH-500 method hơn rõ (1,38×). Câu trong b
 cùng GPU, không cần huấn luyện head".
 
 Tổng sổ: 60/70 đứng. Còn P43–P47 và P55–P57 (GB10).
+
+### Đăng ký trước P82–P86: Spec-Bench MT-Bench ở cap 512 và audit FP32 (19/12/2026, trước khi chạy)
+
+Lý do: lần chạy Spec-Bench 19/12 (cap 256) có AR chạm cap ở 103/160 lượt MT, vượt mốc 25% của giao thức; 33 ca lệch
+output của A11 (101 ca duy nhất trên mọi arm) mới chỉ có audit FP16. Kết quả lần cap 256: A11/AR 1,79×, A11/TR 1,21×,
+index prompt −8,1% ms/token trên MT.
+
+Thiết kế (`specbench/`, stage riêng trong `kaggle/cell_specbench_cap512.py`):
+- MT-Bench 80 hội thoại × 2 lượt, cùng bundle và cùng cặp Qwen 1.5B→7B như 19/12, **cap 512**. Phản hồi lượt 1 dùng cho
+  lượt 2 được sinh lại bằng AR ở cap 512 (lịch sử đầy đủ hơn), cố định cho mọi arm.
+- 6 arm: AR, TR, PLD, SD, A11, A01 (bỏ F11, A10). Lịch Williams 6 arm (`schedule_cap512.csv`), mỗi arm đứng mỗi vị trí
+  13–14 lần mỗi lượt. Không pilot, không kiểm chéo F01. Tóm tắt không chạy lại (23,8% chạm cap, dưới mốc 25%).
+- CI 95%: bootstrap theo hội thoại (giữ hai lượt cùng nhau), 10.000 lần, seed 8127.
+- Audit FP32: tính lại P ở FP32 tại 101 chỗ lệch đầu tiên duy nhất của lần cap 256 (`experiments/specbench/fp32_cases.json`),
+  bằng `scripts/divergence_fp32.py`.
+
+Dự đoán:
+- **P82**: A11 so với AR ở cap 512 nằm trong [1,55; 1,95], CI dưới > 1,40.
+- **P83**: A11 so với Token Recycling ≥ 1,10×, CI dưới > 1,00.
+- **P84**: bật index prompt (A11 so với A01) giảm ms/token trong [4%; 12%].
+- **P85**: AR chạm cap 512 ở ≤ 35% lượt MT (56/160).
+- **P86**: ở ≥ 95% trong 101 ca, argmax FP32 là token của AR hoặc của arm và |chênh logit FP32| ≤ 0,06; FP32 chọn token
+  của AR ở 50–75% số ca.
+
+Kiểm tra phụ, không tính vào sổ: AR lượt 1 ở cap 512 trùng 256 token đầu với lần cap 256 ở ≥ 75/80 câu.
+
+Tổng sổ trước lần chạy này: 60/70 đứng; P82–P86 đang chờ.
