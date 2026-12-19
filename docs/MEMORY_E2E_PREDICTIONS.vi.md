@@ -1038,3 +1038,7 @@ và cùng arm như T4. Khác T4: một GPU thay vì hai (không chuyển dữ li
 4. Arm phụ EAGLE-3 cây tinh chỉnh: chạy lại `eagle3_tune.py` (quét 7 cây trên 40 câu) trên GB10, chỉ báo cáo, không tính vào
    P55–P57 (thay cho cách chọn total_token trên 20 câu dev ghi trước đây).
 5. Tuỳ chọn sau cùng: `table_llama`, `table_code` trên GB10 (chỉ báo cáo, không có dự đoán).
+
+- Máy dùng chung (bổ sung 19/12, trước khi chạy): mỗi stage ghi `monitor.csv` 30 giây một mẫu. Nếu có tiến trình GPU
+  khác trong > 10% số mẫu của một stage, các dự đoán dựa trên thời gian của stage đó (P44–P47, P56, P57) được ghi là
+  không kiểm được và stage chạy lại khi GPU rảnh; P43 và P55 (số lượt mỗi token) vẫn chấm bình thường.
