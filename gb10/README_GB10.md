@@ -67,6 +67,15 @@ Gửi lại **`results/gb10_e2e_results.zip`** (và `results/gb10_extra_results.
 **Bị ngắt giữa chừng** (mất điện, đứt SSH, Ctrl-C): chạy lại đúng lệnh của pha đó. Mỗi stage tiếp tục từ câu đã xong; stage
 đã xong được bỏ qua. `setup` chạy lại cũng chỉ làm phần còn thiếu.
 
+**Server có tiến trình khác chạy song song:** các phép đo thời gian (ms/token) sẽ chậm hơn và nhiễu hơn, nhất là khi
+tiến trình đó dùng GPU (GB10 chỉ có một GPU, bộ nhớ dùng chung với CPU). Số lượt Q/verify mỗi token không bị ảnh hưởng.
+- `check` liệt kê các tiến trình khác đang dùng GPU và in WARNING.
+- Mỗi stage tự ghi `results/<stage>/monitor.csv` (30 giây một mẫu: % GPU, bộ nhớ, load CPU, tiến trình GPU không phải của
+  mình); file này có trong zip kết quả để biết đoạn nào bị chen.
+- Tốt nhất chạy `calib` và `e2e` khi GPU rảnh. Muốn tự chờ: `SWM_WAIT_IDLE=1 ./run_gb10.sh calib` (đợi đến khi không còn
+  tiến trình GPU khác rồi mới chạy từng stage).
+- Nếu bắt buộc chạy song song, giữ điều kiện giống nhau cho cả `calib` và `e2e` (cùng tiến trình kia chạy hoặc cùng tắt).
+
 **Dọn sau khi xong:** xoá thư mục gói (gồm `env/`) và nếu muốn, `~/.cache/huggingface/hub/models--Qwen--*`,
 `models--meta-llama--*`, `models--yuhuili--*`. Không có gì khác được cài lên máy.
 

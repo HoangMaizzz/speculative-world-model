@@ -105,3 +105,20 @@ def test_driver_dry_run(tmp_path):
     import gb10_driver as D
     assert D.env_for(20)["SWM_PROMPT_LIMIT"] == "20" and D.env_for()["SWM_DEVICE"] == "gb10"
     assert "SWM_PROMPT_LIMIT" not in D.env_for()
+
+
+def test_monitor_flags_a_foreign_gpu_process(tmp_path, monkeypatch):
+    import os, stat, time as _t
+    sys.path.insert(0, str(ROOT/"gb10"))
+    import gb10_driver as G
+    fake = tmp_path/"nvidia-smi"
+    fake.write_text("#!/bin/sh\ncase \"$1\" in --query-gpu*) echo '87, 40000';; *) echo \"$OWN, python3, 9000\"; echo '424242, other_job, 30000';; esac\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("OWN", str(os.getpid()))
+    snap = G.gpu_snapshot(G._tree(os.getpid()))
+    assert snap["gpu_util"] == "87" and snap["foreign_gpu_procs"] == "424242:other_job:30000"
+    monkeypatch.setattr(G, "MONITOR_S", 0.05)
+    m = G.Monitor(tmp_path/"monitor.csv", os.getpid()); m.start(); _t.sleep(0.3); m.stop.set(); m.join()
+    rows = (tmp_path/"monitor.csv").read_text().splitlines()
+    assert rows[0].startswith("time,gpu_util") and len(rows) >= 3 and all("424242" in r for r in rows[1:])

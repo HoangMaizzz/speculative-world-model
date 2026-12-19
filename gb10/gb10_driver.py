@@ -10,11 +10,13 @@ Phases
   status stage-by-stage state
 Every stage resumes where it stopped: run the same phase again after an interruption."""
 import argparse
+import csv
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import threading
 import sys
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -53,6 +55,83 @@ PHASES = {"calib": ["calib_table_qwen", "calib_eagle_ref", "calib_eagle3", "fore
 
 def revision():
     return (REPO/"REVISION.txt").read_text().strip()
+
+
+MONITOR_S = float(os.environ.get("SWM_MONITOR_S", "30"))
+WAIT_IDLE = os.environ.get("SWM_WAIT_IDLE", "0") == "1"
+
+
+def _tree(root):
+    """PIDs of root and all its descendants, from /proc (Linux)."""
+    parent = {}
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                parent[int(d.name)] = int((d/"stat").read_text().rsplit(")", 1)[1].split()[1])
+            except (OSError, IndexError, ValueError):
+                pass
+    pids, grew = {root}, True
+    while grew:
+        new = {pid for pid, pp in parent.items() if pp in pids} - pids
+        pids |= new
+        grew = bool(new)
+    return pids
+
+
+def gpu_snapshot(own=frozenset()):
+    """GPU utilisation, memory and the compute processes on the GPU that are not ours (another job sharing the GB10)."""
+    snap = dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), load1=round(os.getloadavg()[0], 2), cpus=os.cpu_count())
+    try:
+        q = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=20).stdout.strip().splitlines()
+        snap["gpu_util"], snap["gpu_mem_mib"] = [x.strip() for x in (q[0].split(",") + ["", ""])[:2]] if q else ("", "")
+        apps = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory",
+                               "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout
+        foreign = []
+        for line in apps.strip().splitlines():
+            parts = [x.strip() for x in line.split(",")]
+            if parts and parts[0].isdigit() and int(parts[0]) not in own:
+                foreign.append(":".join(parts))
+        snap["foreign_gpu_procs"] = ";".join(foreign)
+    except (OSError, subprocess.SubprocessError) as e:
+        snap["gpu_util"], snap["gpu_mem_mib"], snap["foreign_gpu_procs"] = "", "", f"nvidia-smi failed: {type(e).__name__}"
+    return snap
+
+
+class Monitor(threading.Thread):
+    """Logs a GPU/CPU snapshot every MONITOR_S seconds to <stage>/monitor.csv while a stage runs, so a parallel job on
+    the server shows up in the results (its windows can then be reported or left out of the timing)."""
+    FIELDS = ("time", "gpu_util", "gpu_mem_mib", "load1", "cpus", "foreign_gpu_procs")
+
+    def __init__(self, path, root_pid):
+        super().__init__(daemon=True)
+        self.path, self.root, self.stop = path, root_pid, threading.Event()
+
+    def run(self):
+        new = not self.path.exists()
+        with self.path.open("a", newline="") as f:
+            w = csv.DictWriter(f, self.FIELDS)
+            if new:
+                w.writeheader()
+            while not self.stop.is_set():
+                w.writerow(gpu_snapshot(_tree(self.root)))
+                f.flush()
+                self.stop.wait(MONITOR_S)
+
+
+def wait_until_idle(name):
+    """Warn (or, with SWM_WAIT_IDLE=1, wait) while another process is using the GPU."""
+    while True:
+        snap = gpu_snapshot(_tree(os.getpid()))
+        if not snap["foreign_gpu_procs"] or snap["foreign_gpu_procs"].startswith("nvidia-smi failed"):
+            return
+        print(f"[{name}] WARNING: another process is using the GPU ({snap['foreign_gpu_procs']}, GPU {snap['gpu_util']}%, "
+              f"load {snap['load1']}). Timings will be slower and noisier."
+              + (" Waiting (SWM_WAIT_IDLE=1)..." if WAIT_IDLE else " Set SWM_WAIT_IDLE=1 to wait for it to finish."),
+              flush=True)
+        if not WAIT_IDLE:
+            return
+        time.sleep(120)
 
 
 def env_for(limit=None):
@@ -116,15 +195,20 @@ def run_stage(name, dry=False):
     if dry:
         return 0
     out.mkdir(parents=True, exist_ok=True)
+    wait_until_idle(name)
     start = time.time()
     with (out/"driver.log").open("a") as log:
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(cmd)}\n")
         proc = subprocess.Popen(cmd, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 bufsize=1)
+        monitor = Monitor(out/"monitor.csv", proc.pid)
+        monitor.start()
         for line in proc.stdout:
             sys.stdout.write(line)
             log.write(line)
         code = proc.wait()
+        monitor.stop.set()
+        monitor.join(timeout=60)
     print(f"[{name}] exit {code} after {(time.time() - start) / 3600:.2f} h", flush=True)
     return code
 
@@ -132,7 +216,7 @@ def run_stage(name, dry=False):
 def pack(phase):
     target = RESULTS/f"gb10_{phase}_results.zip"
     keep = (ARCHIVE, "manifest.json", "summary.json", "driver.log", "rows.jsonl", "sweep.jsonl", "eagle3_results.json",
-            "eagle_tune_results.json", "per_prompt.csv")
+            "eagle_tune_results.json", "per_prompt.csv", "monitor.csv")
     with ZipFile(target, "w", ZIP_DEFLATED) as z:
         for name in PHASES[phase]:
             folder = RESULTS/name

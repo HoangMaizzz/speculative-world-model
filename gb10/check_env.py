@@ -83,10 +83,20 @@ def main():
         rep["llama_access"] = False
         problems.append(f"no access to the gated Llama models ({type(e).__name__}): set HF_TOKEN or huggingface-cli login")
     rep["hf_token_set"] = bool(os.environ.get("HF_TOKEN"))
+    try:  # another job on the same GPU slows and adds noise to every timing; reported, not a hard stop
+        apps = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader"],
+                              capture_output=True, text=True, timeout=20).stdout.strip().splitlines()
+        rep["other_gpu_processes"] = [a for a in apps if a.split(",")[0].strip() != str(os.getpid())]
+        rep["load1"] = round(os.getloadavg()[0], 2)
+    except (OSError, subprocess.SubprocessError):
+        rep["other_gpu_processes"] = None
     rep["problems"] = problems
     with open(a.out, "w") as f:
         json.dump(rep, f, indent=1)
     print(json.dumps(rep, indent=1))
+    if rep.get("other_gpu_processes"):
+        print("WARNING: other processes are using the GPU now:", "; ".join(rep["other_gpu_processes"]),
+              "\n  Timings (ms/token) will be slower and noisier. Best: run when they have finished, or set SWM_WAIT_IDLE=1.")
     print("OK" if not problems else "PROBLEMS:\n  - " + "\n  - ".join(problems))
     return 1 if problems else 0
 
