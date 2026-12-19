@@ -5,10 +5,16 @@ token) run the target P once in FP32 on the matched prefix and record the logit 
 P's FP32 argmax and its top-1 minus top-2 margin. Cases come from experiments/divergence/cases.json (built from the
 logged rows of nine suites). Output: one JSON line per case.
 
-FP32 weights do not fit two T4s whole, so layers that do not fit are offloaded to CPU (accelerate device_map)."""
+FP32 weights do not fit two T4s whole, so layers that do not fit are offloaded to CPU (accelerate device_map). GPU 0
+keeps headroom for the offloaded lm_head (2 GiB in FP32), which accelerate moves onto it at every forward, and only the
+last position's logits are computed (19/12: the Spec-Bench cases, up to 1,552 tokens, ran out of memory on GPU 0)."""
 import argparse
+import inspect
 import json
+import os
 from pathlib import Path
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch
 from transformers import AutoModelForCausalLM
@@ -21,7 +27,7 @@ def load(family, dtype=torch.float32, max_memory=None):
     name, revision = MODELS[family]
     kwargs = dict(torch_dtype=dtype, revision=revision, low_cpu_mem_usage=True)
     if torch.cuda.is_available():
-        kwargs.update(device_map="auto", max_memory=max_memory or {0: "13GiB", 1: "14GiB", "cpu": "40GiB"})
+        kwargs.update(device_map="auto", max_memory=max_memory or {0: "10GiB", 1: "13GiB", "cpu": "40GiB"})
     return AutoModelForCausalLM.from_pretrained(name, **kwargs).eval()
 
 
@@ -29,7 +35,8 @@ def load(family, dtype=torch.float32, max_memory=None):
 def score(model, case):
     ids = torch.tensor([case["prompt_tokens"] + case["prefix"]])
     device = next(model.parameters()).device
-    logits = model(ids.to(device)).logits[0, -1].float()
+    extra = {"logits_to_keep": 1} if "logits_to_keep" in inspect.signature(model.forward).parameters else {}
+    logits = model(ids.to(device), **extra).logits[0, -1].float()
     top = torch.topk(logits, 2)
     a, b = case["target_token"], case["arm_token"]
     return dict(prompt=case["prompt"], family=case["family"], k=case["k"], target_token=a, arm_token=b,
