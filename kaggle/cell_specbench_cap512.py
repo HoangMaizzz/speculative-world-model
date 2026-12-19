@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 # Tuỳ chọn: gắn thêm specbench_checkpoint.zip của lần 19/12 để so với cap 256 (không bắt buộc).
 # Hết giờ giữa chừng: Save Version, gắn output phiên này làm input phiên sau rồi chạy lại cell (tự tiếp tục).
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "REPLACE_REF"
+REF = "e20d29b26e385536cb4af47cdd62327dd48b94ca"
 BUDGET_HOURS = 10.5
 SESSION_START = time.time()
 WORK, INPUT = Path("/kaggle/working"), Path("/kaggle/input")
