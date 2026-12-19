@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
 REF = "75f898eb9510b5ee390addb8d2072d8eca62008d"
 WORK, INPUT = Path("/kaggle/working"), Path("/kaggle/input")
+Path("/kaggle/temp").mkdir(parents=True, exist_ok=True)
 
 swm = Path(tempfile.mkdtemp(prefix="swm_", dir="/kaggle/temp"))
 for args in (["git", "init", "-q"], ["git", "fetch", "--depth", "1", URL, REF], ["git", "checkout", "--detach", "-q", "FETCH_HEAD"]):
