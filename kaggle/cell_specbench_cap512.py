@@ -73,7 +73,7 @@ ckpt_name = "specbench_cap512_checkpoint.zip"
 prior = sorted(INPUT.rglob(ckpt_name))
 cmd = [python, "-B", "-u", str(project / "run_specbench.py"), "--output", str(out), "--limit", "512",
        "--arms", "AR,TR,PLD,SD,A11,A01", "--schedule", str(project / "schedule_cap512.csv"), "--skip-pilot",
-       "--skip-crosscheck", "--protocol-suffix", "-cap512", "--checkpoint-name", ckpt_name,
+       "--skip-crosscheck", "--protocol-suffix=-cap512", "--checkpoint-name", ckpt_name,
        "--deadline", str(SESSION_START + BUDGET_HOURS * 3600 - 1.2 * 3600)]   # chừa ~1,2 giờ cho audit FP32
 if prior:
     cmd += ["--resume", str(prior[-1])]

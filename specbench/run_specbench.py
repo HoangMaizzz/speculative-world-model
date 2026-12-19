@@ -380,7 +380,7 @@ def main(args):
     return 0
 
 
-if __name__=="__main__":
+def build_parser():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--resume",type=Path)
@@ -396,4 +396,8 @@ if __name__=="__main__":
     parser.add_argument("--assumed-row-s",type=float,default=150.0,help="row-time guess used for the deadline when the pilot is skipped")
     parser.add_argument("--protocol-suffix",default="")
     parser.add_argument("--checkpoint-name",default="")
-    raise SystemExit(main(parser.parse_args()))
+    return parser
+
+
+if __name__=="__main__":
+    raise SystemExit(main(build_parser().parse_args()))

@@ -94,3 +94,28 @@ def test_fp32_cases_and_summary():
                  fp32_gap_target_minus_arm=0.01, fp32_top1_minus_top2=0.01, fp32_argmax_is="target") for c in cases]
     s = FS.summarize(cases, rows)
     assert s["all"]["n"] == 101 and s["a11"]["n"] == 33 and s["all"]["top2_is_the_pair"] == 101
+
+
+def test_cell_arguments_parse_with_the_runner_parser():
+    """The 19/12 cell failed with exit 2: argparse read '-cap512' as a flag. Parse the exact arguments of the cell."""
+    import re
+    sys.path.insert(0, str(SB))
+    import run_specbench as RS
+    cell = (ROOT/"kaggle/cell_specbench_cap512.py").read_text()
+    block = cell[cell.index('cmd = [python'):cell.index('if prior:')]
+    literals = re.findall(r'"(--[^"]+|[A-Z0-9,]+|512)"', block)
+    argv = ["--output", "out"]
+    for item in literals:
+        if item in ("--output",):
+            continue
+        argv.append(item)
+        if item in ("--schedule", "--checkpoint-name", "--deadline"):
+            argv.append({"--schedule": "s.csv", "--checkpoint-name": "c.zip", "--deadline": "1e10"}[item])
+    a = RS.build_parser().parse_args(argv)
+    assert a.limit == 512 and a.arms == "AR,TR,PLD,SD,A11,A01" and a.protocol_suffix == "-cap512" and a.skip_pilot
+    try:
+        RS.build_parser().parse_args(["--output", "o", "--protocol-suffix", "-cap512"])
+    except SystemExit as e:
+        assert e.code == 2
+    else:
+        raise AssertionError("spaced dash value should fail, which is why the cell uses '=' form")
