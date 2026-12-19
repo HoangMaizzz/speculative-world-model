@@ -1,0 +1,76 @@
+"""Environment check for the GB10 run: GPU, torch/CUDA build, FP16 matmul and attention, packages, disk, Hugging Face
+access to the gated Llama models (the token itself is never printed). Writes a JSON report."""
+import argparse
+import importlib
+import json
+import os
+import platform
+import shutil
+import sys
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    rep, problems = {}, []
+    rep["python"] = sys.version.split()[0]
+    rep["machine"] = platform.machine()
+    import torch
+    rep["torch"] = torch.__version__
+    rep["torch_cuda"] = torch.version.cuda
+    rep["cuda_available"] = torch.cuda.is_available()
+    if not torch.cuda.is_available():
+        problems.append("CUDA not available inside the container (run with --gpus all)")
+    else:
+        rep["device"] = torch.cuda.get_device_name(0)
+        rep["capability"] = list(torch.cuda.get_device_capability(0))
+        rep["arch_list"] = torch.cuda.get_arch_list()
+        rep["total_memory_gib"] = round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1)
+        if "GB10" not in rep["device"]:
+            problems.append(f"expected an NVIDIA GB10, found {rep['device']}")
+        cap = "sm_%d%d" % tuple(rep["capability"])
+        if not any(x in rep["arch_list"] for x in (cap, "sm_120", "compute_120")):
+            problems.append(f"this torch build has no kernels for {cap}: use a newer NGC image (IMAGE_BASE)")
+        x = torch.randn(4096, 4096, device="cuda", dtype=torch.float16)
+        y = (x @ x).float().abs().mean().item()
+        q = torch.randn(1, 8, 64, 128, device="cuda", dtype=torch.float16)
+        att = torch.softmax((q @ q.transpose(-1, -2)) / 11.3, -1) @ q
+        rep["fp16_matmul_ok"] = bool(y == y) and bool(torch.isfinite(att).all())
+        torch.cuda.synchronize()
+        import time
+        t = time.perf_counter()
+        for _ in range(20):
+            x @ x
+        torch.cuda.synchronize()
+        rep["fp16_matmul_tflops"] = round(20 * 2 * 4096**3 / (time.perf_counter() - t) / 1e12, 1)
+    for mod in ("transformers", "accelerate", "numpy", "pandas", "huggingface_hub", "safetensors", "threadpoolctl",
+                "nanobind"):
+        try:
+            rep[mod] = importlib.import_module(mod).__version__
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"cannot import {mod}: {type(e).__name__}")
+    for path in ("/work", os.environ.get("HF_HOME", "/hf")):
+        if os.path.isdir(path):
+            rep[f"free_gb_{path}"] = round(shutil.disk_usage(path).free / 1e9, 1)
+    if rep.get(f"free_gb_{os.environ.get('HF_HOME', '/hf')}", 1e9) < 60:
+        problems.append("less than 60 GB free for the model cache")
+    try:
+        from huggingface_hub import model_info
+        for repo in ("meta-llama/Llama-3.1-8B-Instruct", "meta-llama/Llama-3.2-1B-Instruct"):
+            model_info(repo, token=os.environ.get("HF_TOKEN") or None)
+        rep["llama_access"] = True
+    except Exception as e:  # noqa: BLE001
+        rep["llama_access"] = False
+        problems.append(f"no access to the gated Llama models ({type(e).__name__}): set HF_TOKEN or huggingface-cli login")
+    rep["hf_token_set"] = bool(os.environ.get("HF_TOKEN"))
+    rep["problems"] = problems
+    with open(a.out, "w") as f:
+        json.dump(rep, f, indent=1)
+    print(json.dumps(rep, indent=1))
+    print("OK" if not problems else "PROBLEMS:\n  - " + "\n  - ".join(problems))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

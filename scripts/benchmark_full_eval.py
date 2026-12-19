@@ -691,11 +691,12 @@ def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, 
     def infer(prompt, bank, arm, limit=limit):
         if not measure:
             return call(prompt, bank, arm, limit)
-        before = [torch.cuda.memory_allocated(i) for i in (0, 1)]
-        for i in (0, 1):
+        from device_profile import gpu_indices
+        before = [torch.cuda.memory_allocated(i) for i in gpu_indices()]
+        for i in gpu_indices():
             torch.cuda.reset_peak_memory_stats(i)
         result = call(prompt, bank, arm, limit)
-        for i in (0, 1):
+        for i in gpu_indices():
             result["counts"][f"peak_extra_gpu{i}_bytes"] = torch.cuda.max_memory_allocated(i) - before[i]
         return result
 
@@ -828,8 +829,8 @@ def main():
     from retrieval_ouro_report import paired
     from suffix_lab.runtime import load_model, load_target, tokenizers
 
-    if torch.cuda.device_count() != 2 or any("T4" not in torch.cuda.get_device_name(i) for i in (0, 1)):
-        raise RuntimeError("Select GPU T4 x2")
+    import device_profile
+    gpu_names = device_profile.check(torch)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     lock = json.loads((ROOT/"source-lock.json").read_text())
@@ -860,6 +861,9 @@ def main():
         expected_counts = {d: per_domain for d in domains}
     if Counter(prompt["dataset"] for prompt in prompts) != expected_counts:
         raise ValueError(f"{args.suite} requires {expected_counts} prompts")
+    calibration_limit = device_profile.prompt_limit()
+    if calibration_limit is not None:   # GB10 calibration pass: the first N prompts of the same plan
+        prompts = prompts[:calibration_limit]
     drafters, drafter_info = {}, {}
     if args.suite in DRAFTER_SUITES:
         from transformers import AutoTokenizer
@@ -878,7 +882,7 @@ def main():
                                      hidden=drafters[key].config.hidden_size)
         q = None
     elif args.suite != "fp32_small":
-        q = load_model(paths[AR], "cuda:1")
+        q = load_model(paths[AR], device_profile.drafter_device())
     pairs = None
     if args.suite == "fp32_small":
         # Small pair, each model once in FP32 and once in FP16: targets on cuda:0, drafters on cuda:1.
@@ -892,7 +896,8 @@ def main():
     else:
         # Both smaller drafters share cuda:0 during a swap, and 3B sits on cuda:1.
         p, _, _ = load_target(paths[TARGET], dict(target_precision="fp16", target_gpu0_layers=GPU0_LAYERS[args.suite],
-                                                  exclude_inter_gpu_transfer_time=False))
+                                                  exclude_inter_gpu_transfer_time=False,
+                                                  single_device=device_profile.single()))
     eos = set(data["eos"])
     config = json.loads(prompt_config.read_text())
     arms, _ = SUITES[args.suite]
@@ -1025,7 +1030,8 @@ def main():
             set(bundle["datasets"]) | (set(lock["datasets"]) if workload == "mixed" else set()))},
         models={name: revisions[name] for name in paths}
                | {info["model"]: info["revision"] for info in drafter_info.values()},
-        placement=p.hf_device_map, devices=[torch.cuda.get_device_name(i) for i in (0, 1)],
+        placement=p.hf_device_map, devices=gpu_names, device_profile=device_profile.PROFILE,
+        **({"calibration_prompts": calibration_limit} if calibration_limit is not None else {}),
         dtype="float32 (fp16: arms float16)" if pairs else "float16",
         torch=str(torch.__version__), cuda=torch.version.cuda, vocab_sha256=identity["shared_vocab_sha256"])))
     path = out/"manifest.json"

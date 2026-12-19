@@ -997,3 +997,25 @@ Dự đoán:
 Kiểm tra phụ, không tính vào sổ: AR lượt 1 ở cap 512 trùng 256 token đầu với lần cap 256 ở ≥ 75/80 câu.
 
 Tổng sổ trước lần chạy này: 60/70 đứng; P82–P86 đang chờ.
+
+### Quy trình GB10 cụ thể hoá trước khi chạy (19/12/2026; dự đoán P43–P47, P55–P57 giữ nguyên)
+
+Mã: `gb10/` (Docker trên NGC PyTorch, driver theo stage, kiểm môi trường), `scripts/device_profile.py` (SWM_DEVICE=gb10:
+một GPU, hai model cùng cuda:0, target không chia), `scripts/gb10_forecast.py`. Cùng model, FP16, eager, greedy, cùng câu
+và cùng arm như T4. Khác T4: một GPU thay vì hai (không chuyển dữ liệu giữa GPU), torch của ảnh NGC (≥ 2.10) thay vì
+2.9.0/2.6.0, accelerate 1.10.1 trong venv EAGLE. Chính sai khác phần cứng/runtime này là thứ P43 và P55 kiểm.
+
+1. **"Microbenchmark" = lượt hiệu chỉnh**, chạy trước mọi lượt E2E: 20 câu đầu của đúng kế hoạch câu, đúng đường code,
+   cho `table_qwen` (11 arm), `eagle_ref` (3 arm) và EAGLE-3 (naive / mặc định / + bộ nhớ). Từ đó lấy chi phí mỗi lượt trên
+   GB10 (ms mỗi forward Q, ms mỗi lượt verify, ms khác mỗi token; với REST, SuffixDecoding, Token Recycling phần tra cứu
+   tính theo vòng verify), và sáu thời gian cho P56. Số lượt mỗi token lấy từ phiên T4 tương ứng
+   (`experiments/gb10/t4_reference/`). Kiểm cách dự báo trên chính dữ liệu T4 (hiệu chỉnh 20 câu, dự báo 180 câu còn lại):
+   sai số tốc độ −3,3% đến +4,5% ở 11 arm, P45 1,076× so với 1,080× đo, P56 R = 1,30 so với 1,27 đo.
+2. Dự báo (`gb10_forecast.json`) được commit vào repo **trước** lượt E2E. Chấm P45, P46, P56 trên 180 câu không dùng hiệu
+   chỉnh (câu 21–200); báo cáo thêm trên đủ 200 câu.
+3. Phiên T4 so sánh: P43, P44, P46, P47 dùng `table_qwen` T4 (s của `fixed2_stop` T4 = 0,62 trong phiên này; ngưỡng P44 vẫn
+   0,60); P47 so `fixed2_stop+mem_all` với `chain_store+mem_frozen` (T4: 1,86× trong phiên này; ngưỡng vẫn 1,30×). P55, P57
+   dùng `eagle_ref` + `eagle3` T4 (5,32 token mỗi vòng; R = 1,27).
+4. Arm phụ EAGLE-3 cây tinh chỉnh: chạy lại `eagle3_tune.py` (quét 7 cây trên 40 câu) trên GB10, chỉ báo cáo, không tính vào
+   P55–P57 (thay cho cách chọn total_token trên 20 câu dev ghi trước đây).
+5. Tuỳ chọn sau cùng: `table_llama`, `table_code` trên GB10 (chỉ báo cáo, không có dự đoán).

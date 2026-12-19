@@ -70,6 +70,13 @@ def load_target(path, config, required=None):
     architecture = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
     split = config["target_gpu0_layers"]
     layers = architecture.num_hidden_layers
+    if config.get("single_device"):    # one GPU with room for both models (GB10): no split, no peer transfers
+        if architecture.model_type not in ("qwen2", "llama"):
+            raise ValueError("Explicit Qwen2/Llama verifier map requires a Qwen2/Llama target")
+        model = load_model(path, "cuda:0", "fp16", attention=config.get("target_attention", "sdpa"),
+                           device_map={"": 0})
+        model._suffix_exclude_peer_transfers = False
+        return model, "fp16", None
     # Qwen2 and Llama name their modules the same way in transformers 4.53, so one explicit map fits both.
     if architecture.model_type not in ("qwen2", "llama") or not 0 < split < layers:
         raise ValueError("Explicit Qwen2/Llama verifier map requires a split inside its decoder layers")
