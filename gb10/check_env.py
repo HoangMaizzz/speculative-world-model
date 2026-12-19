@@ -6,7 +6,9 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import sys
+import tempfile
 
 
 def main():
@@ -21,7 +23,7 @@ def main():
     rep["torch_cuda"] = torch.version.cuda
     rep["cuda_available"] = torch.cuda.is_available()
     if not torch.cuda.is_available():
-        problems.append("CUDA not available inside the container (run with --gpus all)")
+        problems.append("CUDA not available (driver, or --gpus all in Docker mode)")
     else:
         rep["device"] = torch.cuda.get_device_name(0)
         rep["capability"] = list(torch.cuda.get_device_capability(0))
@@ -31,7 +33,7 @@ def main():
             problems.append(f"expected an NVIDIA GB10, found {rep['device']}")
         cap = "sm_%d%d" % tuple(rep["capability"])
         if not any(x in rep["arch_list"] for x in (cap, "sm_120", "compute_120")):
-            problems.append(f"this torch build has no kernels for {cap}: use a newer NGC image (IMAGE_BASE)")
+            problems.append(f"this torch build has no kernels for {cap}: use a newer torch (native) or NGC image (Docker)")
         x = torch.randn(4096, 4096, device="cuda", dtype=torch.float16)
         y = (x @ x).float().abs().mean().item()
         q = torch.randn(1, 8, 64, 128, device="cuda", dtype=torch.float16)
@@ -50,7 +52,24 @@ def main():
             rep[mod] = importlib.import_module(mod).__version__
         except Exception as e:  # noqa: BLE001
             problems.append(f"cannot import {mod}: {type(e).__name__}")
-    for path in ("/work", os.environ.get("HF_HOME", "/hf")):
+    root = os.environ.get("SWM_ROOT", "/work")
+    sys.path.insert(0, os.path.join(root, "repo", "scripts"))
+    try:  # SuffixDecoding baseline: needs a C++ compiler on the machine
+        import build_suffix_decoding
+        build_suffix_decoding.load(tempfile.mkdtemp(prefix="sd_check_"))
+        rep["suffix_decoding_build"] = True
+    except Exception as e:  # noqa: BLE001
+        rep["suffix_decoding_build"] = False
+        problems.append(f"cannot build SuffixDecoding ({type(e).__name__}): needs g++/c++ on PATH (ask the admin for build-essential)")
+    eagle_py = os.environ.get("EAGLE_PY", "/opt/eagle/bin/python")
+    probe = "import torch, transformers; assert torch.cuda.is_available(); print(torch.__version__, transformers.__version__)"
+    r = subprocess.run([eagle_py, "-c", probe], capture_output=True, text=True)
+    rep["eagle_env"] = r.stdout.strip() or r.stderr.strip()[-300:]
+    if r.returncode:
+        problems.append("EAGLE environment cannot import torch/transformers with CUDA")
+    if not os.path.isfile(os.path.join(os.environ.get("EAGLE_SRC", "/opt/eagle-src"), "COMMIT")):
+        problems.append("EAGLE source missing (run setup again)")
+    for path in (root, os.environ.get("HF_HOME", "/hf")):
         if os.path.isdir(path):
             rep[f"free_gb_{path}"] = round(shutil.disk_usage(path).free / 1e9, 1)
     if rep.get(f"free_gb_{os.environ.get('HF_HOME', '/hf')}", 1e9) < 60:

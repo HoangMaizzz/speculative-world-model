@@ -16,4 +16,5 @@ RUN git init -q /opt/eagle-src \
  && git -C /opt/eagle-src fetch --depth 1 https://github.com/SafeAILab/EAGLE.git cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b \
  && git -C /opt/eagle-src checkout --detach -q FETCH_HEAD \
  && echo cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b > /opt/eagle-src/COMMIT
+ENV PATH=/opt/swm/bin:$PATH
 WORKDIR /work
