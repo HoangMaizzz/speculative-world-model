@@ -1017,6 +1017,22 @@ TR 118, PLD 123, SD 125, A01 124. Kiểm tra phụ: AR lượt 1 trùng 256 toke
 
 Tổng sổ: 64/74 đứng; P86 và P43–P47, P55–P57 (GB10) đang chờ.
 
+### Kết quả P86 (20/12/2026, Kaggle T4×2, `experiments/specbench/cap512/specbench_fp32*.json*`)
+
+Audit FP32 chạy lại sau khi sửa OOM (`75f898e`), đủ 101/101 ca.
+
+| | Kết quả | Dự đoán | |
+|---|---|---|---|
+| P86a: argmax FP32 là token của AR hoặc của arm và \|chênh\| ≤ 0,06 | 100/101 (99,0%) | ≥ 95% | đứng |
+| P86b: FP32 chọn token của AR | 62/101 (61,4%) | 50–75% | đứng |
+
+\|chênh logit FP32\| giữa hai token: trung vị 0,010, lớn nhất 0,029 (cả 101 ca ≤ 0,06). Ca duy nhất không đạt: `specbench:255_1`
+vị trí 204 (gặp ở A01 và SD), argmax FP32 là một token thứ ba, chênh giữa hai token chỉ −0,008 (ba token gần hoà). Riêng 33
+ca của A11: 19 chọn token AR, 14 chọn token A11, \|chênh\| lớn nhất 0,029. Kết luận: mọi chỗ lệch output trên Spec-Bench là
+near-tie của số học FP16, không phải lỗi thuật toán; FP32 không đứng hẳn về phía AR.
+
+Tổng sổ: 65/75 đứng; còn P43–P47, P55–P57 (GB10).
+
 ### Quy trình GB10 cụ thể hoá trước khi chạy (19/12/2026; dự đoán P43–P47, P55–P57 giữ nguyên)
 
 Mã: `gb10/` (Docker trên NGC PyTorch, driver theo stage, kiểm môi trường), `scripts/device_profile.py` (SWM_DEVICE=gb10:

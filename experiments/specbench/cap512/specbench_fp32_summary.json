@@ -1,0 +1,24 @@
+{
+ "all": {
+  "n": 101,
+  "argmax_target": 62,
+  "argmax_arm": 38,
+  "argmax_other": 1,
+  "top2_is_the_pair": 100,
+  "abs_gap_median": 0.010438919067382812,
+  "abs_gap_max": 0.029178619384765625,
+  "abs_gap_le_0_06": 101
+ },
+ "a11": {
+  "n": 33,
+  "argmax_target": 19,
+  "argmax_arm": 14,
+  "argmax_other": 0,
+  "top2_is_the_pair": 33,
+  "abs_gap_median": 0.011873245239257812,
+  "abs_gap_max": 0.028667449951171875,
+  "abs_gap_le_0_06": 33
+ },
+ "cases_expected": 101,
+ "cases_scored": 101
+}
