@@ -1,0 +1,196 @@
+{
+ "calibration_devices": [
+  "NVIDIA GB10"
+ ],
+ "calibration_prompts": 20,
+ "calibration_revision": "c514940942ce957d7932722534b8febfab7a7517",
+ "p45": {
+  "forecast_gain": 1.066327018883623,
+  "r_t4": 0.11353665301259896,
+  "s_gb10_calibration": 0.5478529153865952
+ },
+ "p46_table_qwen": {
+  "chain_store+mem_frozen": {
+   "forecast_ms_per_token": 25.07119639674679,
+   "forecast_speed_vs_target": 3.0771811371697226,
+   "gb10_ms_per_q": 19.415755115174036,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 23.7566648832406,
+   "gb10_ms_per_verify": 75.45523461360361,
+   "gb10_other_ms_per_token": 0.4306979644925918,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 40.78613479382369,
+   "t4_q_per_token": 0.9053319961556141,
+   "t4_verify_per_token": 0.09360244034933768
+  },
+  "fixed2_rank+mem_all": {
+   "forecast_ms_per_token": 15.267771134760707,
+   "forecast_speed_vs_target": 5.053037012239435,
+   "gb10_ms_per_q": 22.13384340288565,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 14.891084710631207,
+   "gb10_ms_per_verify": 74.3842438268943,
+   "gb10_other_ms_per_token": 0.4804157013989467,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 21.68303082854828,
+   "t4_q_per_token": 0.3279212637913741,
+   "t4_verify_per_token": 0.10122032764961551
+  },
+  "fixed2_stop": {
+   "forecast_ms_per_token": 16.521736911384586,
+   "forecast_speed_vs_target": 4.6695219184362005,
+   "gb10_ms_per_q": 21.784673455098382,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 16.317549916080782,
+   "gb10_ms_per_verify": 73.78669834861991,
+   "gb10_other_ms_per_token": 0.4809790567393593,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 23.68792570522159,
+   "t4_q_per_token": 0.3819028331628286,
+   "t4_verify_per_token": 0.10464120926154039
+  },
+  "fixed2_stop+mem_all": {
+   "forecast_ms_per_token": 15.482769958583024,
+   "forecast_speed_vs_target": 4.982868882294453,
+   "gb10_ms_per_q": 21.997431501733406,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 14.777388281789541,
+   "gb10_ms_per_verify": 74.55122088332793,
+   "gb10_other_ms_per_token": 0.4872705117851403,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 21.875267073672,
+   "t4_q_per_token": 0.33854286370949205,
+   "t4_verify_per_token": 0.10125154092058251
+  },
+  "hf_assisted": {
+   "forecast_ms_per_token": 29.333286600353247,
+   "forecast_speed_vs_target": 2.630070530092515,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 29.333286600353247,
+   "gb10_ms_per_verify": 0.0,
+   "gb10_other_ms_per_token": 29.333286600353247,
+   "gb10_split": false,
+   "method": "unsplit",
+   "t4_ms_per_token": 46.89523346561022,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 0.0
+  },
+  "hf_pld": {
+   "forecast_ms_per_token": 43.566336925852966,
+   "forecast_speed_vs_target": 1.7708308313744299,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 43.566336925852966,
+   "gb10_ms_per_verify": 0.0,
+   "gb10_other_ms_per_token": 43.566336925852966,
+   "gb10_split": false,
+   "method": "unsplit",
+   "t4_ms_per_token": 44.23256977411782,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 0.0
+  },
+  "ouro4_hist": {
+   "forecast_ms_per_token": 24.75689318461404,
+   "forecast_speed_vs_target": 3.116247748174363,
+   "gb10_ms_per_q": 28.592056907895245,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 24.428721653158384,
+   "gb10_ms_per_verify": 78.47970448047236,
+   "gb10_other_ms_per_token": 0.007184413611535784,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 36.27246526524292,
+   "t4_q_per_token": 0.3782828705252593,
+   "t4_verify_per_token": 0.17754683840749413
+  },
+  "rest": {
+   "forecast_ms_per_token": 53.28984493212795,
+   "forecast_speed_vs_target": 1.447716966273898,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 5.475650927555946,
+   "gb10_ms_per_token": 53.08009616069409,
+   "gb10_ms_per_verify": 78.44863510277835,
+   "gb10_other_ms_per_token": 0.3490984907312256,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 61.05439532958115,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 0.6748459851728098
+  },
+  "suffix_decoding": {
+   "forecast_ms_per_token": 38.03785398582849,
+   "forecast_speed_vs_target": 2.0282062354803054,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 0.023538695254838947,
+   "gb10_ms_per_token": 38.80770692291035,
+   "gb10_ms_per_verify": 66.97523560337865,
+   "gb10_other_ms_per_token": 0.35222271102473973,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 39.371783818808396,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 0.5626800851881237
+  },
+  "target_ar": {
+   "forecast_ms_per_token": 77.14861263834673,
+   "forecast_speed_vs_target": 1.0,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 0.0,
+   "gb10_ms_per_token": 77.14861263834673,
+   "gb10_ms_per_verify": 76.80605509576576,
+   "gb10_other_ms_per_token": 0.3425575425809761,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 63.20090152003749,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 1.0
+  },
+  "token_recycling": {
+   "forecast_ms_per_token": 26.53330799266479,
+   "forecast_speed_vs_target": 2.9076138060009216,
+   "gb10_ms_per_q": 0.0,
+   "gb10_ms_per_round_lookup": 0.06803898410889732,
+   "gb10_ms_per_token": 26.37327386329488,
+   "gb10_ms_per_verify": 81.4030180377095,
+   "gb10_other_ms_per_token": 0.3519652177208677,
+   "gb10_split": true,
+   "method": "split",
+   "t4_ms_per_token": 33.07080314766894,
+   "t4_q_per_token": 0.0,
+   "t4_verify_per_token": 0.3216261928128458
+  }
+ },
+ "p56": {
+  "costs": {
+   "a": 0.23605696669089102,
+   "b": 0.40899001140243907,
+   "d_E": 0.26451062302971073,
+   "d_m": 0.12074294507982497,
+   "o_E": 0.0146,
+   "o_m": 0.0113,
+   "p": 0.1195,
+   "q": 0.4,
+   "r": 0.1881
+  },
+  "forecast": {
+   "eagle3": 3.0359566316443414,
+   "method": 4.172724617601791,
+   "ratio": 1.3744348565815152
+  },
+  "microbench_ms": {
+   "ms_ar_E": 79.04698221669655,
+   "ms_ar_m": 71.78443204408656,
+   "ms_head_round": 32.32942615813512,
+   "ms_q": 16.94521528395547,
+   "ms_verify_E": 99.95574873145341,
+   "ms_verify_m": 80.45189577997213
+  },
+  "prompts": 20
+ },
+ "t4_revision": "416cc0cf35c436a2c6f2e145aca43a15e3bdc6c7"
+}

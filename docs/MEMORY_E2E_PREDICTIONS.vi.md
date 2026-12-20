@@ -1033,6 +1033,20 @@ near-tie của số học FP16, không phải lỗi thuật toán; FP32 không �
 
 Tổng sổ: 65/75 đứng; còn P43–P47, P55–P57 (GB10).
 
+### Dự báo GB10 đã khoá trước E2E (20/12/2026)
+
+Pha hiệu chỉnh chạy trên NVIDIA GB10 (máy của người chạy, chế độ không Docker; torch 2.9.1+cu130, Python 3.12.16, code
+`c514940`), 20 câu đầu mỗi bộ, cả bốn stage xong. Dự báo `experiments/gb10/calib/gb10_forecast.json`, sha256
+`ddb9b74ef5c144555be80381aee9a577a01dd7e4da38b996c8574f349e6ff6dc`, commit này có trước mọi lượt E2E.
+
+- P45: s_GB10 hiệu chỉnh 0,548, r_T4 0,114, dự báo lợi bộ nhớ 1,066×.
+- P46 (tốc độ so với target, dự báo cho câu 21–200): fixed2_rank+mem_all 5,05×, fixed2_stop+mem_all 4,98×, fixed2_stop
+  4,67×, ouro4_hist 3,12×, chain_store+mem_frozen 3,08×, token_recycling 2,91×, hf_assisted 2,63×, suffix_decoding 2,03×,
+  hf_pld 1,77×, rest 1,45×. Target AR trên GB10 77,1 ms/token (T4: 63,2).
+- P56: method 4,17×, EAGLE-3 3,04×, R 1,374 (khoảng của P57: [1,10; 1,40]).
+- Ghi chú: lượt hiệu chỉnh chạy bằng gói chưa có `monitor.csv` nên không biết máy có bị chia GPU hay không; pha E2E chạy
+  bằng gói có monitor. Tải model nhiều lần bị timeout/SSL ở CDN của Hugging Face, chỉ làm chậm, không ảnh hưởng đo.
+
 ### Quy trình GB10 cụ thể hoá trước khi chạy (19/12/2026; dự đoán P43–P47, P55–P57 giữ nguyên)
 
 Mã: `gb10/` (Docker trên NGC PyTorch, driver theo stage, kiểm môi trường), `scripts/device_profile.py` (SWM_DEVICE=gb10:
