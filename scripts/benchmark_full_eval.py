@@ -194,7 +194,14 @@ ORDER_PAIRS = (("fixed2_stop", "fixed2_stop+mem_all"),)
 ORDER_SEEDS = {"order_s1": 101, "order_s2": 202, "order_s3": 303}
 EOS_ARMS = ("target_ar", "fixed2_stop+mem_all")
 EOS_PAIRS = (("target_ar", "fixed2_stop+mem_all"),)
-FOLLOWUP_SUITES = ("decoy_qwen", "grid_llama", "eos_qwen") + tuple(ORDER_SEEDS)
+# Extension 1 (P87-P90): the cost rule with frozen cost terms beside the adaptive one, with and without memory; the
+# same session is then replayed without P (--replay-of) from Q and the output text.
+M5_ARMS = ("target_ar", "fixed2_stop", "fixed2_stop+mem_all", "fixed2_fcost", "fixed2_fcost+mem_all")
+M5_PAIRS = (("target_ar", "fixed2_stop"), ("target_ar", "fixed2_fcost"), ("fixed2_stop", "fixed2_fcost"),
+            ("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_fcost", "fixed2_fcost+mem_all"),
+            ("fixed2_stop+mem_all", "fixed2_fcost+mem_all"))
+REPLAY_ARMS = ("fixed2_fcost", "fixed2_fcost+mem_all", "fixed2_stop", "fixed2_stop+mem_all")
+FOLLOWUP_SUITES = ("decoy_qwen", "grid_llama", "eos_qwen") + tuple(ORDER_SEEDS) + ("m5_qwen",)
 BALANCED_SUITES = REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
@@ -223,7 +230,8 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "table_qwen": (TABLE_ARMS, table_pairs(TABLE_ARMS)), "table_llama": (TABLE_LLAMA_ARMS, table_pairs(TABLE_LLAMA_ARMS)),
           "table_code": (TABLE_CODE_ARMS, table_pairs(TABLE_CODE_ARMS)), "loo_qwen": (LOO_ARMS, LOO_PAIRS),
           "decoy_qwen": (DECOY_ARMS, DECOY_PAIRS), "grid_llama": (GRID_LLAMA_ARMS, GRID_LLAMA_PAIRS),
-          "eos_qwen": (EOS_ARMS, EOS_PAIRS), **{s: (ORDER_ARMS, ORDER_PAIRS) for s in ORDER_SEEDS}}
+          "eos_qwen": (EOS_ARMS, EOS_PAIRS), **{s: (ORDER_ARMS, ORDER_PAIRS) for s in ORDER_SEEDS},
+          "m5_qwen": (M5_ARMS, M5_PAIRS)}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
                 "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
@@ -622,6 +630,50 @@ def atomic_bytes(path, data):
     tmp.replace(path)
 
 
+def replay_session(out, manifest, real_zip, arms, make_bank, q, eos, limit, refs=("self", "target")):
+    """Extension 1: replay a finished session without P. For each arm and each prompt, in the session's order, the tree
+    decoder runs with Q only and every verification answered from an output text: 'self' = the arm's own output in that
+    session (tests that the decode is a function of Q and the text), 'target' = the session's target_ar output (what a
+    user who has only AR outputs would replay). Banks start as in the session and learn the replayed text; every arm
+    starts with fresh stop and ranking state, as after the session's warm-up. Writes replay.json."""
+    from frontier_e2e_core import HANDOFF, RANKERS, run as core_run
+    from gb10_forecast import suite_rows
+    real_manifest, rows = suite_rows(real_zip)
+    if [p["id"] for p in real_manifest["prompts"]] != [p["id"] for p in manifest["prompts"]] or len(rows) != len(
+            manifest["prompts"]):
+        raise ValueError("The session to replay has other prompts, or is unfinished")
+    report = dict(session=str(real_zip), session_revision=real_manifest.get("revision"), refs=list(refs), arms={})
+    for ref in refs:
+        for arm in arms:
+            HANDOFF.clear()
+            RANKERS.clear()
+            bank = make_bank(arm)
+            per = []
+            for prompt, row in zip(manifest["prompts"], rows):
+                text = row["runs"][arm if ref == "self" else REFERENCE]["tokens"]
+                sim = core_run(q, None, list(prompt["prompt_tokens"]), bank, eos, limit, arm, oracle=list(text))
+                assert sim["tokens"] == list(text)
+                remember(bank, prompt["prompt_tokens"], sim["tokens"])
+                real = row["runs"][arm]
+                sc, rc = sim["counts"], real["counts"]
+                per.append(dict(prompt=prompt["id"], sim_q=sc["draft_forwards"], real_q=rc["draft_forwards"],
+                                sim_rounds=sc["rounds"], real_rounds=rc["rounds"], tokens=len(text),
+                                real_tokens=len(real["tokens"]),
+                                same_drafts=[r["draft"] for r in sim["rounds"]] == [list(r["draft"]) if isinstance(
+                                    r["draft"], (list, tuple)) else r["draft"] for r in real.get("rounds", [])]
+                                if real.get("rounds") else None,
+                                real_matches_target=real["tokens"] == row["runs"][REFERENCE]["tokens"],
+                                sim_draft_ms=sc.get("draft_ms", 0.)))
+            report["arms"][f"{arm}|{ref}"] = per
+            exact = sum(r["sim_q"] == r["real_q"] and r["sim_rounds"] == r["real_rounds"] for r in per)
+            print(f"replay {arm} ref={ref}: Q and P counts equal on {exact}/{len(per)} prompts; "
+                  f"Q total {sum(r['sim_q'] for r in per)} vs {sum(r['real_q'] for r in per)}", flush=True)
+            atomic(out/"replay.json", report)
+    report["finished"] = True
+    atomic(out/"replay.json", report)
+    return report
+
+
 def make_infer(q, p, eos, limit, state, rest=None, measure=True, drafters=None, rest_mem=None, pairs=None):
     """One callable for every arm; all timings include prefill and are GPU-synchronised.
     `state` is a RunState with the cross-prompt objects; `rest` a RestProposer for the REST arm. `pairs` maps an arm
@@ -796,6 +848,9 @@ def main():
     parser.add_argument("--hours", type=float, default=11.0,
                         help="stop cleanly before starting a prompt after this many hours (Kaggle limit 12h)")
     parser.add_argument("--bundle", type=Path, help="corpus bundle (memory_corpus.zip) of memory_llama/memory_code")
+    parser.add_argument("--replay-of", type=Path,
+                        help="Extension 1: replay this finished session of the same suite without P (writes replay.json)")
+    parser.add_argument("--replay-arms", default=",".join(REPLAY_ARMS))
     args = parser.parse_args()
     if (args.suite in BUNDLE_SUITES) != (args.bundle is not None):
         parser.error(f"--bundle is required for {BUNDLE_SUITES} and only for them")
@@ -1048,23 +1103,24 @@ def main():
         return p_choice(p, prompt, reference, other, position)
 
     with torch.inference_mode(), threadpool_limits(limits=2):
-        warm = tokenizer.apply_chat_template([{"role": "user", "content": "What is 5 + 7?"}],
-                                             tokenize=True, add_generation_prompt=True)
-        gold = decode_ar(p, warm, eos, 24)["token_ids"]
-        warm_state = build_state(args.suite, p, data, docs, out/"suffix_build", memory_docs)
-        warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters, rest_mem=rest_mem,
-                                pairs=pairs)
-        report = {}
-        for arm in arms:
-            res = warm_infer(warm, seed_bank(Index, data, domains), arm, 24)
-            report[arm] = dict(first_difference=first_difference(gold, res["tokens"]),
-                               wall_ms=res["counts"]["wall_ms"])
-        atomic(out/"preflight.json", report)
-        HANDOFF.clear()
-        from frontier_e2e_core import RANKERS
-        RANKERS.clear()
-        print("Warmup first differing token vs serial P:",
-              {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
+        if not args.replay_of:   # a replay needs no warm-up: P is never called
+            warm = tokenizer.apply_chat_template([{"role": "user", "content": "What is 5 + 7?"}],
+                                                 tokenize=True, add_generation_prompt=True)
+            gold = decode_ar(p, warm, eos, 24)["token_ids"]
+            warm_state = build_state(args.suite, p, data, docs, out/"suffix_build", memory_docs)
+            warm_infer = make_infer(q, p, eos, 24, warm_state, rest, measure=False, drafters=drafters, rest_mem=rest_mem,
+                                    pairs=pairs)
+            report = {}
+            for arm in arms:
+                res = warm_infer(warm, seed_bank(Index, data, domains), arm, 24)
+                report[arm] = dict(first_difference=first_difference(gold, res["tokens"]),
+                                   wall_ms=res["counts"]["wall_ms"])
+            atomic(out/"preflight.json", report)
+            HANDOFF.clear()
+            from frontier_e2e_core import RANKERS
+            RANKERS.clear()
+            print("Warmup first differing token vs serial P:",
+                  {arm: r["first_difference"] for arm, r in report.items()}, flush=True)
         infer = make_infer(q, p, eos, args.max_new, state, rest, drafters=drafters, rest_mem=rest_mem, pairs=pairs)
         def make_bank(arm):
             base, mode = memory_base(arm)
@@ -1089,6 +1145,11 @@ def main():
                     bank.hits(key)
             return bank
 
+        if args.replay_of:
+            replay_session(out, manifest, args.replay_of, [a for a in args.replay_arms.split(",") if a in arms],
+                           make_bank, q, eos, args.max_new)
+            print(f"Replay written to {out/'replay.json'}", flush=True)
+            return
         annotate = None
         if args.suite == "placement":
             def annotate(prompt, runs):

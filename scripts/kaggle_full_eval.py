@@ -47,6 +47,7 @@ def main():
     parser.add_argument("--hours", type=float, default=11.0)
     parser.add_argument("--bundle", type=Path, help="corpus bundle for memory_llama / memory_code")
     parser.add_argument("--output-root", type=Path, default=Path("/kaggle/working"))
+    parser.add_argument("--replay-of", type=Path, help="Extension 1: replay this finished session without P")
     args = parser.parse_args()
     if (args.suite in BUNDLE_SUITES) != (args.bundle is not None):
         parser.error(f"--bundle is required for {BUNDLE_SUITES} and only for them")
@@ -69,7 +70,9 @@ def main():
     if args.resume and not args.resume.is_file():
         raise FileNotFoundError(args.resume)
     check_gpus()
-    label = args.suite.replace("-", "_")
+    label = args.suite.replace("-", "_") + ("_replay" if args.replay_of else "")
+    if args.replay_of and not args.replay_of.is_file():
+        raise FileNotFoundError(args.replay_of)
     out = args.output_root / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)
     python, env = prepare(repo, revision, out)
@@ -88,9 +91,14 @@ def main():
         command.extend(("--resume", str(args.resume)))
     if args.bundle:
         command.extend(("--bundle", str(args.bundle)))
+    if args.replay_of:
+        command.extend(("--replay-of", str(args.replay_of)))
     code = run_streamed(command, cwd=repo, env=env, log_path=out/"run.log")
     if code not in (0, 3):
         raise SystemExit(code)
+    if args.replay_of:
+        print(out/"replay.json", flush=True)
+        return
     if (out/ARCHIVE).is_file():
         reporter = "memory_e2e_report.py" if args.suite in MEMORY_SUITES else "full_eval_report.py"
         report = [str(python), "-u", str(repo/"scripts"/reporter), str(out/ARCHIVE), "--output", str(out)]

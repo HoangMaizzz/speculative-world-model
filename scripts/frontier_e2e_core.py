@@ -31,7 +31,8 @@ COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
 class Arm:
     feedback: str = ""
     routing: str = ""
-    stop: str = ""        # "cost" or "margin": compare one more Q packet with its expected yield
+    stop: str = ""        # "cost" or "margin": compare one more Q packet with its expected yield;
+                          # "fixedcost": the same rule with the cost terms frozen at COST_PRIOR (no timing enters)
     lane_tree: int = 0    # retrieval nodes grown under each shadow lane inside the same Q packet
     lane_within_width: bool = False
     draft_limit: int = DRAFT
@@ -71,6 +72,10 @@ ARMS = {
     "fuse_qconf": Arm(routing="fuse", stop="qconf", stop_tau=.5),
     "roots_stop": Arm(routing="roots", stop="cost"),
     "fixed2_stop": Arm(routing="fixed2", stop="cost"),
+    # Extension 1 (P87-P90): the cost rule with ms per Q packet and committed tokens per ms frozen at the T4 priors, so
+    # every decision depends on Q's outputs and P's verdicts only. The whole decode is then a function of Q and the
+    # output text, and can be replayed exactly without P (benchmark_full_eval.py --replay-of).
+    "fixed2_fcost": Arm(routing="fixed2", stop="fixedcost"),
     "fixed2_qconf": Arm(routing="fixed2", stop="qconf", stop_tau=.5),
     "fuse_adaedl": Arm(routing="fuse", stop="adaedl"),
     # Width check of the placement suite: the method with 64 nodes per Q forward instead of 32.
@@ -199,7 +204,8 @@ class Handoff:
         return self.survival * self.ybar >= self.rate * self.q_ms
 
     def observe_packet(self, ms, produced):
-        self.q_ms = .9 * self.q_ms + .1 * ms
+        if self.mode != "fixedcost":
+            self.q_ms = .9 * self.q_ms + .1 * ms
         self.ybar = .97 * self.ybar + .03 * produced
 
     def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
@@ -225,6 +231,8 @@ class Handoff:
             for i, v in enumerate(x, 1):
                 if self.mode != "margin" or i == 2:
                     self.w[i] += self.lr * g * v
+        if self.mode == "fixedcost":           # cost terms stay at the priors: no wall-clock time enters a decision
+            return
         self.p_ms = .9 * self.p_ms + .1 * verify_ms
         self.rate = .95 * self.rate + .05 * emitted / max(round_ms, 1e-3)
 
@@ -328,6 +336,23 @@ def verify(verifier, draft, branches, eos, remaining, counts):
     accepted = len(keep) - len(pending)
     verifier.pending = list(path[accepted:])
     counts["p_tree_calls"] += 1
+    return path, accepted
+
+
+def oracle_verify(reference, offset, draft, branches, eos, remaining, counts):
+    """What `verify` returns when P's greedy token at every node it reaches is the next token of `reference` (the
+    output text from `offset` on). Same walk as the tree path: follow the reference while the path is in the tree,
+    stop after the first token outside it or at EOS; the chain path (no branches) gives the same result as decide()."""
+    indices = {draft[:i] for i in range(1, len(draft) + 1)} | set(branches)
+    path = ()
+    while len(path) < remaining:
+        token = reference[offset + len(path)]
+        path += (token,)
+        if path not in indices or token in eos:
+            break
+    accepted = len(path) if path in indices else len(path) - 1
+    if branches:
+        counts["p_tree_calls"] += 1
     return path, accepted
 
 
@@ -565,9 +590,11 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
     return draft, branches, probabilities, commit
 
 
-def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
+def run(q, p, prompt, corpus, eos, limit, name, state_log=None, oracle=None):
     """state_log: optional list; when given, each round appends the drafter's final hidden states
-    (one fp16 row per draft token) so the state-keyed lookahead memory can be replayed offline."""
+    (one fp16 row per draft token) so the state-keyed lookahead memory can be replayed offline.
+    oracle: optional output text (token ids after the prompt). When given, P is never called: each verification is
+    `oracle_verify` against this text, so the run needs Q only (p may be None)."""
     cfg = ARMS[name]
     settings = TREE_ARMS[BASE]
     if cfg.width != WIDTH:
@@ -592,7 +619,7 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
     lane_policy = TreePolicy(replace(TREE_ARMS[BASE], width=cfg.lane_tree)) if cfg.lane_tree else None
     history.append((), prefix)
     cache = q.model(ids_tensor(q, prefix[:-1]), use_cache=True).past_key_values
-    verifier = LiveTarget(p, list(prefix))
+    verifier = LiveTarget(p, list(prefix)) if oracle is None else None
     sync()
     tick = perf_counter()
     counts = Counter(prefill_ms=(tick-start)*1000)
@@ -621,7 +648,10 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
                                                      cfg.width)
         sync()
         drafted = perf_counter()
-        emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
+        if oracle is None:
+            emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
+        else:
+            emitted, accepted = oracle_verify(oracle, offset, draft, branches, eos, remaining, counts)
         sync()
         verified = perf_counter()
         common = longest_prefix(draft, emitted)
@@ -649,7 +679,7 @@ def run(q, p, prompt, corpus, eos, limit, name, state_log=None):
         counts["feedback_ms"] += (perf_counter()-stamp)*1000
         history.append(prefix[-4:], emitted)
         prefix += emitted
-        assert verifier.cache.get_seq_length() + len(verifier.pending) == len(prefix)
+        assert verifier is None or verifier.cache.get_seq_length() + len(verifier.pending) == len(prefix)
         assert cache.get_seq_length() < len(prefix)
         counts.update(rounds=1, accepted=accepted, main_accepted=common,
                       branch_accepted=max(0, accepted-common), verifier_branch_nodes=len(branches),

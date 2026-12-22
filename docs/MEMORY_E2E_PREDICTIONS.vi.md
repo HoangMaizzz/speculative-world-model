@@ -1109,3 +1109,32 @@ và cùng arm như T4. Khác T4: một GPU thay vì hai (không chuyển dữ li
 - Máy dùng chung (bổ sung 19/12, trước khi chạy): mỗi stage ghi `monitor.csv` 30 giây một mẫu. Nếu có tiến trình GPU
   khác trong > 10% số mẫu của một stage, các dự đoán dựa trên thời gian của stage đó (P44–P47, P56, P57) được ghi là
   không kiểm được và stage chạy lại khi GPU rảnh; P43 và P55 (số lượt mỗi token) vẫn chấm bình thường.
+
+## Mở rộng 1: luật dừng chi phí cố định và replay không cần P: P87–P90 (ghi trước khi chạy, 22/12/2026)
+
+**Động cơ.** P43 hỏng vì luật dừng `stop="cost"` dùng chi phí đo trực tuyến (ms mỗi gói Q, token mỗi ms), nên số lượt phụ
+thuộc phần cứng, và Mệnh đề 1 (replay chính xác) chỉ áp dụng với horizon cố định. Arm mới `fixed2_fcost`: cùng luật, cùng
+cây, nhưng hai số hạng chi phí giữ cố định ở giá trị tiên nghiệm T4 (`COST_PRIOR`: 33,3 ms mỗi gói Q, 0,0368 token mỗi ms);
+trọng số hazard vẫn học từ phán quyết của P; ybar vẫn cập nhật theo số token mỗi gói. Không có thời gian thực nào đi vào
+quyết định, nên cả quá trình giải mã là hàm của Q, bộ nhớ và văn bản output. Hệ quả: chạy lại cả phiên chỉ cần Q, mọi phép
+verify được trả lời từ văn bản output (`frontier_e2e_core.oracle_verify`, `benchmark_full_eval.py --replay-of`). Kiểm trên
+CPU với model nhỏ: replay khớp đúng số lượt Q, lượt P và bản nháp ở mọi câu, kể cả khi hazard và bộ nhớ mang qua các câu
+(`tests/test_extension1.py`).
+
+**Thiết kế (nhóm M5, một phiên Kaggle T4×2, Qwen 1.5B→7B, 200 câu Main, thứ tự Williams).** Suite `m5_qwen`: target_ar,
+fixed2_stop, fixed2_stop+mem_all, fixed2_fcost, fixed2_fcost+mem_all. Sau đó stage `m5_replay` chạy lại phiên đó không cần
+P cho bốn arm cây, với hai loại văn bản: `self` (output của chính arm trong phiên) và `target` (output của target_ar trong
+phiên, tức điều người dùng có khi chỉ có output tự hồi quy). Mỗi arm bắt đầu với trạng thái dừng mới, như sau warm-up của
+phiên; ngân hàng bộ nhớ học văn bản được replay.
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P87 | Replay `self` của fixed2_fcost và fixed2_fcost+mem_all: số lượt Q và lượt P bằng đúng phiên thật ở ≥ 198/200 câu mỗi arm; tổng lượt Q sai ≤ 0,1% | Dưới 198/200 ở một arm, hoặc tổng sai > 0,1% |
+| P88 | Replay `target` của hai arm fixed2_fcost: tổng lượt Q và tổng lượt P mỗi arm sai ≤ 1% so với phiên thật; tỉ lệ bớt lượt Q nhờ bộ nhớ (r) tính từ replay sai ≤ 0,5 điểm so với r của phiên thật | Một tổng sai > 1%, hoặc r sai > 0,5 điểm |
+| P89 | Đối chứng: replay `self` của hai arm thích nghi (fixed2_stop, fixed2_stop+mem_all) khớp đúng số lượt ở ≤ 20% số câu, vì thời gian đo khi không có P khác phiên thật | Khớp đúng > 20% số câu ở một arm |
+| P90 | Trên T4, fixed2_fcost so với fixed2_stop: tỉ số tốc độ trong [0,97; 1,03]; lợi bộ nhớ của fixed2_fcost ≥ 1,03× (CI dưới > 1,00) và bằng 1/(1 − r·s) (r, s đo trong cùng phiên) sai ≤ 2 điểm | Tỉ số ngoài [0,97; 1,03], hoặc CI dưới ≤ 1,00, hoặc sai > 2 điểm |
+
+Ghi chú: P87 không phải hiển nhiên trên GPU: nó cần Q cho đúng cùng giá trị số ở hai tiến trình khác nhau (phiên thật có P
+trên cùng GPU, replay thì không) và cần mọi trạng thái mang qua câu (hazard, ybar, bộ nhớ) được tái tạo từ văn bản. Ngưỡng
+198/200 chừa chỗ cho tối đa hai câu lệch do số học. P88 đo được mức sai khi chỉ có output của target: các câu mà output của
+arm khác target (near-tie FP16, khoảng 3–8% số câu) làm hazard và bộ nhớ lệch dần ở các câu sau.

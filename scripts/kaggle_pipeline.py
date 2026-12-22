@@ -73,12 +73,13 @@ ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
          "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3", "eagle_tune",
          "table_qwen", "loo_qwen", "table_code", "table_llama", "decoy", "order1", "order2", "order3", "eos",
-         "llama_grid")
+         "llama_grid", "m5", "m5_replay")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
           "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
           "E": ("eagle_ours", "eagle3"), "ET": ("eagle_tune",), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama"),
-          "M3": ("decoy", "order1", "order2", "order3", "eos"), "M4": ("llama_grid",)}
+          "M3": ("decoy", "order1", "order2", "order3", "eos"), "M4": ("llama_grid",),
+          "M5": ("m5", "m5_replay")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
@@ -88,7 +89,7 @@ EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memor
         "eagle_ours": ("eagle_ref", None), "table_qwen": ("table_qwen", None), "loo_qwen": ("loo_qwen", None),
         "table_code": ("table_code", None), "table_llama": ("table_llama", None), "decoy": ("decoy_qwen", None),
         "order1": ("order_s1", None), "order2": ("order_s2", None), "order3": ("order_s3", None),
-        "eos": ("eos_qwen", None), "llama_grid": ("grid_llama", None)}
+        "eos": ("eos_qwen", None), "llama_grid": ("grid_llama", None), "m5": ("m5_qwen", None)}
 MAX_NEW = {"long": 512, "eos": 1024}
 INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged", "table_qwen", "loo_qwen", "table_code",
                "table_llama", "decoy", "order1", "order2", "order3", "eos", "llama_grid")
@@ -197,6 +198,9 @@ def eval_finished(archive):
 
 
 def done(stage, folder):
+    if stage == "m5_replay":
+        result = only(folder, "replay.json")
+        return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
     if stage in TUNE:
         result = only(folder, "eagle_tune_results.json")
         return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
@@ -283,6 +287,13 @@ def drop_weights(hf_home, owner):
 
 def command_for(stage, args, root, prior, scripts):
     remaining = args.hours - (perf_counter() - args.started) / 3600
+    if stage == "m5_replay":      # Extension 1: the finished m5 session replayed without P
+        session = only(stage_dir(root, "m5"), ARCHIVE)
+        if not eval_finished(session):
+            raise RuntimeError("m5_replay needs the finished m5 stage")
+        return [sys.executable, "-u", str(scripts/"kaggle_full_eval.py"), "--input", args.input,
+                "--revision", args.revision, "--suite", "m5_qwen", "--hours", f"{remaining:.3f}",
+                "--output-root", str(stage_dir(root, stage)), "--replay-of", str(session)]
     if stage in TUNE:
         prompts = find_suite_results([getattr(args, "bundles", None), args.input], "eagle_ref")
         if prompts is None:
