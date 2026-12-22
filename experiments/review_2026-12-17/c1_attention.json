@@ -1,0 +1,9 @@
+{
+  "packets": 2369,
+  "generations": 512,
+  "mask_mutations_detected": 1161,
+  "position_mutations_detected": 1161,
+  "nonempty_packets": 1161,
+  "compared_logits_rows": 21130,
+  "max_logit_error": 1.7763568394002505e-15
+}
