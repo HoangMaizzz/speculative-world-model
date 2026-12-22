@@ -1047,6 +1047,41 @@ Pha hiệu chỉnh chạy trên NVIDIA GB10 (máy của người chạy, chế �
 - Ghi chú: lượt hiệu chỉnh chạy bằng gói chưa có `monitor.csv` nên không biết máy có bị chia GPU hay không; pha E2E chạy
   bằng gói có monitor. Tải model nhiều lần bị timeout/SSL ở CDN của Hugging Face, chỉ làm chậm, không ảnh hưởng đo.
 
+### Kết quả GB10 P43–P47, P55–P57 (22/12/2026, `experiments/gb10/`, chấm bằng `scripts/gb10_score.py`)
+
+E2E chạy bằng code `5db5d0c` trên cùng máy GB10, đủ 200 câu mỗi stage (table_qwen tiếp tục sau 4 lần bị ngắt; mỗi lần tiếp
+tục từ câu đã xong). Máy dùng chung: tiến trình GPU khác xuất hiện ở 2/628 mẫu (0,3%) của table_qwen, 0% ở eagle_ref, eagle3,
+eagle_tune, dưới ngưỡng 10% nên các dự đoán thời gian đều chấm được. P45, P46, P56 chấm trên câu 21–200 so với dự báo đã
+khoá (`ddb9b74e`); khoảng tin cậy bootstrap ghép cặp theo câu.
+
+| ID | Kết quả GB10 | Dự đoán | |
+|---|---|---|---|
+| P43: lượt Q, lượt verify mỗi token như T4 (≤ 3%) | chain_store+mem_frozen −0,10% / +0,03%, ouro4_hist +0,44% / +0,10%; nhưng ba arm có luật dừng theo chi phí: fixed2_stop +3,11% / −5,95%, fixed2_stop+mem_all +3,00% / −5,24%, fixed2_rank+mem_all +3,33% / −5,31% | mọi arm có drafter ≤ 3% | **hỏng** |
+| P44: s của fixed2_stop | 0,529 (T4 0,603) | < 0,60 | đứng |
+| P45: lợi bộ nhớ | 1,068× [1,059; 1,079]; dự báo 1,066×, sai −0,2 điểm | sai ≤ 2 điểm, ≥ 1,03× | đứng |
+| P46: tốc độ mọi arm so với target | sai lớn nhất +5,4% (hf_assisted); method 5,02× so với dự báo 4,98× (−0,6%) | ≤ 10% | đứng |
+| P47: method so với chain_store+mem_frozen | 1,650× [1,613; 1,684] | CI dưới ≥ 1,30× | đứng |
+| P55: token mỗi vòng EAGLE-3 | 5,326 (T4 5,316, +0,2%); forward head mỗi vòng 1,0269 (T4 1,0268) | ≤ 3% | đứng |
+| P56: dự báo so với E2E | method 4,29× (dự báo 4,17×, −2,7%), EAGLE-3 3,07× (3,04×, −1,1%), R 1,398 (1,374, −1,7%) | mỗi cái ≤ 8% | đứng |
+| P57: R = method/EAGLE-3 | 1,398 [1,346; 1,456] | CI trong [1,10; 1,40] | **hỏng** (phía trên) |
+
+Đọc kết quả:
+- P43 hỏng vì giả định sai, không phải lỗi chạy: luật dừng `stop="cost"` (`frontier_e2e_core.Handoff`) so sánh lợi của thêm
+  một gói Q với chi phí đo trực tuyến (ms mỗi gói Q, token mỗi ms). Trên GB10 gói Q rẻ hơn so với cả vòng, nên luật cho nháp
+  dài hơn: nhiều lượt Q hơn khoảng 3%, ít lượt verify hơn 5–6%. Các arm không đo thời gian (chuỗi, ouro4, REST, SuffixDecoding,
+  Token Recycling) giữ số lượt trong 0,6%. Khi ghi P43 đã bỏ sót rằng luật dừng của method thích nghi theo phần cứng. Cùng
+  hướng lệch thấy ở table_llama và table_code. Dự báo P46 vẫn đứng cho các arm này (sai ≤ 0,6%) vì luật dừng chỉ đổi số lượt
+  theo hướng giữ thời gian tối ưu.
+- P57 hỏng ở phía trên: khoảng cách với EAGLE-3 trên GB10 lớn hơn dự đoán (R 1,40 so với ước lượng điểm 1,23 và T4 1,27).
+  P56 đứng nên mô hình chi phí giải thích được: lượt drafter rẻ đi so với bước AR làm R tăng, đúng hệ quả thứ hai đã ghi.
+- Phụ (không tính sổ): EAGLE-3 cây tinh chỉnh T16-D4-K6 nhanh hơn mặc định 1,038× [1,028; 1,049]; method so với EAGLE-3 tinh
+  chỉnh 1,338× [1,297; 1,378] trên 200 câu (T4: 1,223×). EAGLE-3 + nhánh bộ nhớ: 1,018× [1,009; 1,029] so với EAGLE-3.
+- Phụ (extra, chỉ báo cáo): table_llama method 4,27× so với target (T4 3,29×), Token Recycling 2,34×; table_code method
+  4,93× (T4 2,95×), Token Recycling 2,68×. Monitor: tiến trình GPU khác ở 0,2% mẫu.
+- Output trùng target GB10: 185–193/200 ở các arm; target GB10 trùng target T4 ở 184/200 câu (khác phần cứng, FP16).
+
+Tổng sổ: 71/83 đứng. Hết các dự đoán đang chờ.
+
 ### Quy trình GB10 cụ thể hoá trước khi chạy (19/12/2026; dự đoán P43–P47, P55–P57 giữ nguyên)
 
 Mã: `gb10/` (Docker trên NGC PyTorch, driver theo stage, kiểm môi trường), `scripts/device_profile.py` (SWM_DEVICE=gb10:
