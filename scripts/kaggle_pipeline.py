@@ -73,13 +73,14 @@ ORDER = ("code_corpus", "code_memory", "llama_corpus", "llama_memory", "related_
          "qwen_cluster", "code_cluster", "llama_cluster", "placement",
          "staged", "long", "audit", "holdout", "fp32", "llama_staged", "eagle_ours", "eagle3", "eagle_tune",
          "table_qwen", "loo_qwen", "table_code", "table_llama", "decoy", "order1", "order2", "order3", "eos",
-         "llama_grid", "m5", "m5_replay")
+         "llama_grid", "m5", "m5_replay", "m5_rereplay", "m5_code", "m5_code_replay", "m5_llama", "m5_llama_replay")
 GROUPS = {"A": ("llama_corpus", "llama_memory"), "B": ("code_corpus", "code_memory"), "C": ("related_mem",),
           "K": ("qwen_cluster", "code_cluster", "llama_cluster"), "P": ("placement",),
           "R1": ("staged", "long", "audit"), "R2": ("holdout", "fp32", "llama_staged"),
           "E": ("eagle_ours", "eagle3"), "ET": ("eagle_tune",), "M1": ("table_qwen", "loo_qwen"), "M2": ("table_code", "table_llama"),
           "M3": ("decoy", "order1", "order2", "order3", "eos"), "M4": ("llama_grid",),
-          "M5": ("m5", "m5_replay")}
+          "M5": ("m5", "m5_replay"),
+          "M6": ("m5_rereplay", "m5_code", "m5_code_replay", "m5_llama", "m5_llama_replay")}
 CORPUS = {"llama_corpus": ("llama", "math"), "code_corpus": ("qwen", "code")}
 EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memory_code", "code_corpus"),
         "related_mem": ("related_mem", None), "qwen_cluster": ("cluster_qwen", None),
@@ -89,7 +90,12 @@ EVAL = {"llama_memory": ("memory_llama", "llama_corpus"), "code_memory": ("memor
         "eagle_ours": ("eagle_ref", None), "table_qwen": ("table_qwen", None), "loo_qwen": ("loo_qwen", None),
         "table_code": ("table_code", None), "table_llama": ("table_llama", None), "decoy": ("decoy_qwen", None),
         "order1": ("order_s1", None), "order2": ("order_s2", None), "order3": ("order_s3", None),
-        "eos": ("eos_qwen", None), "llama_grid": ("grid_llama", None), "m5": ("m5_qwen", None)}
+        "eos": ("eos_qwen", None), "llama_grid": ("grid_llama", None), "m5": ("m5_qwen", None),
+        "m5_code": ("m5_code", None), "m5_llama": ("m5_llama", None)}
+# Extension 1 replays: stage -> (stage whose finished session it replays, suite). m5_rereplay replays the M5 session of
+# an earlier notebook (attached as a dataset) with the per-round draft and tree comparison fixed in c933c3c.
+REPLAY = {"m5_replay": ("m5", "m5_qwen"), "m5_code_replay": ("m5_code", "m5_code"),
+          "m5_llama_replay": ("m5_llama", "m5_llama"), "m5_rereplay": (None, "m5_qwen")}
 MAX_NEW = {"long": 512, "eos": 1024}
 INDEPENDENT = ("staged", "long", "audit", "holdout", "fp32", "llama_staged", "table_qwen", "loo_qwen", "table_code",
                "table_llama", "decoy", "order1", "order2", "order3", "eos", "llama_grid")
@@ -102,9 +108,11 @@ BUNDLE_OF = {"code_cluster": ("qwen", "code", "code_corpus"), "llama_cluster": (
              "holdout": ("qwen", "code", None), "llama_staged": ("llama", "math", None),
              "eagle_ours": ("llama", "math", None), "eagle3": ("llama", "math", None),
              "table_code": ("qwen", "code", None), "table_llama": ("llama", "math", None),
-             "llama_grid": ("llama", "math", None)}
+             "llama_grid": ("llama", "math", None), "m5_code": ("qwen", "code", None),
+             "m5_code_replay": ("qwen", "code", None), "m5_llama": ("llama", "math", None),
+             "m5_llama_replay": ("llama", "math", None)}
 GATED = ("eagle_tune", "llama_corpus", "llama_memory", "llama_cluster", "llama_staged", "eagle_ours", "eagle3", "table_llama",
-         "llama_grid")
+         "llama_grid", "m5_llama", "m5_llama_replay")
 MIN_HOURS = 0.75      # do not start a stage with less than this left in the session
 WAIT_HOURS = 1.5      # keep waiting for Llama access only while at least this much session time is left
 POLL_SECONDS = 600
@@ -198,7 +206,7 @@ def eval_finished(archive):
 
 
 def done(stage, folder):
-    if stage == "m5_replay":
+    if stage in REPLAY:
         result = only(folder, "replay.json")
         return result is not None and bool(json.loads(result.read_bytes()).get("finished"))
     if stage in TUNE:
@@ -287,13 +295,28 @@ def drop_weights(hf_home, owner):
 
 def command_for(stage, args, root, prior, scripts):
     remaining = args.hours - (perf_counter() - args.started) / 3600
-    if stage == "m5_replay":      # Extension 1: the finished m5 session replayed without P
-        session = only(stage_dir(root, "m5"), ARCHIVE)
-        if not eval_finished(session):
-            raise RuntimeError("m5_replay needs the finished m5 stage")
-        return [sys.executable, "-u", str(scripts/"kaggle_full_eval.py"), "--input", args.input,
-                "--revision", args.revision, "--suite", "m5_qwen", "--hours", f"{remaining:.3f}",
-                "--output-root", str(stage_dir(root, stage)), "--replay-of", str(session)]
+    if stage in REPLAY:      # Extension 1: a finished session of the suite replayed without P
+        source, suite = REPLAY[stage]
+        if source is None:
+            session = find_suite_results([getattr(args, "bundles", None), args.input], suite)
+            if session is None:
+                raise RuntimeError(f"{stage} needs the finished {suite} results ZIP of an earlier session "
+                                   "(full_eval_results_M5.zip): attach it as a dataset")
+        else:
+            session = only(stage_dir(root, source), ARCHIVE)
+            if not eval_finished(session):
+                raise RuntimeError(f"{stage} needs the finished {source} stage")
+        cmd = [sys.executable, "-u", str(scripts/"kaggle_full_eval.py"), "--input", args.input,
+               "--revision", args.revision, "--suite", suite, "--hours", f"{remaining:.3f}",
+               "--output-root", str(stage_dir(root, stage)), "--replay-of", str(session)]
+        if stage in BUNDLE_OF:
+            family, workload, _ = BUNDLE_OF[stage]
+            bundle = find_bundle([getattr(args, "bundles", None)], family, workload)
+            if bundle is None:
+                raise RuntimeError(f"{stage} needs the {family}/{workload} memory_corpus.zip")
+            cmd += ["--bundle", str(bundle)]
+        print(f"{stage}: replaying {session}", flush=True)
+        return cmd
     if stage in TUNE:
         prompts = find_suite_results([getattr(args, "bundles", None), args.input], "eagle_ref")
         if prompts is None:
@@ -366,6 +389,8 @@ def main():
         print("No HF_TOKEN: the Llama stages are skipped. Add the Kaggle secret HF_TOKEN (Add-ons > Secrets), "
               "attach it to this notebook and run again with RESUME.", flush=True)
         stages = [s for s in stages if s not in GATED]
+    if "m5_rereplay" in stages and find_suite_results([args.bundles, args.input], "m5_qwen") is None:
+        raise SystemExit("m5_rereplay: attach the earlier M5 results (full_eval_results_M5.zip) as a dataset")
     for stage in stages:  # fail before any GPU work if a cluster stage has no bundle
         if stage in BUNDLE_OF and BUNDLE_OF[stage][2] not in stages:
             family, workload, _ = BUNDLE_OF[stage]

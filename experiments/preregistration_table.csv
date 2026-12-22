@@ -84,7 +84,7 @@ P83,e20d29b,2026-12-19 08:58,cc2db81,2026-12-19 16:00,Spec-Bench cap-512 MT-Benc
 P84,e20d29b,2026-12-19 08:58,cc2db81,2026-12-19 16:00,Spec-Bench cap-512 MT-Bench rerun + FP32 audit of 101 divergences: pre-register ,"Spec-Bench cap 512: P82-P85 hold (A11/AR 1.93x, A11/TR 1.28x, prompt index -7.9%"
 P85,e20d29b,2026-12-19 08:58,cc2db81,2026-12-19 16:00,Spec-Bench cap-512 MT-Bench rerun + FP32 audit of 101 divergences: pre-register ,"Spec-Bench cap 512: P82-P85 hold (A11/AR 1.93x, A11/TR 1.28x, prompt index -7.9%"
 P86,e20d29b,2026-12-19 08:58,b78bf6f,2026-12-20 09:14,Spec-Bench cap-512 MT-Bench rerun + FP32 audit of 101 divergences: pre-register ,"Spec-Bench FP32 audit: P86 holds (100/101 pair argmax with |gap|<=0.06, FP32 pic"
-P87,bac5a1f,2026-12-22 15:11,,,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",
-P88,bac5a1f,2026-12-22 15:11,,,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",
-P89,bac5a1f,2026-12-22 15:11,,,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",
-P90,bac5a1f,2026-12-22 15:11,,,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",
+P87,bac5a1f,2026-12-22 15:11,6541738,2026-12-22 21:27,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",M5 replay: P87-P89 hold (P-free replay exact on 200/200 prompts for the fixed-co
+P88,bac5a1f,2026-12-22 15:11,6541738,2026-12-22 21:27,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",M5 replay: P87-P89 hold (P-free replay exact on 200/200 prompts for the fixed-co
+P89,bac5a1f,2026-12-22 15:11,6541738,2026-12-22 21:27,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol",M5 replay: P87-P89 hold (P-free replay exact on 200/200 prompts for the fixed-co
+P90,bac5a1f,2026-12-22 15:11,d2eeec2,2026-12-22 21:23,"Extension 1: fixed-cost stop rule (fixed2_fcost), P-free oracle replay of a whol","M5 session: P90 holds (fcost 0.995x of adaptive stop, memory gain 1.076x vs 1/(1"

@@ -7,6 +7,8 @@ Phases
   e2e    table_qwen (11 arms, 200 prompts), eagle_ref (Llama, 3 arms), EAGLE-3 (naive / default tree / + memory),
          EAGLE-3 tree sweep (auxiliary). Scores P43-P47 and P55-P57 offline.
   extra  optional: table_llama and table_code (main tables of the other two settings on GB10)
+  m5     Extension 1 on GB10 (P97-P99): m5_llama (target, adaptive and fixed-cost stop rule, each with/without memory,
+         200 prompts), then its P-free replay. Compared offline with the same suite on Kaggle T4.
   status stage-by-stage state
 Every stage resumes where it stopped: run the same phase again after an interruption."""
 import argparse
@@ -47,10 +49,13 @@ STAGES = {
     "eagle_tune": ("eagle", "eagle3_tune.py", None, None, "eagle_ref"),
     "table_llama": ("full_eval", "table_llama", LLAMA_BUNDLE, None, None),
     "table_code": ("full_eval", "table_code", CODE_BUNDLE, None, None),
+    "m5_llama": ("full_eval", "m5_llama", LLAMA_BUNDLE, None, None),
+    "m5_llama_replay": ("replay", "m5_llama", LLAMA_BUNDLE, None, "m5_llama"),
 }
 PHASES = {"calib": ["calib_table_qwen", "calib_eagle_ref", "calib_eagle3", "forecast"],
           "e2e": ["table_qwen", "eagle_ref", "eagle3", "eagle_tune"],
-          "extra": ["table_llama", "table_code"]}
+          "extra": ["table_llama", "table_code"],
+          "m5": ["m5_llama", "m5_llama_replay"]}
 
 
 def revision():
@@ -151,6 +156,8 @@ def done(name):
     try:
         if kind == "full_eval":
             return bool(json.loads((out/"summary.json").read_text()).get("finished"))
+        if kind == "replay":
+            return bool(json.loads((out/"replay.json").read_text()).get("finished"))
         if kind == "eagle":
             result = "eagle3_results.json" if STAGES[name][1] == "eagle3_t4.py" else "eagle_tune_results.json"
             return bool(json.loads((out/result).read_text()).get("finished"))
@@ -170,6 +177,11 @@ def command(name):
         if (out/ARCHIVE).is_file():
             cmd += ["--resume", str(out/ARCHIVE)]
         return cmd, env_for(limit)
+    if kind == "replay":       # Q only: every verification answered from the session's output text
+        cmd = [SWM_PY, "-u", str(REPO/"scripts/benchmark_full_eval.py"), "--input", str(SEEDS), "--output", str(out),
+               "--revision", revision(), "--suite", target, "--max-new", "256", "--hours", "1000",
+               "--bundle", str(bundle), "--replay-of", str(RESULTS/source/ARCHIVE)]
+        return cmd, env_for()
     if kind == "eagle":
         cmd = [EAGLE_PY, "-u", str(REPO/"scripts"/target), "--eagle-src", EAGLE_SRC, "--prompts",
                str(RESULTS/source/ARCHIVE), "--output", str(out), "--revision", revision(), "--hours", "1000"]
@@ -216,7 +228,7 @@ def run_stage(name, dry=False):
 def pack(phase):
     target = RESULTS/f"gb10_{phase}_results.zip"
     keep = (ARCHIVE, "manifest.json", "summary.json", "driver.log", "rows.jsonl", "sweep.jsonl", "eagle3_results.json",
-            "eagle_tune_results.json", "per_prompt.csv", "monitor.csv")
+            "eagle_tune_results.json", "per_prompt.csv", "monitor.csv", "replay.json", "preflight.json")
     with ZipFile(target, "w", ZIP_DEFLATED) as z:
         for name in PHASES[phase]:
             folder = RESULTS/name
@@ -231,7 +243,7 @@ def pack(phase):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("phase", choices=("check", "calib", "e2e", "extra", "status"))
+    ap.add_argument("phase", choices=("check", "calib", "e2e", "extra", "m5", "status"))
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     RESULTS.mkdir(parents=True, exist_ok=True)

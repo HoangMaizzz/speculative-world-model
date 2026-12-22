@@ -89,7 +89,7 @@ def test_driver_dry_run(tmp_path):
     shutil.copy(rev, ROOT/"REVISION.txt") if not (ROOT/"REVISION.txt").exists() else None
     try:
         out = {}
-        for phase in ("calib", "e2e", "extra"):
+        for phase in ("calib", "e2e", "extra", "m5"):
             r = subprocess.run([sys.executable, str(ROOT/"gb10/gb10_driver.py"), phase, "--dry-run"], env=env,
                                capture_output=True, text=True)
             assert r.returncode == 0, r.stderr
@@ -101,6 +101,8 @@ def test_driver_dry_run(tmp_path):
     assert "gb10_forecast.py" in out["calib"] and "calib_eagle_ref/full_eval_results.zip" in out["calib"]
     assert "--suite eagle_ref" in out["e2e"] and "eagle3_tune.py" in out["e2e"] and "--limit" not in out["e2e"]
     assert "--suite table_code" in out["extra"] and "memory_corpus_code.zip" in out["extra"]
+    assert "--suite m5_llama" in out["m5"] and "memory_corpus_llama.zip" in out["m5"]
+    assert "--replay-of" in out["m5"] and "m5_llama/full_eval_results.zip" in out["m5"]
     sys.path.insert(0, str(ROOT/"gb10"))
     import gb10_driver as D
     assert D.env_for(20)["SWM_PROMPT_LIMIT"] == "20" and D.env_for()["SWM_DEVICE"] == "gb10"

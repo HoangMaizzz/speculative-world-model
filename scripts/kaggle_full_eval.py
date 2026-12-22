@@ -71,7 +71,7 @@ def main():
         raise FileNotFoundError(args.resume)
     check_gpus()
     label = args.suite.replace("-", "_") + ("_replay" if args.replay_of else "")
-    if args.replay_of and not args.replay_of.is_file():
+    if args.replay_of and not args.replay_of.exists():     # a results ZIP, or the folder Kaggle unpacks it into
         raise FileNotFoundError(args.replay_of)
     out = args.output_root / f"full_eval_200_{label}_{args.max_new}_{revision[:10]}"
     out.mkdir(parents=True, exist_ok=True)

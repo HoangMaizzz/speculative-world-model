@@ -201,7 +201,9 @@ M5_PAIRS = (("target_ar", "fixed2_stop"), ("target_ar", "fixed2_fcost"), ("fixed
             ("fixed2_stop", "fixed2_stop+mem_all"), ("fixed2_fcost", "fixed2_fcost+mem_all"),
             ("fixed2_stop+mem_all", "fixed2_fcost+mem_all"))
 REPLAY_ARMS = ("fixed2_fcost", "fixed2_fcost+mem_all", "fixed2_stop", "fixed2_stop+mem_all")
-FOLLOWUP_SUITES = ("decoy_qwen", "grid_llama", "eos_qwen") + tuple(ORDER_SEEDS) + ("m5_qwen",)
+# M6 (P91-P99): the same five arms on Llama 1B -> 8B math and on Qwen code, each with its own corpus bundle.
+M5_SUITES = ("m5_qwen", "m5_llama", "m5_code")
+FOLLOWUP_SUITES = ("decoy_qwen", "grid_llama", "eos_qwen") + tuple(ORDER_SEEDS) + M5_SUITES
 BALANCED_SUITES = REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES
 # Methods that draft without Q; their banks stay the 16 seeds (as in the related suite) whatever their memory.
 P_ONLY = ("hf_assisted", "hf_pld", "suffix_decoding", "token_recycling", "rest")
@@ -209,10 +211,11 @@ OURO = ("ouro4_reset", "ouro4_hist", "ouro16_hist", "ouro4_hist+mem_all")
 MEMORY_SUITES = (("memory", "memory_sel", "memory_llama", "memory_code", "related_mem") + CLUSTER_SUITES + ("placement",)
                  + REVIEW2_SUITES + ROUND3_SUITES + FOLLOWUP_SUITES)
 BUNDLE_SUITES = ("memory_llama", "memory_code", "cluster_llama", "cluster_code", "staged_llama", "holdout_mixed",
-                 "eagle_ref", "table_llama", "table_code", "grid_llama")
+                 "eagle_ref", "table_llama", "table_code", "grid_llama", "m5_llama", "m5_code")
 SUITE_FAMILY = {"memory_llama": "llama", "cluster_llama": "llama", "staged_llama": "llama", "eagle_ref": "llama",
-                "table_llama": "llama", "grid_llama": "llama"}
-SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed", "table_code": "code"}
+                "table_llama": "llama", "grid_llama": "llama", "m5_llama": "llama"}
+SUITE_WORKLOAD = {"memory_code": "code", "cluster_code": "code", "holdout_mixed": "mixed", "table_code": "code",
+                  "m5_code": "code"}
 # Bundle workload each bundle suite reads (the mixed holdout reads the code bundle; its math half is the pinned data).
 BUNDLE_WORKLOAD = {"holdout_mixed": "code"}
 CODE_CONFIG = ROOT/WORKLOADS["code"]["config"]
@@ -231,13 +234,14 @@ SUITES = {"main": (ARMS, PAIRS), "related": (RELATED, RELATED_PAIRS), "memory": 
           "table_code": (TABLE_CODE_ARMS, table_pairs(TABLE_CODE_ARMS)), "loo_qwen": (LOO_ARMS, LOO_PAIRS),
           "decoy_qwen": (DECOY_ARMS, DECOY_PAIRS), "grid_llama": (GRID_LLAMA_ARMS, GRID_LLAMA_PAIRS),
           "eos_qwen": (EOS_ARMS, EOS_PAIRS), **{s: (ORDER_ARMS, ORDER_PAIRS) for s in ORDER_SEEDS},
-          "m5_qwen": (M5_ARMS, M5_PAIRS)}
+          **{s: (M5_ARMS, M5_PAIRS) for s in M5_SUITES}}
 SUITE_CONFIG = {"main": CONFIG, "related": CONFIG, "memory": CONFIG, "memory_sel": CONFIG, "drafter": DRAFTER_CONFIG,
                 "drafter-main": CONFIG, "memory_llama": CONFIG, "memory_code": CODE_CONFIG, "related_mem": CONFIG,
                 "cluster_qwen": CONFIG, "cluster_llama": CONFIG, "cluster_code": CODE_CONFIG, "placement": CONFIG,
                 "staged": CONFIG, "staged_llama": CONFIG, "long": CONFIG, "fp32_small": CONFIG,
                 "holdout_mixed": HOLDOUT_CONFIG, "eagle_ref": CONFIG, "table_qwen": CONFIG, "table_llama": CONFIG,
-                "table_code": CODE_CONFIG, "loo_qwen": CONFIG, **dict.fromkeys(FOLLOWUP_SUITES, CONFIG)}
+                "table_code": CODE_CONFIG, "loo_qwen": CONFIG, **dict.fromkeys(FOLLOWUP_SUITES, CONFIG),
+                "m5_code": CODE_CONFIG}
 PROMPTS_PER_DOMAIN = {"main": 100, "related": 100, "memory": 100, "memory_sel": 100, "drafter": 50, "drafter-main": 100,
                       "memory_llama": 100, "memory_code": 100, "related_mem": 100,
                       **dict.fromkeys(CLUSTER_SUITES, 100), "placement": 100, "staged": 100, "staged_llama": 100,
@@ -251,7 +255,8 @@ GPU0_LAYERS = {"main": 18, "related": 18, "memory": 18, "memory_sel": 18, **dict
                "placement": 18, "staged": 18, "staged_llama": FAMILIES["llama"]["eval_gpu0_layers"], "long": 18,
                "holdout_mixed": 18, "eagle_ref": FAMILIES["llama"]["eval_gpu0_layers"], "table_qwen": 18,
                "table_llama": FAMILIES["llama"]["eval_gpu0_layers"], "table_code": 18, "loo_qwen": 18,
-               **dict.fromkeys(FOLLOWUP_SUITES, 18), "grid_llama": FAMILIES["llama"]["eval_gpu0_layers"]}
+               **dict.fromkeys(FOLLOWUP_SUITES, 18), "grid_llama": FAMILIES["llama"]["eval_gpu0_layers"],
+               "m5_llama": FAMILIES["llama"]["eval_gpu0_layers"]}
 
 
 def suite_family(suite):

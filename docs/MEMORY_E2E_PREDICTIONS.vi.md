@@ -1181,3 +1181,52 @@ Replay cả phiên m5 trên cùng loại GPU, không gọi P lần nào, mỗi a
   lượt của luật thích nghi; đóng băng chi phí là điều kiện để replay chính xác.
 
 Tổng sổ: 75/87 đứng. Hết dự đoán đang chờ.
+
+### Sửa phép so sánh bản nháp và một phân tích hậu nghiệm (23/12/2026, không phải dự đoán)
+
+- **Lỗi đo `same_drafts`.** Trong `replay.json` của M5, cột `same_drafts` là False ở cả 1.600 bản ghi. Nguyên nhân là phép so
+  sánh: bản nháp của replay là tuple trong bộ nhớ, bản nháp của phiên thật là list sau khi qua JSON, nên phép so luôn sai.
+  Test CPU có bản nháp chắc chắn giống hệt cũng cho False. Sửa ở commit `c933c3c`: so dạng list, thêm `same_trees` (bản nháp,
+  các nhánh và số gói Q của từng vòng), test kiểm cả hai. P87 vẫn đứng vì nó chấm số lượt Q và lượt P, không chấm cột này;
+  claim "tái tạo đúng từng bản nháp" chờ lần replay lại (P92).
+- **Phân tích hậu nghiệm trên M5 Qwen** (đề xuất trong review ngoài 22/12, tính lại bằng `scripts/m5_score.py`): replay từ
+  output của target đoán đúng chiều thay đổi số lượt Q do bộ nhớ (fixed2_fcost+mem_all trừ fixed2_fcost) ở 192/200 câu
+  (GSM8K 96/100, MATH-500 96/100); baseline luôn đoán "có lợi" đúng 177/200; bắt được 14/16 câu bộ nhớ làm hại; Pearson giữa
+  thay đổi thật và thay đổi replay 0,979, sai tuyệt đối trung bình 1,06 lượt Q mỗi câu. Đây là phân tích sau khi đã thấy dữ
+  liệu, chỉ ghi để đối chiếu; P94 đăng ký phép thử này trước trên hai thiết lập mới.
+- Chi phí của luật chi phí cố định: chậm hơn luật thích nghi 0,5% khi không có kho (0,995 [0,990; 1,000]) và 1,2% khi có kho
+  (0,988 [0,983; 0,993]).
+
+## Mở rộng 1, tổng quát hoá: P91–P99 (ghi trước khi chạy, 23/12/2026)
+
+**Thiết kế T4 (nhóm M6, Kaggle T4×2, 200 câu mỗi suite, thứ tự Williams như M5).**
+- `m5_rereplay`: replay lại phiên M5 Qwen toán (`experiments/m5/full_eval_results_M5.zip`) bằng code đã sửa phép so sánh.
+- `m5_code` + `m5_code_replay`: năm arm của M5 trên Qwen 1.5B→7B, code (HumanEval/MBPP như `table_code`), kho từ bundle
+  `memory_corpus_code.zip`; rồi replay không cần P.
+- `m5_llama` + `m5_llama_replay`: năm arm trên Llama 3.2-1B→3.1-8B, toán, kho từ bundle `memory_corpus_llama.zip`; rồi replay.
+
+Luật chi phí cố định dùng **cùng** giá trị tiên nghiệm `COST_PRIOR` cho mọi cặp model, không chỉnh theo cặp. Trên T4, luật
+thích nghi học được tích rate × q_ms ≈ 1,15 (Llama) và ≈ 1,49 (code) so với 1,22 của giá trị tiên nghiệm (từ `table_llama`,
+`table_code`); như trên Qwen, chênh này đổi chỗ dừng nhưng điểm tối ưu phẳng.
+
+**Thiết kế GB10 (pha `m5` của gói GB10).** Suite `m5_llama` trên GB10 (cùng câu, cùng arm, cùng bundle), rồi replay không cần
+P trên chính GB10. So với phiên `m5_llama` trên T4 bằng `scripts/m5_score.py --hardware`.
+
+Chấm bằng `scripts/m5_score.py` (mọi tỉ số là tổng ms chia tổng token, CI bootstrap theo câu, 10.000 lần, seed 0; lần chạy
+lại trên dữ liệu M5 Qwen cho đúng các số đã báo ở P87–P90).
+
+| ID | Dự đoán | Tiêu chí hỏng |
+|---|---|---|
+| P91 | Trên `m5_llama` và `m5_code` (T4), replay `self` của fixed2_fcost và fixed2_fcost+mem_all khớp đúng số lượt Q và lượt P ở ≥ 198/200 câu mỗi arm; tổng lượt Q sai ≤ 0,1% | Dưới 198/200 ở một arm của một thiết lập, hoặc tổng sai > 0,1% |
+| P92 | Trên cả ba phiên T4 (Qwen toán replay lại, Llama, code), replay `self` của hai arm chi phí cố định cho bản nháp, các nhánh và số gói Q giống hệt phiên thật ở từng vòng (`same_trees`) ở ≥ 198/200 câu mỗi arm | Dưới 198/200 ở một arm của một phiên |
+| P93 | Trên Llama và code, replay `target` của hai arm chi phí cố định: tổng lượt Q và tổng lượt P mỗi arm sai ≤ 1%; tỉ lệ bớt lượt Q nhờ bộ nhớ r từ replay sai ≤ 1 điểm so với r thật | Một tổng sai > 1%, hoặc r sai > 1 điểm, ở một thiết lập |
+| P94 | Trên Llama và code, dấu của (lượt Q của fixed2_fcost+mem_all trừ lượt Q của fixed2_fcost) từng câu, tính từ replay `target`, trùng dấu thật ở ≥ 90% số câu, và cao hơn baseline luôn đoán lớp phổ biến nhất | Dưới 90%, hoặc không cao hơn baseline, ở một thiết lập |
+| P95 | Đối chứng: trên Llama và code, replay `self` của hai arm thích nghi khớp đúng số lượt ở ≤ 20% số câu mỗi arm | Khớp > 20% ở một arm |
+| P96 | Trên T4, ở cả Llama và code: tốc độ fixed2_fcost so với fixed2_stop và fixed2_fcost+mem_all so với fixed2_stop+mem_all đều trong [0,97; 1,03]; lợi bộ nhớ của fixed2_fcost ≥ 1,03× với cận dưới CI > 1,00 | Một tỉ số ngoài [0,97; 1,03], hoặc lợi < 1,03×, hoặc cận dưới ≤ 1,00 |
+| P97 | `m5_llama` trên GB10 so với T4: với hai arm chi phí cố định, lượt Q mỗi token và lượt verify mỗi token đổi ≤ 1,0%; với fixed2_stop (thích nghi), lượt verify mỗi token đổi ≥ 2% | Arm chi phí cố định đổi > 1,0% ở một đại lượng, hoặc fixed2_stop đổi < 2% |
+| P98 | Trên GB10, replay `self` của hai arm chi phí cố định khớp đúng số lượt và `same_trees` ở ≥ 198/200 câu mỗi arm | Dưới 198/200 ở một arm |
+| P99 | Trên GB10: tốc độ fixed2_fcost so với fixed2_stop và fixed2_fcost+mem_all so với fixed2_stop+mem_all đều ≥ 0,95 (giá trị tiên nghiệm T4 không chỉnh cho GB10); lợi bộ nhớ của fixed2_fcost ≥ 1,02× với cận dưới CI > 1,00 | Một tỉ số < 0,95, hoặc lợi < 1,02×, hoặc cận dưới ≤ 1,00 |
+
+Ghi chú. P97 là phép kiểm trực tiếp cho lời giải của P43: luật thích nghi đổi chỗ dừng theo phần cứng, luật chi phí cố định
+thì không; phần còn lại của khác biệt giữa hai GPU chỉ là near-tie số học (các arm không dùng thời gian lệch ≤ 0,6% ở P43).
+P99 nới hơn P96 vì giá trị tiên nghiệm được đặt trên T4 và chưa từng gặp chi phí của GB10.
