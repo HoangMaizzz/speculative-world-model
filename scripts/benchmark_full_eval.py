@@ -659,9 +659,13 @@ def replay_session(out, manifest, real_zip, arms, make_bank, q, eos, limit, refs
                 per.append(dict(prompt=prompt["id"], sim_q=sc["draft_forwards"], real_q=rc["draft_forwards"],
                                 sim_rounds=sc["rounds"], real_rounds=rc["rounds"], tokens=len(text),
                                 real_tokens=len(real["tokens"]),
-                                same_drafts=[r["draft"] for r in sim["rounds"]] == [list(r["draft"]) if isinstance(
-                                    r["draft"], (list, tuple)) else r["draft"] for r in real.get("rounds", [])]
+                                same_drafts=[list(r["draft"]) for r in sim["rounds"]] == [list(r["draft"])
+                                                                                       for r in real["rounds"]]
                                 if real.get("rounds") else None,
+                                same_trees=[(list(r["draft"]), sorted(map(list, r["branches"])), r["q_packets"])
+                                            for r in sim["rounds"]] == [
+                                    (list(r["draft"]), sorted(map(list, r["branches"])), r["q_packets"])
+                                    for r in real["rounds"]] if real.get("rounds") else None,
                                 real_matches_target=real["tokens"] == row["runs"][REFERENCE]["tokens"],
                                 sim_draft_ms=sc.get("draft_ms", 0.)))
             report["arms"][f"{arm}|{ref}"] = per

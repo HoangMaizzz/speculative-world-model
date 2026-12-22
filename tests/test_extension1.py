@@ -127,6 +127,8 @@ def test_harness_replay_of_a_session_is_exact_for_the_fixed_cost_arms(tmp_path):
         for ref in ("self", "target"):     # tiny FP32 models: every output equals target_ar, so both refs are exact
             per = report["arms"][f"{arm}|{ref}"]
             assert all(r["sim_q"] == r["real_q"] and r["sim_rounds"] == r["real_rounds"] for r in per), (arm, ref)
+            # drafts are tuples in memory and lists after the JSON round trip: the check must compare them as lists
+            assert all(r["same_drafts"] and r["same_trees"] for r in per), (arm, ref)
     assert (replay/"replay.json").is_file()
 
 
