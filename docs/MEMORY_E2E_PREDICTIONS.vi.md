@@ -1139,3 +1139,23 @@ Ghi chú: P87 không phải hiển nhiên trên GPU: nó cần Q cho đúng cùn
 trên cùng GPU, replay thì không) và cần mọi trạng thái mang qua câu (hazard, ybar, bộ nhớ) được tái tạo từ văn bản. Ngưỡng
 198/200 chừa chỗ cho tối đa hai câu lệch do số học. P88 đo được mức sai khi chỉ có output của target: các câu mà output của
 arm khác target (near-tie FP16, khoảng 3–8% số câu) làm hazard và bộ nhớ lệch dần ở các câu sau.
+
+### Kết quả P90 (22/12/2026, Kaggle T4×2, `experiments/m5/full_eval_results_M5.zip`, code `bac5a1f`)
+
+Phiên m5_qwen đủ 200 câu. Tốc độ, số lượt (mỗi token) và phần thời gian drafter s:
+
+| Arm | ms/token | Q/token | verify/token | s | Trùng output target |
+|---|---|---|---|---|---|
+| target_ar | 62,53 | 0 | 1,000 | – | 200 |
+| fixed2_stop | 22,94 | 0,384 | 0,104 | 0,596 | 183 |
+| fixed2_stop+mem_all | 21,18 | 0,340 | 0,100 | 0,575 | 182 |
+| fixed2_fcost | 23,06 | 0,400 | 0,096 | 0,617 | 182 |
+| fixed2_fcost+mem_all | 21,43 | 0,359 | 0,092 | 0,600 | 181 |
+
+- **P90 đứng.** fixed2_fcost so với fixed2_stop: 0,995 [0,990; 1,000] (chậm hơn 0,5%, trong [0,97; 1,03]). Lợi bộ nhớ của
+  fixed2_fcost 1,076× [1,065; 1,087]; r = 0,103, s = 0,617 trong cùng phiên cho 1/(1 − r·s) = 1,068, sai −0,8 điểm.
+- Giá tiên nghiệm T4 cho nháp dài hơn luật thích nghi (+4% lượt Q, −8% lượt verify), cùng hướng với GB10; thời gian gần như
+  không đổi vì luật dừng nằm gần điểm tối ưu phẳng.
+- P87–P89 chờ `replay.json` của stage m5_replay.
+
+Tổng sổ: 72/84 đứng; còn P87–P89.
