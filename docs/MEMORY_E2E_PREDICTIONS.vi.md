@@ -1156,6 +1156,28 @@ Phiên m5_qwen đủ 200 câu. Tốc độ, số lượt (mỗi token) và phầ
   fixed2_fcost 1,076× [1,065; 1,087]; r = 0,103, s = 0,617 trong cùng phiên cho 1/(1 − r·s) = 1,068, sai −0,8 điểm.
 - Giá tiên nghiệm T4 cho nháp dài hơn luật thích nghi (+4% lượt Q, −8% lượt verify), cùng hướng với GB10; thời gian gần như
   không đổi vì luật dừng nằm gần điểm tối ưu phẳng.
-- P87–P89 chờ `replay.json` của stage m5_replay.
 
-Tổng sổ: 72/84 đứng; còn P87–P89.
+
+### Kết quả P87–P89 (22/12/2026, stage m5_replay, `experiments/m5/replay.json`)
+
+Replay cả phiên m5 trên cùng loại GPU, không gọi P lần nào, mỗi arm bắt đầu với trạng thái dừng mới.
+
+| Arm, văn bản | Câu khớp đúng số lượt | Tổng lượt Q (replay / thật) | Tổng lượt verify |
+|---|---|---|---|
+| fixed2_fcost, self | 200/200 | 19.148 / 19.148 | 4.580 / 4.580 |
+| fixed2_fcost+mem_all, self | 200/200 | 17.172 / 17.172 | 4.412 / 4.412 |
+| fixed2_fcost, target | 98/200 | 19.127 / 19.148 (−0,11%) | 4.584 / 4.580 (+0,09%) |
+| fixed2_fcost+mem_all, target | 140/200 | 17.119 / 17.172 (−0,31%) | 4.419 / 4.412 (+0,16%) |
+| fixed2_stop, self | 0/200 | 13.087 / 18.379 (−28,8%) | 13.031 / 4.987 (+161%) |
+| fixed2_stop+mem_all, self | 0/200 | 11.859 / 16.265 (−27,1%) | 11.827 / 4.806 (+146%) |
+
+- **P87 đứng:** replay từ output của chính arm khớp đúng số lượt Q và lượt P ở 200/200 câu cho cả hai arm chi phí cố định,
+  tổng khớp tuyệt đối. Cả quá trình giải mã, kể cả hazard học qua câu và bộ nhớ, là hàm của Q và văn bản output.
+- **P88 đứng:** replay từ output của target (điều người dùng có khi chỉ có output tự hồi quy): tổng lượt Q sai −0,11% và
+  −0,31%, tổng lượt verify sai +0,09% và +0,16%; tỉ lệ bớt lượt Q nhờ bộ nhớ r = 10,50% so với 10,31% của phiên thật
+  (+0,19 điểm). Khớp từng câu chỉ đến câu thứ 8 (câu đầu tiên arm lệch target vì near-tie), sau đó lệch nhỏ.
+- **P89 đứng:** replay của hai arm thích nghi khớp 0/200 câu. Khi không có P, mỗi vòng xong rất nhanh nên tốc độ token mỗi
+  ms đo được tăng vọt, luật dừng cắt nháp sớm: lượt Q giảm 27–29%, lượt verify tăng 146–161%. Thời gian thực chi phối số
+  lượt của luật thích nghi; đóng băng chi phí là điều kiện để replay chính xác.
+
+Tổng sổ: 75/87 đứng. Hết dự đoán đang chờ.
