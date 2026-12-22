@@ -20,7 +20,7 @@ run is redone, update the row here first.
 
 | Claim | Value | Source |
 |---|---|---|
-| Pre-registered predictions scored so far | 60 of 70 hold (18/12, after P76–P81). Withdrawn before running: P48–P49. Pending: P43–P47 and P55–P57 (GB10) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
+| Pre-registered predictions scored so far | 71 of 83 hold (22/12, after GB10). Withdrawn before running: P48–P49. GB10: 6 of 8 hold (P43 fails: the cost stop rule adapts to hardware; P57 fails high: R 1.40 [1.35; 1.46] above the band [1.10; 1.40]). Pending: P87–P90 (M5) | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
 | Fixed horizon: cross-arm replay error | −0.02% / +0.02% total Q calls; 178 / 175 of 200 prompts exact; self-replay 200/200 | `docs/C1_FIXED_HORIZON.md`, `experiments/c1/` |
 | Adaptive stopping: conditional replay | Forward +1.1 to +2.6%; backward +4.2 to +8.2%. The two directions bracket the measured corpus saving in 5/5 trace pairs | same |
 | Shorter first-round draft is a prefix of the longer one | 384/384 cases | same |

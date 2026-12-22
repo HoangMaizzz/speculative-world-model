@@ -1076,7 +1076,8 @@ khoá (`ddb9b74e`); khoảng tin cậy bootstrap ghép cặp theo câu.
   P56 đứng nên mô hình chi phí giải thích được: lượt drafter rẻ đi so với bước AR làm R tăng, đúng hệ quả thứ hai đã ghi.
   Vẫn tính là hỏng trong sổ (tiêu chí hai phía). Tách ra để đọc: phần một chiều "method vẫn hơn EAGLE-3" (R > 1,10) đứng,
   CI dưới 1,346; phần độ lớn (R ≤ 1,40) hỏng.
-- Phụ (không tính sổ): EAGLE-3 cây tinh chỉnh T16-D4-K6 nhanh hơn mặc định 1,038× [1,028; 1,049]; method so với EAGLE-3 tinh
+- Phụ (không tính sổ): EAGLE-3 + nhánh bộ nhớ đổi dấu giữa hai máy: 1,018× [1,009; 1,029] trên GB10 so với 0,980× trên
+  T4 (review 21/12 nêu); nơi đặt bộ nhớ nên gắn với chi phí phần cứng. EAGLE-3 cây tinh chỉnh T16-D4-K6 nhanh hơn mặc định 1,038× [1,028; 1,049]; method so với EAGLE-3 tinh
   chỉnh 1,338× [1,297; 1,378] trên 200 câu (T4: 1,223×). EAGLE-3 + nhánh bộ nhớ: 1,018× [1,009; 1,029] so với EAGLE-3.
 - Phụ (extra, chỉ báo cáo): table_llama method 4,27× so với target (T4 3,29×), Token Recycling 2,34×; table_code method
   4,93× (T4 2,95×), Token Recycling 2,68×. Monitor: tiến trình GPU khác ở 0,2% mẫu.
