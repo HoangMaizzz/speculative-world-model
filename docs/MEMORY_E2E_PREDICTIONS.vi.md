@@ -1074,6 +1074,8 @@ khoá (`ddb9b74e`); khoảng tin cậy bootstrap ghép cặp theo câu.
   theo hướng giữ thời gian tối ưu.
 - P57 hỏng ở phía trên: khoảng cách với EAGLE-3 trên GB10 lớn hơn dự đoán (R 1,40 so với ước lượng điểm 1,23 và T4 1,27).
   P56 đứng nên mô hình chi phí giải thích được: lượt drafter rẻ đi so với bước AR làm R tăng, đúng hệ quả thứ hai đã ghi.
+  Vẫn tính là hỏng trong sổ (tiêu chí hai phía). Tách ra để đọc: phần một chiều "method vẫn hơn EAGLE-3" (R > 1,10) đứng,
+  CI dưới 1,346; phần độ lớn (R ≤ 1,40) hỏng.
 - Phụ (không tính sổ): EAGLE-3 cây tinh chỉnh T16-D4-K6 nhanh hơn mặc định 1,038× [1,028; 1,049]; method so với EAGLE-3 tinh
   chỉnh 1,338× [1,297; 1,378] trên 200 câu (T4: 1,223×). EAGLE-3 + nhánh bộ nhớ: 1,018× [1,009; 1,029] so với EAGLE-3.
 - Phụ (extra, chỉ báo cáo): table_llama method 4,27× so với target (T4 3,29×), Token Recycling 2,34×; table_code method
