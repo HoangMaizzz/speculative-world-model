@@ -1259,4 +1259,8 @@ vì trạng thái học qua câu (bộ nhớ, luật dừng) đã lệch từ c�
 **Đoán từng câu không có giá trị sử dụng đáng kể (hậu nghiệm).** Bật/tắt kho theo dự đoán replay chỉ bớt 0,27% / 0,51% / 0,12% lượt Q
 so với luôn bật (Qwen toán / code / Llama); biết trước đáp án cũng chỉ bớt 0,34% / 0,59% / 0,60%. Luôn bật kho là đủ.
 
+**Khoảng tin cậy của P94 (hậu nghiệm, Wilson 95%).** Llama 176/200 = 88,0% [82,8; 91,8]; code 187/200 = 93,5% [89,2; 96,2]; Qwen toán
+192/200 = 96,0% [92,3; 98,0]. Khoảng của Llama chứa 90%, nên chưa thể nói tỉ lệ thật dưới 90%; P94 vẫn chấm hỏng vì ngưỡng đã đăng ký
+tính trên tỉ lệ quan sát.
+
 Tổng sổ: 80/93 đứng. Còn P97–P99 (GB10).
