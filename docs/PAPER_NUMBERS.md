@@ -20,7 +20,7 @@ run is redone, update the row here first.
 
 | Claim | Value | Source |
 |---|---|---|
-| Pre-registered predictions scored so far | 80 of 93 hold (23/12, after M6); P97-P99 (GB10) pending. P94 fails (per-prompt direction 88.0% on Llama, below 90%). Withdrawn before running: P48–P49. GB10: 6 of 8 hold (P43 fails: the cost stop rule adapts to hardware; P57 fails high: R 1.40 [1.35; 1.46] above the band [1.10; 1.40]). M5 (fixed-cost stop rule, P-free replay): P87–P90 hold; replay matches the GPU session's Q and P counts on 200/200 prompts | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
+| Pre-registered predictions scored so far | 86 of 99 hold (23/12, after E3; 80 of 93 after M6); P97-P99 (GB10) pending. P94 fails (per-prompt direction 88.0% on Llama, below 90%). Withdrawn before running: P48–P49. GB10: 6 of 8 hold (P43 fails: the cost stop rule adapts to hardware; P57 fails high: R 1.40 [1.35; 1.46] above the band [1.10; 1.40]). M5 (fixed-cost stop rule, P-free replay): P87–P90 hold; replay matches the GPU session's Q and P counts on 200/200 prompts | `docs/MEMORY_E2E_PREDICTIONS.vi.md` |
 | Fixed horizon: cross-arm replay error | −0.02% / +0.02% total Q calls; 178 / 175 of 200 prompts exact; self-replay 200/200 | `docs/C1_FIXED_HORIZON.md`, `experiments/c1/` |
 | Adaptive stopping: conditional replay | Forward +1.1 to +2.6%; backward +4.2 to +8.2%. The two directions bracket the measured corpus saving in 5/5 trace pairs | same |
 | Shorter first-round draft is a prefix of the longer one | 384/384 cases | same |

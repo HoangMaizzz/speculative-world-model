@@ -97,9 +97,9 @@ P96,f490948,2026-12-23 00:30,9bf1e50,2026-12-23 08:53,"M6: register P91-P99 befo
 P97,f490948,2026-12-23 00:30,,,"M6: register P91-P99 before running; m5_llama and m5_code suites, replay stages ",
 P98,f490948,2026-12-23 00:30,,,"M6: register P91-P99 before running; m5_llama and m5_code suites, replay stages ",
 P99,f490948,2026-12-23 00:30,,,"M6: register P91-P99 before running; m5_llama and m5_code suites, replay stages ",
-P100,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
-P101,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
-P102,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
-P103,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
-P104,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
-P105,3b0781d,2026-12-23 10:05,,,E3: same source inside Q or offered to P; register P100-P105 before running,
+P100,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
+P101,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
+P102,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
+P103,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
+P104,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
+P105,3b0781d,2026-12-23 10:05,70a5360,2026-12-23 15:34,E3: same source inside Q or offered to P; register P100-P105 before running,E3 results: P100-P105 all hold; post hoc checks of the skip baseline and the hed
