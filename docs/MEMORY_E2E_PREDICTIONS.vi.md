@@ -1297,8 +1297,8 @@ nháp chính cộng tối đa B nút phụ lấy từ truy xuất. Chỉ bật/t
 | P104 | Method hiện tại nhanh hơn baseline mạnh S01: T(S01)/T(M) > 1,00 ở cả hai bộ, và cận dưới CI 95% > 1,00 trên toán | Tỉ số ≤ 1,00 ở một bộ, hoặc cận dưới ≤ 1,00 trên toán |
 | P105 | Output giữ greedy tới near-tie: mỗi arm lệch AR ở ≤ 25% số câu, và mọi chỗ lệch đầu tiên có chênh logit ≤ 0,125 | Vượt một ngưỡng |
 
-**Căn cứ (chỉ từ câu dev).** Trên tóm tắt, một đoạn chép khớp 4–8 token được P nhận trung bình 1,8–2,2 token, một lượt P khoảng 78 ms, nên chép cho
-khoảng 25–28 ms/token so với 41–50 ms/token của vòng có Q: bỏ qua Q có lợi thật ở khoảng 30% số vị trí. Trên toán chỉ khớp dài (≥ 9 token) mới lợi.
+**Căn cứ (chỉ từ câu dev).** Trên tóm tắt, một đoạn chép khớp 3–8 token với prompt hoặc output trước đó được P nhận trung bình 1,7–2,2 token, một lượt P
+khoảng 78 ms, nên chép cho khoảng 24–29 ms/token so với 41–50 ms/token của cả arm có Q: bỏ qua Q có thể có lợi ở khoảng 28% số vị trí. Trên toán chỉ khớp dài (≥ 9 token) mới lợi.
 Vì vậy P104 trên tóm tắt là dự đoán ít chắc nhất; nếu hỏng, claim phải thu hẹp thành “đặt trong Q đáng khi Q vẫn chạy”.
 
 **Đọc kết quả.** P100 và P103 đứng: đặt nguồn trong Q có giá trị cộng thêm trên cả baseline P mạnh. P100 đứng, P103 hỏng: giá trị ở Q bị cơ chế bỏ qua
