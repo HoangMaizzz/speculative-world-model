@@ -1,0 +1,92 @@
+{
+ "qwen_math": {
+  "packets": {
+   "base": 17083,
+   "siblings": 14576,
+   "allocation": 12086,
+   "both": 12078
+  },
+  "saved_pct": {
+   "siblings": [
+    14.7,
+    14.1,
+    15.2
+   ],
+   "allocation": [
+    29.3,
+    28.3,
+    30.2
+   ],
+   "both": [
+    29.3,
+    28.3,
+    30.3
+   ]
+  },
+  "right_child_rank_pct": {
+   "1": 56.9,
+   "2-6": 25.0,
+   "not among six": 18.1
+  }
+ },
+ "qwen_code": {
+  "packets": {
+   "base": 15980,
+   "siblings": 14238,
+   "allocation": 12111,
+   "both": 12108
+  },
+  "saved_pct": {
+   "siblings": [
+    10.9,
+    10.4,
+    11.4
+   ],
+   "allocation": [
+    24.2,
+    23.1,
+    25.3
+   ],
+   "both": [
+    24.2,
+    23.1,
+    25.3
+   ]
+  },
+  "right_child_rank_pct": {
+   "1": 64.8,
+   "2-6": 18.6,
+   "not among six": 16.6
+  }
+ },
+ "llama_math": {
+  "packets": {
+   "base": 15557,
+   "siblings": 13655,
+   "allocation": 12262,
+   "both": 12257
+  },
+  "saved_pct": {
+   "siblings": [
+    12.2,
+    11.7,
+    12.8
+   ],
+   "allocation": [
+    21.2,
+    20.1,
+    22.2
+   ],
+   "both": [
+    21.2,
+    20.2,
+    22.3
+   ]
+  },
+  "right_child_rank_pct": {
+   "1": 54.4,
+   "2-6": 23.3,
+   "not among six": 22.2
+  }
+ }
+}
