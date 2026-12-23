@@ -1264,3 +1264,42 @@ so với luôn bật (Qwen toán / code / Llama); biết trước đáp án cũn
 tính trên tỉ lệ quan sát.
 
 Tổng sổ: 80/93 đứng. Còn P97–P99 (GB10).
+
+## E3, cùng một nguồn đặt trong Q hay đưa cho P: P100–P105 (ghi trước khi chạy, 23/12/2026)
+
+**Câu hỏi.** Khi P đã được dùng chính nguồn truy xuất đó, đặt nguồn trong Q có còn đáng không? Ý tưởng từ hai review ngoài 23/12.
+
+**Thiết kế** (`scripts/e3_core.py`, `scripts/e3_placement.py`, chấm bằng `scripts/e3_score.py`, cell `kaggle/cell_e3.py`). Qwen2.5-1.5B → 7B,
+T4×2, FP16, greedy, trần 256 token. Mọi arm nháp bằng cây W32 đủ nguồn nền và luật dừng theo chi phí, không có nút hedge, và gửi P
+nháp chính cộng tối đa B nút phụ lấy từ truy xuất. Chỉ bật/tắt **nguồn đang xét**; kho nền, lịch sử, hậu tố bị loại luôn bật ở cả hai phía.
+
+| Arm | Nguồn đang xét trong Q | Nguồn đang xét ở P | Ghi chú |
+|---|---|---|---|
+| AR | – | – | P một mình |
+| 00 / 10 / 01 / 11 | không / có / không / có | không / không / có / có | |
+| S01 / S11 | không / có | có | được bỏ qua Q: khi đoạn vừa viết khớp một đoạn cũ và token kỳ vọng mỗi ms của việc chép ≥ κ × tốc độ của vòng có Q thì gửi thẳng đoạn chép cho P. Kiểu DraftBridge, tự cài, không phải code của tác giả |
+| M | có | không | method hiện tại `fixed2_stop` (có hai nút hedge) |
+
+- **Hai bộ.** Toán: nguồn đang xét là kho 3.000 output, 100 câu (câu 21–120 của tập Main). Tóm tắt: nguồn đang xét là index của prompt,
+  60 câu Spec-Bench. Đây là can thiệp mới trên các câu đã dùng ở thí nghiệm trước, không phải tập câu mới.
+- **Chọn tham số trên 20 câu dev riêng mỗi bộ**, theo ms/token thấp nhất và nghiêng về phía baseline: B ∈ {4, 8, 16} chọn trên arm 01, κ ∈ {0,7; 1; 1,4}
+  chọn trên arm S01; mọi arm khác dùng cùng B và κ. B = 0 chỉ chạy trên dev để báo cáo.
+- Kho đóng băng, không học output câu trước. Luật dừng và thống kê chép của mỗi arm giữ qua câu, đặt lại trước tập đánh giá. Thứ tự arm Williams.
+- Tỉ số là ms/token (tổng thời gian chia tổng token, gồm prefill). Bootstrap ghép cặp theo câu, 10.000 lần; hai phép chính (P100, P103) dùng CI 97,5%
+  mỗi bộ vì có hai bộ, còn lại 95%.
+
+| # | Dự đoán (cả hai bộ, trừ khi ghi khác) | Hỏng nếu |
+|---|---|---|
+| P100 | **Chính.** Khi P đã có nguồn, thêm nguồn vào Q vẫn nhanh hơn: T(01)/T(11) ≥ 1,03 và cận dưới CI 97,5% > 1,00 | Một bộ < 1,03 hoặc cận dưới ≤ 1,00 |
+| P101 | Phần lợi ở Q giữ được ít nhất một nửa khi P có nguồn: T(01)/T(11) − 1 ≥ 0,5 × (T(00)/T(10) − 1) | Dưới một nửa ở một bộ |
+| P102 | Đặt nguồn trong Q lợi hơn đưa cho P: T(01)/T(10) có cận dưới CI 95% > 1,00 | Cận dưới ≤ 1,00 ở một bộ |
+| P103 | **Chính.** Kể cả khi được bỏ qua Q, nguồn trong Q vẫn đáng: T(S01)/T(S11) ≥ 1,03 và cận dưới CI 97,5% > 1,00 | Một bộ < 1,03 hoặc cận dưới ≤ 1,00 |
+| P104 | Method hiện tại nhanh hơn baseline mạnh S01: T(S01)/T(M) > 1,00 ở cả hai bộ, và cận dưới CI 95% > 1,00 trên toán | Tỉ số ≤ 1,00 ở một bộ, hoặc cận dưới ≤ 1,00 trên toán |
+| P105 | Output giữ greedy tới near-tie: mỗi arm lệch AR ở ≤ 25% số câu, và mọi chỗ lệch đầu tiên có chênh logit ≤ 0,125 | Vượt một ngưỡng |
+
+**Căn cứ (chỉ từ câu dev).** Trên tóm tắt, một đoạn chép khớp 4–8 token được P nhận trung bình 1,8–2,2 token, một lượt P khoảng 78 ms, nên chép cho
+khoảng 25–28 ms/token so với 41–50 ms/token của vòng có Q: bỏ qua Q có lợi thật ở khoảng 30% số vị trí. Trên toán chỉ khớp dài (≥ 9 token) mới lợi.
+Vì vậy P104 trên tóm tắt là dự đoán ít chắc nhất; nếu hỏng, claim phải thu hẹp thành “đặt trong Q đáng khi Q vẫn chạy”.
+
+**Đọc kết quả.** P100 và P103 đứng: đặt nguồn trong Q có giá trị cộng thêm trên cả baseline P mạnh. P100 đứng, P103 hỏng: giá trị ở Q bị cơ chế bỏ qua
+Q thay thế. P100 hỏng: nêu thành giới hạn chính của bài. T(11)/T(S11) và T(S01)/T(11) báo kèm, không đặt ngưỡng.
