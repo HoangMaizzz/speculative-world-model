@@ -1,0 +1,4 @@
+viol gsm8k:479 corpus 1 suffix 0 None W 8 i 1 float 5 4 exact 5 5
+viol math500:256 corpus 0 suffix 0 None W 8 i 10 float 15 14 exact 15 15
+viol math500:256 corpus 0 suffix 1 None W 8 i 10 float 15 14 exact 15 15
+pairs 1249578 float violations 3 exact violations 0
