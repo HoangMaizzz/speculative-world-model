@@ -1230,3 +1230,33 @@ lại trên dữ liệu M5 Qwen cho đúng các số đã báo ở P87–P90).
 Ghi chú. P97 là phép kiểm trực tiếp cho lời giải của P43: luật thích nghi đổi chỗ dừng theo phần cứng, luật chi phí cố định
 thì không; phần còn lại của khác biệt giữa hai GPU chỉ là near-tie số học (các arm không dùng thời gian lệch ≤ 0,6% ở P43).
 P99 nới hơn P96 vì giá trị tiên nghiệm được đặt trên T4 và chưa từng gặp chi phí của GB10.
+
+### Kết quả P91–P96 (23/12/2026, Kaggle T4×2, code `1d547d6`, `experiments/m6/`)
+
+Nhóm M6 chạy xong cả năm stage, mỗi suite 200/200 câu. Chấm bằng `scripts/m5_score.py` như đã đăng ký.
+
+| | Qwen code | Llama toán | Qwen toán (replay lại M5) | |
+|---|---|---|---|---|
+| P91: replay `self`, khớp đúng số lượt (không kho / có kho) | 200 / 200 | 200 / 200 | 200 / 200 | đứng |
+| P92: `same_trees`, giống từng bản nháp, nhánh, số gói Q | 200 / 200 | 200 / 200 | 200 / 200 | đứng |
+| P93: replay `target`, sai tổng lượt Q | −0,01% / +0,31% | −0,79% / −0,51% | −0,11% / −0,31% | đứng |
+| P93: sai tổng lượt P | +0,13% / +0,47% | −0,76% / −0,27% | +0,09% / +0,16% | |
+| P93: r thật; r từ replay | 10,65%; 10,37% | 7,52%; 7,41% | 10,31%; 10,50% | |
+| P94: đoán đúng chiều từng câu (baseline) | 187/200 = 93,5% (164) | **176/200 = 88,0%** (162) | 192 (177), hậu nghiệm | **hỏng ở Llama** |
+| P95: arm thích nghi khớp đúng số lượt | 0 / 0 | 0 / 0 | 0 / 0 | đứng |
+| P96: tốc độ chi phí cố định / thích nghi, không kho | 0,989 [0,984; 0,993] | 0,994 [0,987; 1,001] | 0,995 | đứng |
+| P96: như trên, có kho | 0,986 [0,981; 0,992] | 0,999 [0,994; 1,005] | 0,988 | |
+| P96: lợi bộ nhớ của fixed2_fcost | 1,076× [1,064; 1,087] | 1,053× [1,044; 1,063] | 1,076× | |
+
+Kết quả: P91, P92, P93, P95, P96 đứng; P94 hỏng (Llama dưới ngưỡng 90%, code qua). Cột Qwen toán của P91, P93, P95, P96 chỉ để
+đối chiếu, đã chấm ở M5.
+
+**Vì sao P94 hỏng (hậu nghiệm, `experiments/m6/direction_posthoc.json`).** 14/24 câu đoán sai trên Llama có thay đổi thật chỉ 0 hoặc
+1 lượt Q; số còn lại sai tới 15 lượt. Replay `self` khớp tuyệt đối, nên mọi sai số của replay `target` đến từ khác biệt văn bản: trên
+Llama chỉ 164/200 câu có cả hai arm trùng output target (Qwen 176, code 180). Ngay ở 164 câu này tỉ lệ đúng là 147/164 = 89,6%,
+vì trạng thái học qua câu (bộ nhớ, luật dừng) đã lệch từ các câu trước. Vẫn hơn baseline (McNemar p = 0,016; code p = 0,0001).
+
+**Đoán từng câu không có giá trị sử dụng đáng kể (hậu nghiệm).** Bật/tắt kho theo dự đoán replay chỉ bớt 0,27% / 0,51% / 0,12% lượt Q
+so với luôn bật (Qwen toán / code / Llama); biết trước đáp án cũng chỉ bớt 0,34% / 0,59% / 0,60%. Luôn bật kho là đủ.
+
+Tổng sổ: 80/93 đứng. Còn P97–P99 (GB10).
