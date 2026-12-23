@@ -1303,3 +1303,35 @@ Vì vậy P104 trên tóm tắt là dự đoán ít chắc nhất; nếu hỏng,
 
 **Đọc kết quả.** P100 và P103 đứng: đặt nguồn trong Q có giá trị cộng thêm trên cả baseline P mạnh. P100 đứng, P103 hỏng: giá trị ở Q bị cơ chế bỏ qua
 Q thay thế. P100 hỏng: nêu thành giới hạn chính của bài. T(11)/T(S11) và T(S01)/T(11) báo kèm, không đặt ngưỡng.
+
+### Kết quả E3 (Kaggle T4×2, code `20eb4f8`, chấm 23/12/2026)
+
+Phiên chạy trọn: 100/100 câu toán, 60/60 câu tóm tắt. Chọn trên dev: B = 8 ở cả hai bộ; κ = 1,4 (toán) và 0,7 (tóm tắt), hai đầu mút của lưới
+nhưng ba giá trị chỉ chênh nhau ≤ 1,2%.
+
+| ms/token | AR | 00 | 10 | 01 | 11 | S01 | S11 | M |
+|---|---|---|---|---|---|---|---|---|
+| Toán | 62,44 | 23,79 | 21,26 | 23,02 | 20,83 | 22,85 | 20,76 | 20,73 |
+| Tóm tắt | 66,98 | 53,39 | 44,48 | 49,74 | 43,39 | 48,91 | 43,10 | 37,60 |
+
+| Dự đoán | Toán | Tóm tắt | Kết luận |
+|---|---|---|---|
+| P100: T(01)/T(11), CI 97,5% | 1,105 [1,086; 1,125] | 1,146 [1,123; 1,173] | đứng |
+| P101: phần lợi ở Q còn giữ khi P có nguồn (ngưỡng 50%) | 88% | 73% | đứng |
+| P102: T(01)/T(10), CI 95% | 1,083 [1,069; 1,098] | 1,118 [1,098; 1,141] | đứng |
+| P103: T(S01)/T(S11), CI 97,5% | 1,100 [1,083; 1,118] | 1,135 [1,116; 1,155] | đứng |
+| P104: T(S01)/T(M), CI 95% | 1,102 [1,086; 1,120] | 1,301 [1,281; 1,322] | đứng |
+| P105: arm lệch AR nhiều nhất; chênh logit lớn nhất | 11/100; 0,031 | 12/60; 0,031 | đứng |
+
+**Kiểm hậu nghiệm** (`scripts/e3_posthoc.py`, `experiments/e3/e3_posthoc.json`).
+- *Baseline bỏ qua Q có yếu không?* S01 chỉ lấy 2,0% (toán) và 6,5% (tóm tắt) số token từ vòng bỏ qua Q. Ước lượng trên log: hạ ngưỡng để bỏ qua nhiều hơn làm
+  chậm đi trên toán (−0,9% tới −17%) và không đổi trên tóm tắt (≤ 0,1%). Biết trước P nhận bao nhiêu token cũng chỉ thêm 0,2% trên tóm tắt, vì ở
+  đầu vòng chỉ 9% số vòng có gì để chép; trên toán thêm tối đa 10%, bằng cỡ lợi của việc đặt nguồn trong Q nhưng không luật nào đạt được.
+- *P104 lẫn hai nút hedge.* M có hedge, các arm khác không. Trên tóm tắt 1,301 = 1,127 (S01/11, vị trí đặt nguồn) × 1,154 (11/M, phần còn lại, chủ yếu là
+  hedge). Không dùng 1,30× làm lợi của vị trí đặt bộ nhớ. Trên toán 11/M = 1,005 [0,993; 1,018].
+- Trên các câu mà mọi arm cùng output với AR (86 câu toán, 37 câu tóm tắt): T(01)/T(11) = 1,113 và 1,157.
+- 11 nhanh hơn 01 ở 93/100 và 60/60 câu.
+
+**Giới hạn.** Một cặp model, một loại máy, các câu đã dùng trước đó; S01 là bản tự cài kiểu DraftBridge; chưa có arm S01 kèm hedge.
+
+Tổng sổ: 86/99 đứng. Còn P97–P99 (GB10).
