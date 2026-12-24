@@ -66,6 +66,26 @@
      "per_100_tokens": 45.77,
      "nodes_per_call": 56.9
     },
+    "fixed64_store.25": {
+     "calls": 20354,
+     "per_100_tokens": 42.53,
+     "nodes_per_call": 54.6
+    },
+    "bucket64": {
+     "calls": 20322,
+     "per_100_tokens": 42.46,
+     "nodes_per_call": 54.6
+    },
+    "bucket64_drafts": {
+     "calls": 20072,
+     "per_100_tokens": 41.94,
+     "nodes_per_call": 55.0
+    },
+    "bucket32_drafts": {
+     "calls": 21491,
+     "per_100_tokens": 44.9,
+     "nodes_per_call": 28.4
+    },
     "fixed64_tuned": {
      "calls": 20155,
      "per_100_tokens": 42.11,
@@ -97,6 +117,46 @@
      5.03,
      4.47,
      5.58
+    ],
+    "recall64 vs fixed64_store.25": [
+     5.96,
+     5.43,
+     6.49
+    ],
+    "recall64 vs bucket64_drafts": [
+     4.64,
+     4.08,
+     5.19
+    ],
+    "recall64 vs bucket64": [
+     5.81,
+     5.29,
+     6.33
+    ],
+    "bucket64_drafts vs fixed64": [
+     5.02,
+     4.6,
+     5.44
+    ],
+    "bucket64_drafts vs bucket64": [
+     1.23,
+     0.94,
+     1.52
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     0.41,
+     -0.07,
+     0.88
+    ],
+    "bucket32_drafts vs fixed32": [
+     5.08,
+     4.62,
+     5.54
+    ],
+    "bucket32_drafts vs bucket32": [
+     1.51,
+     1.2,
+     1.82
     ],
     "recall64 vs recall64_nolearn": [
      12.62,
@@ -177,6 +237,26 @@
      "per_100_tokens": 33.9,
      "nodes_per_call": 60.0
     },
+    "fixed64_store.25": {
+     "calls": 14778,
+     "per_100_tokens": 30.85,
+     "nodes_per_call": 58.6
+    },
+    "bucket64": {
+     "calls": 14835,
+     "per_100_tokens": 30.97,
+     "nodes_per_call": 58.8
+    },
+    "bucket64_drafts": {
+     "calls": 14742,
+     "per_100_tokens": 30.78,
+     "nodes_per_call": 58.9
+    },
+    "bucket32_drafts": {
+     "calls": 15790,
+     "per_100_tokens": 32.96,
+     "nodes_per_call": 29.9
+    },
     "fixed64_tuned": {
      "calls": 14684,
      "per_100_tokens": 30.65,
@@ -208,6 +288,46 @@
      3.36,
      2.69,
      4.0
+    ],
+    "recall64 vs fixed64_store.25": [
+     3.98,
+     3.34,
+     4.61
+    ],
+    "recall64 vs bucket64_drafts": [
+     3.74,
+     3.08,
+     4.37
+    ],
+    "recall64 vs bucket64": [
+     4.35,
+     3.68,
+     4.97
+    ],
+    "bucket64_drafts vs fixed64": [
+     3.2,
+     2.71,
+     3.69
+    ],
+    "bucket64_drafts vs bucket64": [
+     0.63,
+     0.26,
+     1.0
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     -0.39,
+     -0.93,
+     0.16
+    ],
+    "bucket32_drafts vs fixed32": [
+     2.47,
+     1.98,
+     2.95
+    ],
+    "bucket32_drafts vs bucket32": [
+     0.92,
+     0.56,
+     1.26
     ],
     "recall64 vs recall64_nolearn": [
      12.62,
@@ -288,6 +408,26 @@
      "per_100_tokens": 47.8,
      "nodes_per_call": 56.8
     },
+    "fixed64_store.25": {
+     "calls": 22294,
+     "per_100_tokens": 45.57,
+     "nodes_per_call": 54.4
+    },
+    "bucket64": {
+     "calls": 22079,
+     "per_100_tokens": 45.13,
+     "nodes_per_call": 54.5
+    },
+    "bucket64_drafts": {
+     "calls": 21466,
+     "per_100_tokens": 43.88,
+     "nodes_per_call": 55.0
+    },
+    "bucket32_drafts": {
+     "calls": 22902,
+     "per_100_tokens": 46.81,
+     "nodes_per_call": 28.3
+    },
     "fixed64_tuned": {
      "calls": 22117,
      "per_100_tokens": 45.21,
@@ -319,6 +459,46 @@
      8.49,
      7.7,
      9.4
+    ],
+    "recall64 vs fixed64_store.25": [
+     9.21,
+     8.46,
+     10.07
+    ],
+    "recall64 vs bucket64_drafts": [
+     5.71,
+     5.1,
+     6.31
+    ],
+    "recall64 vs bucket64": [
+     8.33,
+     7.58,
+     9.19
+    ],
+    "bucket64_drafts vs fixed64": [
+     6.96,
+     6.36,
+     7.64
+    ],
+    "bucket64_drafts vs bucket64": [
+     2.78,
+     2.23,
+     3.42
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     2.94,
+     2.31,
+     3.68
+    ],
+    "bucket32_drafts vs fixed32": [
+     7.29,
+     6.73,
+     7.91
+    ],
+    "bucket32_drafts vs bucket32": [
+     3.1,
+     2.56,
+     3.7
     ],
     "recall64 vs recall64_nolearn": [
      13.45,
@@ -399,6 +579,26 @@
      "per_100_tokens": 30.25,
      "nodes_per_call": 61.0
     },
+    "fixed64_store.25": {
+     "calls": 13740,
+     "per_100_tokens": 28.09,
+     "nodes_per_call": 60.1
+    },
+    "bucket64": {
+     "calls": 13806,
+     "per_100_tokens": 28.22,
+     "nodes_per_call": 60.2
+    },
+    "bucket64_drafts": {
+     "calls": 13519,
+     "per_100_tokens": 27.64,
+     "nodes_per_call": 60.4
+    },
+    "bucket32_drafts": {
+     "calls": 14469,
+     "per_100_tokens": 29.58,
+     "nodes_per_call": 30.6
+    },
     "fixed64_tuned": {
      "calls": 13742,
      "per_100_tokens": 28.09,
@@ -430,6 +630,46 @@
      6.58,
      5.85,
      7.31
+    ],
+    "recall64 vs fixed64_store.25": [
+     6.56,
+     5.8,
+     7.35
+    ],
+    "recall64 vs bucket64_drafts": [
+     5.04,
+     4.35,
+     5.73
+    ],
+    "recall64 vs bucket64": [
+     7.01,
+     6.33,
+     7.7
+    ],
+    "bucket64_drafts vs fixed64": [
+     4.34,
+     3.74,
+     4.97
+    ],
+    "bucket64_drafts vs bucket64": [
+     2.08,
+     1.64,
+     2.52
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     1.62,
+     1.07,
+     2.19
+    ],
+    "bucket32_drafts vs fixed32": [
+     2.79,
+     2.14,
+     3.46
+    ],
+    "bucket32_drafts vs bucket32": [
+     2.13,
+     1.63,
+     2.64
     ],
     "recall64 vs recall64_nolearn": [
      13.24,
@@ -510,6 +750,26 @@
      "per_100_tokens": 61.4,
      "nodes_per_call": 56.9
     },
+    "fixed64_store.25": {
+     "calls": 22601,
+     "per_100_tokens": 57.4,
+     "nodes_per_call": 54.2
+    },
+    "bucket64": {
+     "calls": 22505,
+     "per_100_tokens": 57.15,
+     "nodes_per_call": 54.2
+    },
+    "bucket64_drafts": {
+     "calls": 22092,
+     "per_100_tokens": 56.11,
+     "nodes_per_call": 54.7
+    },
+    "bucket32_drafts": {
+     "calls": 23514,
+     "per_100_tokens": 59.72,
+     "nodes_per_call": 28.3
+    },
     "fixed64_tuned": {
      "calls": 22238,
      "per_100_tokens": 56.48,
@@ -541,6 +801,46 @@
      6.15,
      5.63,
      6.67
+    ],
+    "recall64 vs fixed64_store.25": [
+     7.66,
+     7.14,
+     8.18
+    ],
+    "recall64 vs bucket64_drafts": [
+     5.53,
+     5.01,
+     6.06
+    ],
+    "recall64 vs bucket64": [
+     7.27,
+     6.72,
+     7.79
+    ],
+    "bucket64_drafts vs fixed64": [
+     6.02,
+     5.51,
+     6.53
+    ],
+    "bucket64_drafts vs bucket64": [
+     1.84,
+     1.5,
+     2.18
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     0.66,
+     0.18,
+     1.12
+    ],
+    "bucket32_drafts vs fixed32": [
+     6.03,
+     5.58,
+     6.49
+    ],
+    "bucket32_drafts vs bucket32": [
+     1.73,
+     1.39,
+     2.08
     ],
     "recall64 vs recall64_nolearn": [
      13.67,
@@ -621,6 +921,26 @@
      "per_100_tokens": 39.97,
      "nodes_per_call": 61.0
     },
+    "fixed64_store.25": {
+     "calls": 14501,
+     "per_100_tokens": 36.79,
+     "nodes_per_call": 59.9
+    },
+    "bucket64": {
+     "calls": 14651,
+     "per_100_tokens": 37.17,
+     "nodes_per_call": 59.9
+    },
+    "bucket64_drafts": {
+     "calls": 14524,
+     "per_100_tokens": 36.84,
+     "nodes_per_call": 60.1
+    },
+    "bucket32_drafts": {
+     "calls": 15363,
+     "per_100_tokens": 38.97,
+     "nodes_per_call": 30.4
+    },
     "fixed64_tuned": {
      "calls": 14398,
      "per_100_tokens": 36.52,
@@ -652,6 +972,46 @@
      4.91,
      4.23,
      5.58
+    ],
+    "recall64 vs fixed64_store.25": [
+     5.59,
+     4.94,
+     6.24
+    ],
+    "recall64 vs bucket64_drafts": [
+     5.74,
+     5.04,
+     6.41
+    ],
+    "recall64 vs bucket64": [
+     6.55,
+     5.9,
+     7.21
+    ],
+    "bucket64_drafts vs fixed64": [
+     2.74,
+     2.22,
+     3.27
+    ],
+    "bucket64_drafts vs bucket64": [
+     0.87,
+     0.5,
+     1.25
+    ],
+    "bucket64_drafts vs fixed64_tuned": [
+     -0.88,
+     -1.4,
+     -0.35
+    ],
+    "bucket32_drafts vs fixed32": [
+     1.61,
+     1.1,
+     2.15
+    ],
+    "bucket32_drafts vs bucket32": [
+     0.98,
+     0.61,
+     1.36
     ],
     "recall64 vs recall64_nolearn": [
      13.11,
@@ -705,51 +1065,57 @@
   "math": {
    "recall64 vs fixed32": 1.062,
    "recall64 vs fixed64": 1.041,
+   "recall64 vs fixed64_store.25": 1.023,
    "recall64 vs fixed64_tuned": 1.019,
+   "recall64 vs bucket64_drafts": 1.022,
    "recall64 vs recall64_nolearn": 1.08,
    "recall32 vs fixed32": 1.029
   },
   "code": {
    "recall64 vs fixed32": 1.064,
    "recall64 vs fixed64": 1.05,
+   "recall64 vs fixed64_store.25": 1.035,
    "recall64 vs fixed64_tuned": 1.035,
+   "recall64 vs bucket64_drafts": 1.026,
    "recall64 vs recall64_nolearn": 1.076,
    "recall32 vs fixed32": 1.04
   },
   "llama": {
    "recall64 vs fixed32": 1.048,
    "recall64 vs fixed64": 1.04,
+   "recall64 vs fixed64_store.25": 1.026,
    "recall64 vs fixed64_tuned": 1.023,
+   "recall64 vs bucket64_drafts": 1.027,
    "recall64 vs recall64_nolearn": 1.066,
    "recall32 vs fixed32": 1.024
   }
  },
  "cost_cpp_ms": {
   "fixed32": {
-   "build_ms_per_call": 0.0213,
+   "build_ms_per_call": 0.0191,
+   "learn_ms_per_call": 0.0,
+   "memory_update_ms_per_token": 0.0004
+  },
+  "fixed64": {
+   "build_ms_per_call": 0.0364,
    "learn_ms_per_call": 0.0,
    "memory_update_ms_per_token": 0.0005
   },
-  "fixed64": {
-   "build_ms_per_call": 0.0409,
-   "learn_ms_per_call": 0.0,
-   "memory_update_ms_per_token": 0.0006
-  },
   "recall32": {
-   "build_ms_per_call": 0.0752,
-   "learn_ms_per_call": 0.0074,
-   "memory_update_ms_per_token": 0.0023
+   "build_ms_per_call": 0.0546,
+   "learn_ms_per_call": 0.0052,
+   "memory_update_ms_per_token": 0.0016
   },
   "recall64": {
-   "build_ms_per_call": 0.1307,
-   "learn_ms_per_call": 0.0072,
-   "memory_update_ms_per_token": 0.0021
+   "build_ms_per_call": 0.1075,
+   "learn_ms_per_call": 0.0061,
+   "memory_update_ms_per_token": 0.0017
   }
  },
  "gate": {
   "vs_fixed32": 15.45,
   "vs_fixed64": 9.42,
-  "extra_ms_per_call": 0.097,
+  "extra_ms_per_call": 0.077,
   "passed": true
  },
  "test2": {
