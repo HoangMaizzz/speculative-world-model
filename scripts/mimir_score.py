@@ -53,7 +53,8 @@ def interval(value, w):
 
 
 def table(rows, target_tokens):
-    arms, out = list(rows[0]["runs"]), {}
+    from mimir_engine import NOISE, SPEED
+    arms, out = [a for a in (TARGET, *SPEED, *NOISE) if a in rows[0]["runs"]], {}
     for arm in arms:
         x = {f: column(rows, arm, f).sum() for f in (*FIELDS, "tokens")}
         calls = max(x["draft_forwards"], 1)
