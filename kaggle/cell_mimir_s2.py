@@ -11,7 +11,7 @@ import tempfile
 RESUME = None  # Phiên trước hết giờ: gắn output của phiên đó làm input rồi điền thư mục của nó ở đây, ví dụ "/kaggle/input/ten-output".
 HOURS = 11.3
 URL = "https://github.com/HoangMaizzz/speculative-world-model.git"
-REF = "432a1e0a8487abf306fabd16d47fe6bb01ae696c"
+REF = "3dfdc40025fad6a535e613fa8181e9f5c6b34df8"
 
 if RESUME and not Path(RESUME).is_dir():
     raise FileNotFoundError(RESUME)
