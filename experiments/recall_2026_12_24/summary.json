@@ -1,0 +1,1074 @@
+{
+ "check_against_gpu": {
+  "v_math": [
+   22640,
+   22640,
+   200
+  ],
+  "v_math_nostore": [
+   25819,
+   25819,
+   200
+  ],
+  "v_llama": [
+   25023,
+   25023,
+   200
+  ],
+  "v_spec": [
+   68977,
+   68977,
+   240
+  ]
+ },
+ "dev": {
+  "calls_by_store_weight": {
+   "0.02": 11087,
+   "0.05": 10968,
+   "0.1": 10966,
+   "0.25": 11073,
+   "0.5": 11297,
+   "0.75": 11483
+  },
+  "chosen_from_registered_grid": 0.1,
+  "recall64": 10447
+ },
+ "test1": {
+  "math": {
+   "arms": {
+    "fixed32": {
+     "calls": 22640,
+     "per_100_tokens": 47.3,
+     "nodes_per_call": 28.2
+    },
+    "fixed64": {
+     "calls": 21132,
+     "per_100_tokens": 44.15,
+     "nodes_per_call": 54.6
+    },
+    "bucket32": {
+     "calls": 21820,
+     "per_100_tokens": 45.59,
+     "nodes_per_call": 28.1
+    },
+    "recall32": {
+     "calls": 20806,
+     "per_100_tokens": 43.47,
+     "nodes_per_call": 28.9
+    },
+    "recall64": {
+     "calls": 19141,
+     "per_100_tokens": 39.99,
+     "nodes_per_call": 56.9
+    },
+    "recall64_nolearn": {
+     "calls": 21905,
+     "per_100_tokens": 45.77,
+     "nodes_per_call": 56.9
+    },
+    "fixed64_tuned": {
+     "calls": 20155,
+     "per_100_tokens": 42.11,
+     "nodes_per_call": 54.7
+    },
+    "recall64_nodrafts": {
+     "calls": 19280,
+     "per_100_tokens": 40.28,
+     "nodes_per_call": 56.2
+    },
+    "recall64_devweights": {
+     "calls": 19162,
+     "per_100_tokens": 40.04,
+     "nodes_per_call": 56.9
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     15.45,
+     14.93,
+     15.99
+    ],
+    "recall64 vs fixed64": [
+     9.42,
+     8.88,
+     9.98
+    ],
+    "recall64 vs fixed64_tuned": [
+     5.03,
+     4.47,
+     5.58
+    ],
+    "recall64 vs recall64_nolearn": [
+     12.62,
+     12.14,
+     13.09
+    ],
+    "recall64 vs recall64_nodrafts": [
+     0.72,
+     0.41,
+     1.03
+    ],
+    "recall64 vs recall64_devweights": [
+     0.11,
+     -0.2,
+     0.42
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     4.93,
+     4.36,
+     5.48
+    ],
+    "recall32 vs fixed32": [
+     8.1,
+     7.57,
+     8.62
+    ],
+    "recall32 vs bucket32": [
+     4.65,
+     4.11,
+     5.18
+    ],
+    "fixed64 vs fixed32": [
+     6.66,
+     6.37,
+     6.95
+    ],
+    "fixed64_tuned vs fixed64": [
+     4.62,
+     4.22,
+     5.04
+    ],
+    "bucket32 vs fixed32": [
+     3.62,
+     3.22,
+     4.03
+    ]
+   }
+  },
+  "math_stop": {
+   "arms": {
+    "fixed32": {
+     "calls": 16190,
+     "per_100_tokens": 33.8,
+     "nodes_per_call": 29.8
+    },
+    "fixed64": {
+     "calls": 15229,
+     "per_100_tokens": 31.79,
+     "nodes_per_call": 58.7
+    },
+    "bucket32": {
+     "calls": 15936,
+     "per_100_tokens": 33.27,
+     "nodes_per_call": 29.8
+    },
+    "recall32": {
+     "calls": 15395,
+     "per_100_tokens": 32.14,
+     "nodes_per_call": 30.2
+    },
+    "recall64": {
+     "calls": 14190,
+     "per_100_tokens": 29.62,
+     "nodes_per_call": 59.9
+    },
+    "recall64_nolearn": {
+     "calls": 16240,
+     "per_100_tokens": 33.9,
+     "nodes_per_call": 60.0
+    },
+    "fixed64_tuned": {
+     "calls": 14684,
+     "per_100_tokens": 30.65,
+     "nodes_per_call": 58.8
+    },
+    "recall64_nodrafts": {
+     "calls": 14247,
+     "per_100_tokens": 29.74,
+     "nodes_per_call": 59.5
+    },
+    "recall64_devweights": {
+     "calls": 14269,
+     "per_100_tokens": 29.79,
+     "nodes_per_call": 59.9
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     12.35,
+     11.71,
+     12.98
+    ],
+    "recall64 vs fixed64": [
+     6.82,
+     6.2,
+     7.44
+    ],
+    "recall64 vs fixed64_tuned": [
+     3.36,
+     2.69,
+     4.0
+    ],
+    "recall64 vs recall64_nolearn": [
+     12.62,
+     12.08,
+     13.17
+    ],
+    "recall64 vs recall64_nodrafts": [
+     0.4,
+     0.03,
+     0.76
+    ],
+    "recall64 vs recall64_devweights": [
+     0.55,
+     0.2,
+     0.91
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     2.83,
+     2.18,
+     3.46
+    ],
+    "recall32 vs fixed32": [
+     4.91,
+     4.24,
+     5.59
+    ],
+    "recall32 vs bucket32": [
+     3.39,
+     2.81,
+     3.98
+    ],
+    "fixed64 vs fixed32": [
+     5.94,
+     5.6,
+     6.27
+    ],
+    "fixed64_tuned vs fixed64": [
+     3.58,
+     3.06,
+     4.11
+    ],
+    "bucket32 vs fixed32": [
+     1.57,
+     1.09,
+     2.04
+    ]
+   }
+  },
+  "code": {
+   "arms": {
+    "fixed32": {
+     "calls": 24704,
+     "per_100_tokens": 50.5,
+     "nodes_per_call": 28.1
+    },
+    "fixed64": {
+     "calls": 23072,
+     "per_100_tokens": 47.16,
+     "nodes_per_call": 54.3
+    },
+    "bucket32": {
+     "calls": 23634,
+     "per_100_tokens": 48.31,
+     "nodes_per_call": 28.1
+    },
+    "recall32": {
+     "calls": 21925,
+     "per_100_tokens": 44.82,
+     "nodes_per_call": 28.9
+    },
+    "recall64": {
+     "calls": 20240,
+     "per_100_tokens": 41.37,
+     "nodes_per_call": 56.8
+    },
+    "recall64_nolearn": {
+     "calls": 23385,
+     "per_100_tokens": 47.8,
+     "nodes_per_call": 56.8
+    },
+    "fixed64_tuned": {
+     "calls": 22117,
+     "per_100_tokens": 45.21,
+     "nodes_per_call": 54.4
+    },
+    "recall64_nodrafts": {
+     "calls": 20803,
+     "per_100_tokens": 42.52,
+     "nodes_per_call": 56.4
+    },
+    "recall64_devweights": {
+     "calls": 20982,
+     "per_100_tokens": 42.89,
+     "nodes_per_call": 56.8
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     18.07,
+     17.3,
+     18.93
+    ],
+    "recall64 vs fixed64": [
+     12.27,
+     11.47,
+     13.17
+    ],
+    "recall64 vs fixed64_tuned": [
+     8.49,
+     7.7,
+     9.4
+    ],
+    "recall64 vs recall64_nolearn": [
+     13.45,
+     12.96,
+     13.96
+    ],
+    "recall64 vs recall64_nodrafts": [
+     2.71,
+     2.13,
+     3.44
+    ],
+    "recall64 vs recall64_devweights": [
+     3.54,
+     3.01,
+     4.1
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     5.13,
+     4.45,
+     5.85
+    ],
+    "recall32 vs fixed32": [
+     11.25,
+     10.45,
+     12.15
+    ],
+    "recall32 vs bucket32": [
+     7.23,
+     6.44,
+     8.14
+    ],
+    "fixed64 vs fixed32": [
+     6.61,
+     6.3,
+     6.91
+    ],
+    "fixed64_tuned vs fixed64": [
+     4.14,
+     3.76,
+     4.52
+    ],
+    "bucket32 vs fixed32": [
+     4.33,
+     3.93,
+     4.74
+    ]
+   }
+  },
+  "code_stop": {
+   "arms": {
+    "fixed32": {
+     "calls": 14885,
+     "per_100_tokens": 30.43,
+     "nodes_per_call": 30.3
+    },
+    "fixed64": {
+     "calls": 14132,
+     "per_100_tokens": 28.89,
+     "nodes_per_call": 59.8
+    },
+    "bucket32": {
+     "calls": 14784,
+     "per_100_tokens": 30.22,
+     "nodes_per_call": 30.5
+    },
+    "recall32": {
+     "calls": 13797,
+     "per_100_tokens": 28.2,
+     "nodes_per_call": 30.8
+    },
+    "recall64": {
+     "calls": 12838,
+     "per_100_tokens": 26.24,
+     "nodes_per_call": 61.3
+    },
+    "recall64_nolearn": {
+     "calls": 14797,
+     "per_100_tokens": 30.25,
+     "nodes_per_call": 61.0
+    },
+    "fixed64_tuned": {
+     "calls": 13742,
+     "per_100_tokens": 28.09,
+     "nodes_per_call": 60.1
+    },
+    "recall64_nodrafts": {
+     "calls": 13137,
+     "per_100_tokens": 26.86,
+     "nodes_per_call": 61.0
+    },
+    "recall64_devweights": {
+     "calls": 13437,
+     "per_100_tokens": 27.47,
+     "nodes_per_call": 60.9
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     13.75,
+     12.88,
+     14.64
+    ],
+    "recall64 vs fixed64": [
+     9.16,
+     8.33,
+     9.99
+    ],
+    "recall64 vs fixed64_tuned": [
+     6.58,
+     5.85,
+     7.31
+    ],
+    "recall64 vs recall64_nolearn": [
+     13.24,
+     12.57,
+     13.9
+    ],
+    "recall64 vs recall64_nodrafts": [
+     2.28,
+     1.83,
+     2.75
+    ],
+    "recall64 vs recall64_devweights": [
+     4.46,
+     3.81,
+     5.12
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     2.22,
+     1.43,
+     3.0
+    ],
+    "recall32 vs fixed32": [
+     7.31,
+     6.38,
+     8.27
+    ],
+    "recall32 vs bucket32": [
+     6.68,
+     5.94,
+     7.45
+    ],
+    "fixed64 vs fixed32": [
+     5.06,
+     4.66,
+     5.47
+    ],
+    "fixed64_tuned vs fixed64": [
+     2.76,
+     2.24,
+     3.27
+    ],
+    "bucket32 vs fixed32": [
+     0.68,
+     0.14,
+     1.21
+    ]
+   }
+  },
+  "llama": {
+   "arms": {
+    "fixed32": {
+     "calls": 25023,
+     "per_100_tokens": 63.55,
+     "nodes_per_call": 28.1
+    },
+    "fixed64": {
+     "calls": 23506,
+     "per_100_tokens": 59.7,
+     "nodes_per_call": 54.3
+    },
+    "bucket32": {
+     "calls": 23928,
+     "per_100_tokens": 60.77,
+     "nodes_per_call": 28.0
+    },
+    "recall32": {
+     "calls": 22699,
+     "per_100_tokens": 57.65,
+     "nodes_per_call": 29.0
+    },
+    "recall64": {
+     "calls": 20870,
+     "per_100_tokens": 53.0,
+     "nodes_per_call": 56.8
+    },
+    "recall64_nolearn": {
+     "calls": 24175,
+     "per_100_tokens": 61.4,
+     "nodes_per_call": 56.9
+    },
+    "fixed64_tuned": {
+     "calls": 22238,
+     "per_100_tokens": 56.48,
+     "nodes_per_call": 54.3
+    },
+    "recall64_nodrafts": {
+     "calls": 21048,
+     "per_100_tokens": 53.45,
+     "nodes_per_call": 56.2
+    },
+    "recall64_devweights": {
+     "calls": 20864,
+     "per_100_tokens": 52.99,
+     "nodes_per_call": 56.8
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     16.6,
+     16.04,
+     17.16
+    ],
+    "recall64 vs fixed64": [
+     11.21,
+     10.67,
+     11.76
+    ],
+    "recall64 vs fixed64_tuned": [
+     6.15,
+     5.63,
+     6.67
+    ],
+    "recall64 vs recall64_nolearn": [
+     13.67,
+     13.18,
+     14.16
+    ],
+    "recall64 vs recall64_nodrafts": [
+     0.85,
+     0.5,
+     1.19
+    ],
+    "recall64 vs recall64_devweights": [
+     -0.03,
+     -0.29,
+     0.24
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     6.18,
+     5.71,
+     6.64
+    ],
+    "recall32 vs fixed32": [
+     9.29,
+     8.73,
+     9.85
+    ],
+    "recall32 vs bucket32": [
+     5.14,
+     4.59,
+     5.68
+    ],
+    "fixed64 vs fixed32": [
+     6.06,
+     5.76,
+     6.37
+    ],
+    "fixed64_tuned vs fixed64": [
+     5.39,
+     5.03,
+     5.77
+    ],
+    "bucket32 vs fixed32": [
+     4.38,
+     3.94,
+     4.8
+    ]
+   }
+  },
+  "llama_stop": {
+   "arms": {
+    "fixed32": {
+     "calls": 15614,
+     "per_100_tokens": 39.61,
+     "nodes_per_call": 30.3
+    },
+    "fixed64": {
+     "calls": 14933,
+     "per_100_tokens": 37.88,
+     "nodes_per_call": 59.9
+    },
+    "bucket32": {
+     "calls": 15515,
+     "per_100_tokens": 39.36,
+     "nodes_per_call": 30.3
+    },
+    "recall32": {
+     "calls": 14824,
+     "per_100_tokens": 37.61,
+     "nodes_per_call": 30.7
+    },
+    "recall64": {
+     "calls": 13691,
+     "per_100_tokens": 34.73,
+     "nodes_per_call": 61.0
+    },
+    "recall64_nolearn": {
+     "calls": 15757,
+     "per_100_tokens": 39.97,
+     "nodes_per_call": 61.0
+    },
+    "fixed64_tuned": {
+     "calls": 14398,
+     "per_100_tokens": 36.52,
+     "nodes_per_call": 59.9
+    },
+    "recall64_nodrafts": {
+     "calls": 13749,
+     "per_100_tokens": 34.88,
+     "nodes_per_call": 60.7
+    },
+    "recall64_devweights": {
+     "calls": 13749,
+     "per_100_tokens": 34.88,
+     "nodes_per_call": 61.0
+    }
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     12.32,
+     11.64,
+     12.98
+    ],
+    "recall64 vs fixed64": [
+     8.32,
+     7.65,
+     9.0
+    ],
+    "recall64 vs fixed64_tuned": [
+     4.91,
+     4.23,
+     5.58
+    ],
+    "recall64 vs recall64_nolearn": [
+     13.11,
+     12.49,
+     13.76
+    ],
+    "recall64 vs recall64_nodrafts": [
+     0.42,
+     0.06,
+     0.8
+    ],
+    "recall64 vs recall64_devweights": [
+     0.42,
+     0.07,
+     0.77
+    ],
+    "recall64_devweights vs fixed64_tuned": [
+     4.51,
+     3.87,
+     5.15
+    ],
+    "recall32 vs fixed32": [
+     5.06,
+     4.43,
+     5.7
+    ],
+    "recall32 vs bucket32": [
+     4.45,
+     3.84,
+     5.08
+    ],
+    "fixed64 vs fixed32": [
+     4.36,
+     4.06,
+     4.66
+    ],
+    "fixed64_tuned vs fixed64": [
+     3.58,
+     3.08,
+     4.09
+    ],
+    "bucket32 vs fixed32": [
+     0.63,
+     0.16,
+     1.13
+    ]
+   }
+  }
+ },
+ "speed_forecast_T4_conditional": {
+  "math": {
+   "recall64 vs fixed32": 1.062,
+   "recall64 vs fixed64": 1.041,
+   "recall64 vs fixed64_tuned": 1.019,
+   "recall64 vs recall64_nolearn": 1.08,
+   "recall32 vs fixed32": 1.029
+  },
+  "code": {
+   "recall64 vs fixed32": 1.064,
+   "recall64 vs fixed64": 1.05,
+   "recall64 vs fixed64_tuned": 1.035,
+   "recall64 vs recall64_nolearn": 1.076,
+   "recall32 vs fixed32": 1.04
+  },
+  "llama": {
+   "recall64 vs fixed32": 1.048,
+   "recall64 vs fixed64": 1.04,
+   "recall64 vs fixed64_tuned": 1.023,
+   "recall64 vs recall64_nolearn": 1.066,
+   "recall32 vs fixed32": 1.024
+  }
+ },
+ "cost_cpp_ms": {
+  "fixed32": {
+   "build_ms_per_call": 0.0213,
+   "learn_ms_per_call": 0.0,
+   "memory_update_ms_per_token": 0.0005
+  },
+  "fixed64": {
+   "build_ms_per_call": 0.0409,
+   "learn_ms_per_call": 0.0,
+   "memory_update_ms_per_token": 0.0006
+  },
+  "recall32": {
+   "build_ms_per_call": 0.0752,
+   "learn_ms_per_call": 0.0074,
+   "memory_update_ms_per_token": 0.0023
+  },
+  "recall64": {
+   "build_ms_per_call": 0.1307,
+   "learn_ms_per_call": 0.0072,
+   "memory_update_ms_per_token": 0.0021
+  }
+ },
+ "gate": {
+  "vs_fixed32": 15.45,
+  "vs_fixed64": 9.42,
+  "extra_ms_per_call": 0.097,
+  "passed": true
+ },
+ "test2": {
+  "fixed_0": {
+   "calls": 22640,
+   "per_100_tokens": 47.3,
+   "increase_pct": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "recall_0": {
+   "calls": 20806,
+   "per_100_tokens": 43.47,
+   "increase_pct": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "bucket_0": {
+   "calls": 21820,
+   "per_100_tokens": 45.59,
+   "increase_pct": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "fixed_1": {
+   "calls": 24651,
+   "per_100_tokens": 51.5,
+   "increase_pct": [
+    8.88,
+    8.42,
+    9.37
+   ]
+  },
+  "recall_1": {
+   "calls": 20840,
+   "per_100_tokens": 43.54,
+   "increase_pct": [
+    0.16,
+    -0.04,
+    0.37
+   ]
+  },
+  "bucket_1": {
+   "calls": 22894,
+   "per_100_tokens": 47.83,
+   "increase_pct": [
+    4.92,
+    4.55,
+    5.3
+   ]
+  },
+  "split_1": {
+   "calls": 23938,
+   "per_100_tokens": 50.01,
+   "increase_pct": [
+    5.73,
+    5.24,
+    6.25
+   ]
+  },
+  "fixed_4": {
+   "calls": 28316,
+   "per_100_tokens": 59.16,
+   "increase_pct": [
+    25.07,
+    24.22,
+    25.94
+   ]
+  },
+  "recall_4": {
+   "calls": 21165,
+   "per_100_tokens": 44.22,
+   "increase_pct": [
+    1.73,
+    1.38,
+    2.08
+   ]
+  },
+  "bucket_4": {
+   "calls": 25179,
+   "per_100_tokens": 52.61,
+   "increase_pct": [
+    15.39,
+    14.75,
+    16.05
+   ]
+  },
+  "split_4": {
+   "calls": 26113,
+   "per_100_tokens": 54.56,
+   "increase_pct": [
+    15.34,
+    14.48,
+    16.22
+   ]
+  }
+ },
+ "test3": {
+  "per_100_tokens_by_block": {
+   "fixed": {
+    "math_first": [
+     45.52,
+     46.74,
+     45.58,
+     46.54
+    ],
+    "code_first": [
+     45.57,
+     44.54,
+     47.52,
+     46.59
+    ]
+   },
+   "frozen": {
+    "math_first": [
+     39.95,
+     51.82,
+     40.09,
+     48.94
+    ],
+    "code_first": [
+     39.57,
+     47.48,
+     40.97,
+     48.46
+    ]
+   },
+   "continual": {
+    "math_first": [
+     39.95,
+     40.76,
+     40.16,
+     40.31
+    ],
+    "code_first": [
+     39.57,
+     39.41,
+     40.97,
+     41.3
+    ]
+   },
+   "nolearn": {
+    "math_first": [
+     48.75,
+     49.41,
+     49.24,
+     48.98
+    ],
+    "code_first": [
+     48.22,
+     47.84,
+     49.81,
+     50.41
+    ]
+   }
+  },
+  "first_10_after_switch": {
+   "fixed": [
+    45.24,
+    47.0,
+    44.63
+   ],
+   "frozen": [
+    51.87,
+    40.97,
+    47.07
+   ],
+   "continual": [
+    41.05,
+    42.52,
+    40.18
+   ],
+   "nolearn": [
+    48.03,
+    50.31,
+    47.58
+   ]
+  },
+  "saved_blocks_2_4_pct": {
+   "continual vs frozen": [
+    12.55,
+    11.84,
+    13.33
+   ],
+   "continual vs fixed": [
+    12.47,
+    11.8,
+    13.18
+   ],
+   "continual vs nolearn": [
+    17.85,
+    17.37,
+    18.32
+   ],
+   "frozen vs fixed": [
+    -0.09,
+    -1.1,
+    0.83
+   ],
+   "frozen vs nolearn": [
+    6.05,
+    5.08,
+    6.94
+   ]
+  },
+  "continual_vs_frozen_by_order": [
+   12.84,
+   13.05,
+   12.43,
+   11.47,
+   14.81,
+   10.22,
+   13.44,
+   9.0,
+   16.22,
+   11.63
+  ],
+  "orders_same_sign": 10
+ },
+ "test5": {
+  "mt": {
+   "per_100_tokens": {
+    "fixed32": 139.17,
+    "fixed64": 135.29,
+    "fixed64_tuned": 133.57,
+    "recall32": 125.33,
+    "recall64": 120.0,
+    "recall64_nolearn": 131.25
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     13.77,
+     13.06,
+     14.46
+    ],
+    "recall64 vs fixed64": [
+     11.3,
+     10.57,
+     12.0
+    ],
+    "recall64 vs fixed64_tuned": [
+     10.16,
+     9.35,
+     10.9
+    ],
+    "recall64 vs recall64_nolearn": [
+     8.57,
+     8.02,
+     9.13
+    ],
+    "recall32 vs fixed32": [
+     9.94,
+     9.3,
+     10.57
+    ],
+    "fixed64 vs fixed32": [
+     2.79,
+     2.52,
+     3.1
+    ],
+    "fixed64_tuned vs fixed64": [
+     1.27,
+     1.04,
+     1.54
+    ]
+   }
+  },
+  "sum": {
+   "per_100_tokens": {
+    "fixed32": 136.96,
+    "fixed64": 131.44,
+    "fixed64_tuned": 128.53,
+    "recall32": 123.93,
+    "recall64": 117.56,
+    "recall64_nolearn": 134.1
+   },
+   "saved_pct": {
+    "recall64 vs fixed32": [
+     14.17,
+     13.56,
+     14.79
+    ],
+    "recall64 vs fixed64": [
+     10.56,
+     9.92,
+     11.2
+    ],
+    "recall64 vs fixed64_tuned": [
+     8.53,
+     7.85,
+     9.23
+    ],
+    "recall64 vs recall64_nolearn": [
+     12.34,
+     11.86,
+     12.83
+    ],
+    "recall32 vs fixed32": [
+     9.52,
+     8.88,
+     10.18
+    ],
+    "fixed64 vs fixed32": [
+     4.03,
+     3.79,
+     4.28
+    ],
+    "fixed64_tuned vs fixed64": [
+     2.22,
+     1.93,
+     2.5
+    ]
+   }
+  }
+ }
+}

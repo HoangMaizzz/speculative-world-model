@@ -8,7 +8,7 @@
 // usage: recall_replay INPUT.txt OUT_PREFIX key=value ...
 //   policy=fixed|bucket|recall width=32 order=FILE(prompt ids) prior=0.75[,0.75...](one per store) noise=K noise_prior=x
 //   seed=1 lr=0.2 freeze=N(learn on the first N prompts only) drafts=1|0 (source of all old drafts) outto=all|first|none
-//   vocab=151936 calls=1|0 weights=1|0
+//   vocab=151936 calls=1|0 weights=1|0 init=WEIGHTS.csv
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -262,7 +262,8 @@ struct Recall : Policy {
             top = max(top, r.p[a]); where[r.tok[a]] = -1;
         }
         double sum = r.none = exp(z - top); for (double& x : r.p) sum += x = exp(x - top);
-        for (double& x : r.p) x /= sum; r.none /= sum;
+        for (double& x : r.p) x /= sum;
+        r.none /= sum;
     }
     void build(const Seq& ctx, const vector<Source>& src, int depth, Result& r) override {
         r.nodes.clear(); r.mass = 0; priority_queue<Path, vector<Path>, Later> heap; buf = ctx; size_t base = buf.size(); static Node n;
@@ -303,7 +304,7 @@ static Seq read_seq(istream& in) { int n; in >> n; Seq s(n); for (int& x : s) in
 
 int main(int argc, char** argv) {
     map<string, string> o = {{"policy", "fixed"}, {"width", "32"}, {"order", ""}, {"prior", "0.75"}, {"noise", "0"}, {"noise_prior", "0.75"}, {"seed", "1"},
-        {"lr", "0.2"}, {"freeze", "-1"}, {"drafts", "1"}, {"outto", "all"}, {"vocab", "151936"}, {"calls", "0"}, {"weights", "0"}, {"store", "1"}};
+        {"lr", "0.2"}, {"freeze", "-1"}, {"drafts", "1"}, {"outto", "all"}, {"vocab", "151936"}, {"calls", "0"}, {"weights", "0"}, {"store", "1"}, {"init", ""}};
     for (int i = 3; i < argc; i++) { string a = argv[i]; size_t e = a.find('='); if (e == string::npos || !o.count(a.substr(0, e))) { fprintf(stderr, "bad option %s\n", argv[i]); return 1; } o[a.substr(0, e)] = a.substr(e + 1); }
     ifstream in(argv[1]); string prefix = argv[2]; int horizon, max_new, stores, np; in >> horizon >> max_new; Seq eos_ids = read_seq(in);
     vector<char> eos(1 << 18, 0); for (int e : eos_ids) eos[e] = 1;
@@ -328,6 +329,10 @@ int main(int argc, char** argv) {
     const int S = 1 + stores + noise + 1 + (with_drafts ? 1 : 0);
     Policy* pol; Recall* rec = nullptr; int width = stoi(o["width"]);
     if (rc) pol = rec = new Recall(width, S, stod(o["lr"]), stoi(o["vocab"])); else if (kind == "bucket") pol = new Bucket(width); else pol = new Fixed(width);
+    if (rec && !o["init"].empty()) {        // start from the last weights of another run (its .weights.csv)
+        ifstream f(o["init"]); string line, last, x; while (getline(f, line)) if (!line.empty()) last = line;
+        stringstream q(last); getline(q, x, ','); for (double& v : rec->w) { if (!getline(q, x, ',')) { fprintf(stderr, "bad init\n"); return 1; } v = stod(x); }
+    }
     FILE* out = fopen((prefix + ".csv").c_str(), "w"); fprintf(out, "prompt,position,tokens,rounds,draft_tokens,calls,logged,rounds_same,nodes,mass,missed,loss,build_ms,learn_ms,update_ms\n");
     FILE* calls = o["calls"] == "1" ? fopen((prefix + ".calls.jsonl").c_str(), "w") : nullptr;
     FILE* wf = rec && o["weights"] == "1" ? fopen((prefix + ".weights.csv").c_str(), "w") : nullptr;
@@ -351,7 +356,8 @@ int main(int argc, char** argv) {
                 while (j + 1 < d.size() && !eos[d[j]]) {
                     int len = j - i + 1; bool in = false;
                     for (auto& q : nd) if (q.len == len && !memcmp(q.tok, d.data() + i, len * sizeof(int))) { in = true; break; }
-                    if (!in) break; j++;
+                    if (!in) break;
+                    j++;
                 }
                 losses.clear(); int m = 0; t = Clock::now(); pol->learn(ctx, src, d.data() + i, j - i + 1, eos, losses, m); pol->learn_ms += ms_since(t);
                 n++; nodes += nd.size(); mass += r.mass; miss += m; for (double x : losses) loss += x;
