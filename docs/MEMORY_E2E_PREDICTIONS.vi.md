@@ -1335,3 +1335,35 @@ nhưng ba giá trị chỉ chênh nhau ≤ 1,2%.
 **Giới hạn.** Một cặp model, một loại máy, các câu đã dùng trước đó; S01 là bản tự cài kiểu DraftBridge; chưa có arm S01 kèm hedge.
 
 Tổng sổ: 86/99 đứng. Còn P97–P99 (GB10).
+
+## MimirDraft, phiên 1: tốc độ và nguồn nhiễu (P106–P110, P115, P116; ghi trước khi chạy, 24/12/2026)
+
+MimirDraft (trước gọi là ReCALL) thay cách chọn cây truy xuất trong mỗi lượt Q: một softmax trên bốn nguồn nhớ (yêu cầu hiện tại; kho + output cũ; phần nháp bị loại;
+mọi bản nháp cũ), khóa 1–8 token, học một bước AdaGrad sau mỗi lượt từ chính token greedy của Q. Phương pháp theo "Kịch bản thí nghiệm MimirDraft" (Quan La, 24/12/2026);
+bản cài ở `scripts/mimir_tree.hpp`, chỗ mô tả chưa rõ ghi ở `experiments/recall_2026_12_24/PROTOCOL.vi.md`. Các ID P111–P114 dành cho phiên sau, ghi vào sổ trước khi chạy phiên đó.
+
+**Thiết lập** (`scripts/mimir_session.py`). Qwen2.5 1.5B → 7B, FP16, greedy, batch 1, tối đa 256 token, 200 câu toán của tập Main (100 MATH-500, 100 GSM8K), Kaggle T4×2, kho 3.016 văn bản.
+
+- **Test 1, 10 arm, có luật dừng và hedge:** target; cố định 32; cố định 64 (trọng số kho 0,75; 0,25; 0,1); bảng đếm 64 kèm nguồn nháp cũ trọng số 0,25; MimirDraft 32; 64;
+  64 không học; 64 học sẵn trên 100 câu dev rồi khóa (`configs/mimir_dev_weights.json`).
+- **Test 2, 8 arm, W32, nháp luôn đủ 16 token, không hedge:** cố định và MimirDraft với 0/1/4 nguồn nhiễu; cố định chia đều 0,75 cho kho và 4 nguồn nhiễu; bảng đếm với 4 nguồn nhiễu.
+- **Mọi arm cây chạy cùng một engine C++**, kể cả trọng số cố định. Nếu để arm cố định chạy bản Python cũ (khoảng 0,45 ms mỗi lượt) thì MimirDraft được cộng khoảng 1% chỉ nhờ ngôn ngữ.
+  Engine này dựng đúng cây của bản Python (`tests/test_mimir.py`) và cho đúng số lượt của replay trên cả 200 câu. Vì vậy ms của arm cố định thấp hơn các phiên cũ một chút.
+- Thứ tự arm Williams. Đo giờ gồm prefill, dựng cây, học, cập nhật bộ nhớ và thêm output vào kho.
+- Tỉ số là ms/token (tổng thời gian chia tổng token); bootstrap ghép cặp theo câu, phân tầng theo bộ dữ liệu, 10.000 lần, CI 95% (`scripts/mimir_score.py`).
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P106 | **Chính.** MimirDraft 64 nhanh hơn cố định 32 (method hiện tại): cận dưới CI 95% > 1,02 | Cận dưới ≤ 1,02 |
+| P107 | **Chính.** MimirDraft 64 nhanh hơn cố định 64: cận dưới CI 95% > 1,00 | Cận dưới ≤ 1,00 |
+| P108 | MimirDraft 64 nhanh hơn bản không học: cận dưới CI 95% > 1,00 | Cận dưới ≤ 1,00 |
+| P109 | Với 4 nguồn nhiễu, cố định tốn thêm ≥ 20% lượt Q mỗi token, MimirDraft tốn thêm ≤ 4% | Một trong hai không đạt |
+| P110 | Mọi chỗ lệch đầu tiên (output so với target ở cả hai test, bản nháp so với cố định 0 nhiễu ở test 2) có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+| P115 | MimirDraft 64 nhanh hơn cố định 64 với trọng số kho 0,25: cận dưới CI 95% > 1,00 | Cận dưới ≤ 1,00 |
+| P116 | MimirDraft 64 nhanh hơn bảng đếm 64 kèm nguồn nháp cũ: cận dưới CI 95% > 1,00 | Cận dưới ≤ 1,00 |
+
+**Dự báo điểm từ replay CPU** (có điều kiện, độ dài nháp lấy từ log cũ): so với cố định 32: 1,06×; cố định 64: 1,04×; cố định 64 (0,25), cố định 64 (0,1) và bảng đếm 64: 1,02×;
+bản không học: 1,08×. Bản học sẵn rồi khóa: ngang nhau (replay chênh 0,1–0,6% số lượt). P115 và P116 là hai dự đoán ít chắc nhất, vì lợi dự báo gần bằng độ rộng CI.
+
+**Đọc kết quả.** P106 hỏng: không đưa MimirDraft vào method. Chỉ P106 đứng: lợi chủ yếu do cây rộng hơn, bàn lại trước phiên 2. P106 và P107 đứng: chạy phiên 2. P116 hỏng: không claim
+MimirDraft nhanh hơn một cách học đơn giản trên một miền; lý do dùng nó khi đó là chịu nguồn nhiễu và đổi miền. P110 hỏng: kiểm code trước khi dùng số liệu.

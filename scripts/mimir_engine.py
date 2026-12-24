@@ -1,0 +1,201 @@
+"""Decoding with a memory engine in C++ (mimir_tree.hpp): the same decode loop for every way to rank the retrieval tree.
+
+All tree arms of a MimirDraft session run through this file, fixed weights included. The production policy is written in
+Python; timing it against a C++ ranker would credit MimirDraft with the language. The C++ fixed arm builds the same
+trees as the Python policy (tests/test_mimir.py; CPU replay equal to the GPU logs on every round).
+
+`run` follows frontier_e2e_core.run: same drafting (draft_round), stop rule, hedge nodes and verification."""
+
+from collections import Counter
+import ctypes as C
+from dataclasses import dataclass, replace
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from time import perf_counter
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+INT, DOUBLE = C.POINTER(C.c_int), C.POINTER(C.c_double)
+
+
+@dataclass(frozen=True)
+class Config:
+    kind: str = "fixed"         # fixed | bucket | mimir
+    width: int = 32
+    store: float = .75          # weight of the store and, unless `noise_weight` is set, of each noise store (fixed, bucket)
+    noise: int = 0              # number of useless stores: same contexts, next token drawn from the same document
+    noise_weight: float = .75
+    drafts: float = 0.          # bucket only: weight of a source holding every old draft (0: no such source)
+    lr: float = .2              # mimir only
+    dev_weights: bool = False   # mimir only: start from the weights learned on the dev prompts
+    routing: str = "fixed2"     # "fixed2": hedge nodes; "fuse": none
+    stop: str = "cost"          # "": every draft runs to the horizon
+
+
+FIXED, BUCKET, MIMIR = Config(), Config("bucket"), Config("mimir")
+SPEED = {"fixed32": FIXED, "fixed64": replace(FIXED, width=64), "fixed64_store.25": replace(FIXED, width=64, store=.25),
+         "fixed64_store.1": replace(FIXED, width=64, store=.1), "bucket64_drafts": replace(BUCKET, width=64, drafts=.25),
+         "mimir32": MIMIR, "mimir64": replace(MIMIR, width=64), "mimir64_nolearn": replace(MIMIR, width=64, lr=0.),
+         "mimir64_devfrozen": replace(MIMIR, width=64, lr=0., dev_weights=True)}
+NOISE = {f"{name}_{k}": replace(cfg, noise=k, routing="fuse", stop="")
+         for name, cfg in (("fixed", FIXED), ("mimir", MIMIR)) for k in (0, 1, 4)}
+NOISE |= {"split_4": replace(FIXED, noise=4, store=.15, noise_weight=.15, routing="fuse", stop=""),
+          "bucket_4": replace(BUCKET, noise=4, routing="fuse", stop="")}
+
+
+def library():
+    """Compile once per machine and source version."""
+    source = b"".join((HERE/n).read_bytes() for n in ("mimir_tree.hpp", "mimir_engine.cpp"))
+    path = Path(tempfile.gettempdir())/f"mimir_{hashlib.sha256(source).hexdigest()[:16]}.so"
+    if not path.is_file():
+        compiler = shutil.which("g++") or shutil.which("clang++")
+        if not compiler:
+            raise RuntimeError("g++ is needed to build the memory engine")
+        partial = path.with_suffix(".tmp")
+        subprocess.run([compiler, "-O3", "-march=native", "-std=c++17", "-shared", "-fPIC", str(HERE/"mimir_engine.cpp"), "-o", str(partial)], check=True)
+        partial.replace(path)
+    lib = C.CDLL(str(path))
+    h = C.c_void_p
+    for name, result, args in (
+            ("me_new", h, [C.c_char_p, C.c_int, DOUBLE, C.c_int, C.c_int, C.c_double, C.c_double, C.c_int, C.c_double, C.c_int, INT, C.c_int, C.c_int]),
+            ("me_free", None, [h]), ("me_add", None, [h, C.c_int, INT, C.c_int]), ("me_add_noise", None, [h, INT, C.c_int]),
+            ("me_start", None, [h, INT, C.c_int]), ("me_build", C.c_int, [h, INT, C.c_int, C.c_int, INT, INT]),
+            ("me_learn", None, [h, INT, C.c_int]), ("me_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]),
+            ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE])):
+        getattr(lib, name).restype, getattr(lib, name).argtypes = result, args
+    return lib
+
+
+def ints(tokens):
+    return (C.c_int * len(tokens))(*tokens)
+
+
+class Engine:
+    """One arm's memory and ranking state. `build` and `learn` are the policy interface of draft_round."""
+
+    def __init__(self, cfg, eos, vocab, documents, dev_weights=None, seed=1):
+        self.lib, self.cfg = library(), cfg
+        prior = (C.c_double * 1)(cfg.store)
+        self.h = self.lib.me_new(cfg.kind.encode(), cfg.width, prior, 1, cfg.noise, cfg.noise_weight, cfg.drafts, 1, cfg.lr,
+                                 vocab, ints(sorted(eos)), len(eos), seed)
+        self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
+        for doc in documents:
+            buffer = ints(doc)
+            self.lib.me_add(self.h, 0, buffer, len(doc))
+            if cfg.noise:
+                self.lib.me_add_noise(self.h, buffer, len(doc))
+        if cfg.dev_weights:
+            weights = np.asarray(dev_weights, float)
+            assert len(weights) == self.lib.me_weights(self.h, None, None), "dev weights are for another set of sources"
+            self.lib.me_weights(self.h, None, weights.ctypes.data_as(DOUBLE))
+
+    def __del__(self):
+        if getattr(self, "h", None):
+            self.lib.me_free(self.h)
+
+    def start(self, prompt):
+        self.lib.me_start(self.h, ints(prompt), len(prompt))
+
+    def build(self, ctx, sources, depth, cache_size, stats):
+        n = self.lib.me_build(self.h, ints(ctx), len(ctx), depth, self.out, self.len)
+        lengths = self.len[:n]
+        tokens, at, paths = self.out[:sum(lengths)], 0, []
+        for k in lengths:
+            paths.append(tuple(tokens[at:at + k]))
+            at += k
+        return paths
+
+    def learn(self, greedy, eos):
+        self.lib.me_learn(self.h, ints(greedy), len(greedy))
+
+    def observe(self, draft, accepted, emitted):
+        self.lib.me_observe(self.h, ints(draft), len(draft), accepted, ints(emitted), len(emitted))
+
+    def finish(self, output):
+        self.lib.me_add(self.h, 0, ints(output), len(output))
+
+    def weights(self):
+        out = np.zeros(self.lib.me_weights(self.h, None, None))
+        if len(out):
+            self.lib.me_weights(self.h, out.ctypes.data_as(DOUBLE), None)
+        return out.tolist()
+
+    def calls(self):
+        """[tokens produced, tree nodes, summed probability of the nodes, tokens missing from memory, log losses] per call."""
+        n = self.lib.me_calls(self.h, None, None, None)
+        info, mass, losses = np.zeros((n, 4), np.int32), np.zeros(n), np.zeros(n * 16)
+        self.lib.me_calls(self.h, info.ctypes.data_as(INT), mass.ctypes.data_as(DOUBLE), losses.ctypes.data_as(DOUBLE))
+        out, at = [], 0
+        for (tokens, nodes, missed, k), m in zip(info.tolist(), mass.tolist()):
+            out.append([tokens, nodes, round(m, 6), missed, [round(v, 5) for v in losses[at:at + k].tolist()]])
+            at += k
+        return out
+
+    def replay(self, prompt, run, horizon, limit):
+        """Bring the engine to its state after a finished run, without any model (used on resume)."""
+        self.start(prompt)
+        text, calls = tuple(prompt), iter(run["calls"])
+        for r in run["rounds"]:
+            draft, room, i = tuple(r["draft"]), min(horizon, limit - r["offset"]), 0
+            while i < len(draft):
+                n = next(calls)[0]
+                self.lib.me_build(self.h, ints((text + draft[:i])[-8:]), min(8, len(text) + i), room - i - 1, self.out, self.len)
+                self.learn(draft[i:i + n], None)
+                i += n
+            assert i == len(draft)
+            self.observe(draft, r["main_accepted"], r["emitted"])
+            text += tuple(r["emitted"])
+        assert next(calls, None) is None
+        self.finish(run["tokens"])
+
+
+def run(q, p, prompt, engine, eos, limit, handoff=None):
+    """One request, timed from prefill to the output joining the store. `handoff` is the arm's stop-rule state."""
+    from consensus_tree_core import sync
+    from frontier_e2e_core import DRAFT, draft_round, verify
+    from retrieval_alignment_core import LiveTarget, ids_tensor, longest_prefix
+    cfg = engine.cfg
+    assert (handoff is not None) == bool(cfg.stop)
+    sync()
+    start = perf_counter()
+    prefix = tuple(prompt)
+    engine.start(prefix)
+    cache = q.model(ids_tensor(q, prefix[:-1]), use_cache=True).past_key_values
+    verifier = LiveTarget(p, list(prefix))
+    sync()
+    tick = perf_counter()
+    counts, rounds = Counter(prefill_ms=(tick - start) * 1000), []
+    while len(prefix) - len(prompt) < limit and prefix[-1] not in eos:
+        offset = len(prefix) - len(prompt)
+        remaining = limit - offset
+        packets = counts["draft_forwards"]
+        draft, branches, _, commit = draft_round(q, cache, prefix, min(DRAFT, remaining), eos, None, "", cfg.routing, engine,
+                                                 counts, handoff, None, None, False, cfg.width)
+        sync()
+        drafted = perf_counter()
+        emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
+        sync()
+        verified = perf_counter()
+        common = longest_prefix(draft, emitted)
+        commit(emitted, common)
+        if handoff is not None:
+            handoff.observe_round(common, len(draft), len(emitted), (verified - tick) * 1000, (verified - drafted) * 1000)
+        engine.observe(draft, common, emitted)
+        prefix += tuple(emitted)
+        assert verifier.cache.get_seq_length() + len(verifier.pending) == len(prefix)
+        counts.update(rounds=1, accepted=accepted, main_accepted=common, draft_tokens=len(draft), verifier_branch_nodes=len(branches),
+                      p_branch_wins=accepted > common, draft_ms=(drafted - tick) * 1000, verify_ms=(verified - drafted) * 1000)
+        rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted, main_accepted=common,
+                           q_packets=counts["draft_forwards"] - packets))
+        tick = perf_counter()
+        counts["maintenance_ms"] += (tick - verified) * 1000
+    sync()
+    stamp = perf_counter()
+    engine.finish(prefix[len(prompt):])
+    end = perf_counter()
+    counts["index_update_ms"], counts["wall_ms"] = (end - stamp) * 1000, (end - start) * 1000
+    return dict(tokens=list(prefix[len(prompt):]), counts=dict(counts), rounds=rounds, calls=engine.calls())     # calls: read after the clock
