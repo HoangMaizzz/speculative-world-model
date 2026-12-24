@@ -53,8 +53,12 @@ def saved(new, old, w):
 
 ARMS = {"fixed32": {}, "fixed64": dict(width=64), "bucket32": dict(policy="bucket"), "recall32": dict(policy="recall"),
         "recall64": dict(policy="recall", width=64), "recall64_nolearn": dict(policy="recall", width=64, lr=0),
+        "fixed64_store.25": dict(width=64, prior=.25), "bucket64": dict(policy="bucket", width=64),
+        "bucket64_drafts": dict(policy="bucket", width=64, draft_prior=.25), "bucket32_drafts": dict(policy="bucket", draft_prior=.25),
         "fixed64_tuned": dict(width=64), "recall64_nodrafts": dict(policy="recall", width=64, drafts=0)}
-PAIRS = [("recall64", "fixed32"), ("recall64", "fixed64"), ("recall64", "fixed64_tuned"), ("recall64", "recall64_nolearn"),
+PAIRS = [("recall64", "fixed32"), ("recall64", "fixed64"), ("recall64", "fixed64_tuned"), ("recall64", "fixed64_store.25"),
+         ("recall64", "bucket64_drafts"), ("recall64", "bucket64"), ("bucket64_drafts", "fixed64"), ("bucket64_drafts", "bucket64"), ("bucket64_drafts", "fixed64_tuned"),
+         ("bucket32_drafts", "fixed32"), ("bucket32_drafts", "bucket32"), ("recall64", "recall64_nolearn"),
          ("recall64", "recall64_nodrafts"), ("recall64", "recall64_devweights"), ("recall64_devweights", "fixed64_tuned"),
          ("recall32", "fixed32"), ("recall32", "bucket32"),
          ("fixed64", "fixed32"), ("fixed64_tuned", "fixed64"), ("bucket32", "fixed32")]
@@ -96,7 +100,7 @@ def main():
     for w, s in SHARE.items():
         c = {a: v["calls"] for a, v in result["test1"][w + "_stop"]["arms"].items()}
         time = {a: 1 - s + s * c[a] / c["fixed32"] * (WIDE if "64" in a else 1) for a in c}
-        forecast[w] = {f"recall64 vs {b}": round(time[b] / time["recall64"], 3) for b in ("fixed32", "fixed64", "fixed64_tuned", "recall64_nolearn")}
+        forecast[w] = {f"recall64 vs {b}": round(time[b] / time["recall64"], 3) for b in ("fixed32", "fixed64", "fixed64_store.25", "fixed64_tuned", "bucket64_drafts", "recall64_nolearn")}
         forecast[w]["recall32 vs fixed32"] = round(time["fixed32"] / time["recall32"], 3)
     result["speed_forecast_T4_conditional"] = forecast
 

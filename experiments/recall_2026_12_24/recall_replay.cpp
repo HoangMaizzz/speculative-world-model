@@ -8,7 +8,7 @@
 // usage: recall_replay INPUT.txt OUT_PREFIX key=value ...
 //   policy=fixed|bucket|recall width=32 order=FILE(prompt ids) prior=0.75[,0.75...](one per store) noise=K noise_prior=x
 //   seed=1 lr=0.2 freeze=N(learn on the first N prompts only) drafts=1|0 (source of all old drafts) outto=all|first|none
-//   vocab=151936 calls=1|0 weights=1|0 init=WEIGHTS.csv
+//   vocab=151936 calls=1|0 weights=1|0 init=WEIGHTS.csv draft_prior=x
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -184,7 +184,7 @@ struct Bucket : Policy {        // rank_calibration.CalibratedPolicy + BucketCal
     struct F { int rank, share, agree, longest, kinds; double s; int tok; };
     static int bin(double s) { static const double e[] = {.03, .07, .15, .3, .5, .7, .9}; int i = 0; while (i < 7 && s >= e[i]) i++; return i; }
     static void keys(const F& f, int depth, int* k) {
-        int d = min(depth, 3); k[0] = f.rank * 8 + f.share; k[1] = k[0] * 4 + d; k[2] = (k[1] * 4 + min(f.agree, 3)) * 5 + f.longest; k[3] = k[2] * 8 + f.kinds;
+        int d = min(depth, 3); k[0] = f.rank * 8 + f.share; k[1] = k[0] * 4 + d; k[2] = (k[1] * 4 + min(f.agree, 3)) * 5 + f.longest; k[3] = k[2] * 16 + f.kinds;
     }
     double score(const F& f, int depth) {
         double p = f.s; int k[4]; keys(f, depth, k);
@@ -304,7 +304,7 @@ static Seq read_seq(istream& in) { int n; in >> n; Seq s(n); for (int& x : s) in
 
 int main(int argc, char** argv) {
     map<string, string> o = {{"policy", "fixed"}, {"width", "32"}, {"order", ""}, {"prior", "0.75"}, {"noise", "0"}, {"noise_prior", "0.75"}, {"seed", "1"},
-        {"lr", "0.2"}, {"freeze", "-1"}, {"drafts", "1"}, {"outto", "all"}, {"vocab", "151936"}, {"calls", "0"}, {"weights", "0"}, {"store", "1"}, {"init", ""}};
+        {"lr", "0.2"}, {"freeze", "-1"}, {"drafts", "1"}, {"outto", "all"}, {"vocab", "151936"}, {"calls", "0"}, {"weights", "0"}, {"store", "1"}, {"init", ""}, {"draft_prior", "0"}};
     for (int i = 3; i < argc; i++) { string a = argv[i]; size_t e = a.find('='); if (e == string::npos || !o.count(a.substr(0, e))) { fprintf(stderr, "bad option %s\n", argv[i]); return 1; } o[a.substr(0, e)] = a.substr(e + 1); }
     ifstream in(argv[1]); string prefix = argv[2]; int horizon, max_new, stores, np; in >> horizon >> max_new; Seq eos_ids = read_seq(in);
     vector<char> eos(1 << 18, 0); for (int e : eos_ids) eos[e] = 1;
@@ -317,7 +317,8 @@ int main(int argc, char** argv) {
     Seq order; if (o["order"].empty()) { order.resize(np); iota(order.begin(), order.end(), 0); } else { ifstream f(o["order"]); int x; while (f >> x) order.push_back(x); }
 
     const string kind = o["policy"]; const bool rc = kind == "recall"; const int maxn = rc ? 8 : 4, noise = stoi(o["noise"]);
-    const bool with_drafts = rc && o["drafts"] == "1"; const int freeze = stoi(o["freeze"]);
+    const double draft_prior = stod(o["draft_prior"]);   // count table only: the P81 source of old drafts
+    const bool with_drafts = rc ? o["drafts"] == "1" : draft_prior > 0; const int freeze = stoi(o["freeze"]);
     vector<double> prior; { stringstream s(o["prior"]); string x; while (getline(s, x, ',')) prior.push_back(stod(x)); while ((int)prior.size() < stores) prior.push_back(prior.back()); }
     vector<Table> bank; for (int s = 0; s < stores; s++) { bank.emplace_back(maxn, rc, 1 << 20); for (auto& d : seeds[s]) bank[s].append(d); if (o["store"] == "1") for (auto& d : docs[s]) bank[s].append(d); }
     vector<Table> fake;
@@ -347,7 +348,7 @@ int main(int argc, char** argv) {
             vector<Source> src; src.push_back({&hist, 1., 1}); for (int s = 0; s < stores; s++) src.push_back({&bank[s], prior[s], 2});
             for (auto& f : fake) src.push_back({&f, stod(o["noise_prior"]), 2});
             if (rc) { src.push_back({&rejected, 0, 4}); if (with_drafts) src.push_back({&all_drafts, 0, 8}); }
-            else { double x = 1.5; for (int k = (int)tails.size() - 1; k >= 0; k--, x *= .75) src.push_back({&tails[k], x, 4}); }
+            else { if (with_drafts) src.push_back({&all_drafts, draft_prior, 8}); double x = 1.5; for (int k = (int)tails.size() - 1; k >= 0; k--, x *= .75) src.push_back({&tails[k], x, 4}); }
             Seq ctx(full.end() - min<size_t>(8, full.size()), full.end()); size_t base0 = ctx.size(); (void)base0;
             size_t i = 0; long before = n; int ci = 0;
             while (i < d.size()) {
@@ -378,7 +379,8 @@ int main(int argc, char** argv) {
                     s.erase(s.begin(), s.begin() + (b > (size_t)maxn ? b - maxn : 0)); b = min<size_t>(b, maxn);
                     if (rc) rejected.append(s, b); else { tails.emplace_back(4, false, 1 << 7); tails.back().append(s, b); if (tails.size() > 4) tails.erase(tails.begin()); } }
             }
-            if (with_drafts) { Seq s = pre8; s.insert(s.end(), d.begin(), d.end()); all_drafts.append(s, pre8.size()); }
+            if (with_drafts) { Seq s = pre8; size_t e = d.size(); if (!rc) for (e = 0; e < d.size() && !eos[d[e]];) e++;     // P81 cut before end-of-text
+                s.insert(s.end(), d.begin(), d.begin() + e); all_drafts.append(s, pre8.size()); }
             Seq s = pre8; s.insert(s.end(), rd.emitted.begin(), rd.emitted.end()); hist.append(s, pre8.size());
             full.insert(full.end(), rd.emitted.begin(), rd.emitted.end()); (void)from; update += ms_since(t);
         }

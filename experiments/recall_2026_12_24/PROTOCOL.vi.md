@@ -36,3 +36,14 @@ Chưa có `recall-tham-khao.zip`, nên `recall_replay.cpp` là bản cài lại 
 - **Bản có luật dừng** (`*_stop`): ước lượng có điều kiện, chỉ để đoán cỡ lợi trên GPU.
 - **Thống kê:** phần trăm lượt bớt = 1 − tổng lượt / tổng lượt; bootstrap ghép cặp theo câu, 10.000 lần, phân tầng theo bộ dữ liệu, seed 20261224.
   Tham số ReCALL giữ đúng như kịch bản, không chỉnh theo kết quả.
+
+## Bổ sung theo bản kịch bản MimirDraft (24/12/2026, commit trước khi chạy phần này)
+
+Bản mới của kịch bản đổi tên ReCALL thành MimirDraft, giữ nguyên phương pháp và tham số, và thêm hai đối thủ cho kịch bản 1:
+
+- cố định 64, trọng số kho 0,25;
+- bảng đếm 64 có thêm nguồn "mọi bản nháp cũ" với trọng số 0,25 (biến thể P81: khóa 1–4 token, bản nháp cắt trước token kết thúc, loại nguồn riêng).
+
+Dự đoán của kịch bản, chấm trên ba bộ nháp cố định: MimirDraft 64 cần ít hơn 3–6% lượt drafter so với mỗi đối thủ này.
+Báo thêm để mô tả: bảng đếm 64 không có nguồn nháp cũ, và bảng đếm 32 có nguồn nháp cũ (để đối chiếu với số P81 đã công bố trong sổ).
+Hạn chế biết trước: MimirDraft đã được chạy trên cùng log này, nên đây không phải tập câu mới.
