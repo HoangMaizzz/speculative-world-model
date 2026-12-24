@@ -1367,3 +1367,26 @@ bản không học: 1,08×. Bản học sẵn rồi khóa: ngang nhau (replay ch
 
 **Đọc kết quả.** P106 hỏng: không đưa MimirDraft vào method. Chỉ P106 đứng: lợi chủ yếu do cây rộng hơn, bàn lại trước phiên 2. P106 và P107 đứng: chạy phiên 2. P116 hỏng: không claim
 MimirDraft nhanh hơn một cách học đơn giản trên một miền; lý do dùng nó khi đó là chịu nguồn nhiễu và đổi miền. P110 hỏng: kiểm code trước khi dùng số liệu.
+
+### Kết quả MimirDraft phiên 1 (24/12/2026, Kaggle T4×2, code `3c9abc4`, `experiments/mimir_session1/`)
+
+Chạy trọn 200 + 200 câu trong 6,3 giờ, không dừng giữa chừng. Chấm lại từ dữ liệu thô ra đúng các số của bản chấm trên Kaggle.
+
+| # | Đo được | Đứng? |
+|---|---|---|
+| P106 | MimirDraft 64 so với cố định 32: 1,080× [1,074; 1,087] | đứng |
+| P107 | So với cố định 64: 1,049× [1,043; 1,054] | đứng |
+| P108 | So với bản không học: 1,077× [1,069; 1,083] | đứng |
+| P109 | 4 nguồn nhiễu: cố định +25,2% [24,4; 26,1] lượt Q, MimirDraft +1,7% [1,4; 2,1] | đứng |
+| P110 | 160 chỗ lệch output (test 1), 152 lệch output và 182 lệch nháp (test 2): chênh logit lớn nhất 0,031 | đứng |
+| P115 | So với cố định 64, trọng số kho 0,25: 1,029× [1,024; 1,034] | đứng |
+| P116 | So với bảng đếm 64 kèm nguồn nháp cũ: 1,028× [1,022; 1,034] | đứng |
+
+- So với target 3,213× [3,154; 3,271]; method hiện tại (cố định 32) cùng phiên là 21,12 ms/token, MimirDraft 64 là 19,55 ms/token.
+- Trong 1,080×, nới cây 32 → 64 với trọng số cũ đã cho 1,030×. So với baseline mạnh nhất chọn được trên dev (cố định 64, trọng số kho 0,1) còn 1,026× [1,019; 1,032].
+- So với trọng số học sẵn trên dev rồi khóa: 1,007× [1,003; 1,011]. Trên một miền, học trực tuyến gần như không thêm gì.
+- Dự báo CPU (1,06; 1,04; 1,02; 1,02×) thấp hơn số đo ở mọi cặp, đúng chiều lệch đã nêu: độ dài nháp trong log cũ do cây cố định 32 quyết định.
+- Ổn định: hai bộ dữ liệu, hai nửa phiên, và chỉ các câu cùng output đều cho cùng chiều ở mọi cặp trên. Ở test 2, chạy lại engine trên nháp của GPU ra đúng số lượt ở 200/200 câu của cả 8 arm.
+- 200 câu toán này đã dùng cho nhiều thí nghiệm trước. Cần tập câu mới (test 6) trước khi claim cho bài.
+
+Tổng sổ: 93/106 đứng. Còn P97–P99 (GB10).
