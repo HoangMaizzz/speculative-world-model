@@ -21,6 +21,8 @@ int me_build(void* h, const int* ctx, int n, int depth, int* out, int* len) {
     for (auto& p : nodes) { len[i++] = p.len; out = copy(p.tok, p.tok + p.len, out); }
     return i;
 }
+// stop learning for good; memories keep growing
+void me_freeze(void* h) { auto* r = ((Handle*)h)->e.rec; if (r) r->lr = 0; }
 void me_learn(void* h, const int* g, int n) { ((Handle*)h)->e.learn(g, n); }
 void me_observe(void* h, const int* d, int nd, int accepted, const int* em, int ne) { ((Handle*)h)->e.observe(seq(d, nd), accepted, seq(em, ne)); }
 int me_weights(void* h, double* out, const double* in) {

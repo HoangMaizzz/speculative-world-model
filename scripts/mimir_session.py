@@ -38,14 +38,14 @@ def workload():
             set(manifest["eos"]), manifest["models"], weights)
 
 
-def pack(out):
+def pack(out, archive=ARCHIVE):
     from benchmark_full_eval import atomic_bytes
     from io import BytesIO
     buffer = BytesIO()
     with ZipFile(buffer, "w", ZIP_DEFLATED, compresslevel=3) as z:
         for path in sorted(p for p in out.rglob("*") if p.is_file() and p.suffix in (".json", ".csv", ".md", ".jsonl", ".log")):
             z.write(path, path.relative_to(out).as_posix())
-    atomic_bytes(out/ARCHIVE, buffer.getvalue())
+    atomic_bytes(out/archive, buffer.getvalue())
 
 
 def draft_difference(a, b):
@@ -62,8 +62,8 @@ def draft_difference(a, b):
     return None
 
 
-def compare(prompt, runs, target, drafts_too, q, p):
-    """Output against the target's; for the noise phase also drafts against fixed_0. Untimed."""
+def compare(prompt, runs, target, base_arm, q, p):
+    """Output against the target's; in a phase without stop rule also drafts against those of `base_arm`. Untimed."""
     from benchmark_full_eval import p_choice
     from benchmark_retrieval_tree_100 import first_difference
     outputs, drafts = {}, {}
@@ -72,8 +72,8 @@ def compare(prompt, runs, target, drafts_too, q, p):
         if arm != TARGET and at is not None:
             inside = at < min(len(target), len(run["tokens"]))
             outputs[arm] = p_choice(p, prompt, target, run["tokens"], at) if inside else dict(position=at)
-    if drafts_too:
-        base = runs["fixed_0"]
+    if base_arm:
+        base = runs[base_arm]
         for arm, run in runs.items():
             at = draft_difference(base, run)
             if at == "output":
@@ -90,7 +90,7 @@ def gaps(rows):
             for arm, d in row[part].items() if "reference_minus_other" in d]
 
 
-def check(name, rows, configs, initial):
+def check(name, rows, configs, initial, fatal=None):
     """Stop early on errors that would spoil the session."""
     problems = [f"{i} {arm}: logit gap {g:.3f} at the first difference" for i, arm, g in gaps(rows) if g > NEAR_TIE]
     for arm, cfg in configs.items():
@@ -100,7 +100,7 @@ def check(name, rows, configs, initial):
             moved = rows[-1]["weights"][arm] != initial[arm]
             if moved != (cfg.lr > 0):
                 problems.append(f"{arm}: weights {'moved' if moved else 'did not move'}")
-    if problems and name != "noise":    # hours of finished work precede the noise phase: report there, never stop
+    if problems and (name != "noise" if fatal is None else fatal):  # where hours of finished work come first: report, never stop
         raise RuntimeError(f"{name}: check after {len(rows)} prompts failed\n" + "\n".join(problems))
     if problems:
         print(f"WARNING, {name}: check after {len(rows)} prompts found\n" + "\n".join(problems), flush=True)
@@ -108,8 +108,10 @@ def check(name, rows, configs, initial):
     print(f"{name}: check after {len(rows)} prompts passed; {len(gaps(rows))} near-tie differences", flush=True)
 
 
-def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4):
+def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4,
+          base_arm="fixed_0", fatal=None, archive=ARCHIVE):
     """Run one JSON per prompt. `targets`: the target's outputs by prompt, or None to run the target as an arm.
+    With `targets`, drafts are compared with those of `base_arm`. `fatal`: whether a failed check stops the run.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
     from benchmark_online_corpus import atomic
@@ -148,7 +150,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         runs = {arm: infer(prompt, None, TARGET) if arm == TARGET else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
-        outputs, drafts = compare(prompt, runs, target, targets is not None, q, p)
+        outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else None, q, p)
         row = dict(id=pid, dataset=dataset, order=order, runs=runs, outputs=outputs, drafts=drafts,
                    weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind == "mimir"},
                    handoff={arm: s.state() for arm, s in states.items() if s})
@@ -156,9 +158,9 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         rows.append(json.loads((folder/f"{i:03d}.json").read_bytes()))
         slowest = max(slowest, perf_counter() - stamp)
         if len(rows) == check_after:
-            check(name, rows, configs, initial)
+            check(name, rows, configs, initial, fatal)
         if i % 10 == 9 or i + 1 == len(prompts):
-            pack(out)
+            pack(out, archive)
             speed = {a: round(sum(r["runs"][a]["counts"]["wall_ms"] for r in rows) / sum(len(r["runs"][a]["tokens"]) for r in rows), 1) for a in arms}
             print(f"{name} {i+1}/{len(prompts)} ms/token {speed}; {left()/3600:.1f} h left", flush=True)
     return rows
@@ -177,15 +179,15 @@ def experiment(out, prompts, documents, eos, dev_weights, q, p, limit, left):
     return phase(out, "noise", prompts, NOISE, build, q, p, eos, limit, left, targets) is not None
 
 
-def restore(out, source):
-    """source: an earlier mimir_session1.zip, or the folder Kaggle unpacked it into."""
+def restore(out, source, phases=("speed", "noise")):
+    """source: an earlier session ZIP, or the folder Kaggle unpacked it into."""
     if source.is_dir():
         files = {p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*.json")}
     else:
         with ZipFile(source) as z:
             files = {n: z.read(n) for n in z.namelist() if n.endswith(".json")}
     for name, raw in files.items():
-        if name != "manifest.json" and name.split("/")[0] not in ("speed", "noise"):
+        if name != "manifest.json" and name.split("/")[0] not in phases:
             continue
         target = (out/name).resolve()
         if out.resolve() not in target.parents:

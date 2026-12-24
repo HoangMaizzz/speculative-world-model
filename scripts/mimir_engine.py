@@ -34,6 +34,8 @@ class Config:
     dev_weights: bool = False   # mimir only: start from the weights learned on the dev prompts
     routing: str = "fixed2"     # "fixed2": hedge nodes; "fuse": none
     stop: str = "cost"          # "": every draft runs to the horizon
+    stores: int = 1             # separate stores, each with weight `store` when fixed; finished outputs join all of them
+    freeze: int = 0             # mimir only: learn on this many requests, then keep the weights (0: always learn)
 
 
 FIXED, BUCKET, MIMIR = Config(), Config("bucket"), Config("mimir")
@@ -45,6 +47,8 @@ NOISE = {f"{name}_{k}": replace(cfg, noise=k, routing="fuse", stop="")
          for name, cfg in (("fixed", FIXED), ("mimir", MIMIR)) for k in (0, 1, 4)}
 NOISE |= {"split_4": replace(FIXED, noise=4, store=.15, noise_weight=.15, routing="fuse", stop=""),
           "bucket_4": replace(BUCKET, noise=4, routing="fuse", stop="")}
+SWITCH = {name: replace(cfg, width=64, stores=2, routing="fuse", stop="")
+          for name, cfg in (("fixed64", FIXED), ("mimir64_frozen50", replace(MIMIR, freeze=50)), ("mimir64_continual", MIMIR))}
 
 
 def library():
@@ -65,7 +69,7 @@ def library():
             ("me_free", None, [h]), ("me_add", None, [h, C.c_int, INT, C.c_int]), ("me_add_noise", None, [h, INT, C.c_int]),
             ("me_start", None, [h, INT, C.c_int]), ("me_build", C.c_int, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("me_learn", None, [h, INT, C.c_int]), ("me_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]),
-            ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE])):
+            ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE]), ("me_freeze", None, [h])):
         getattr(lib, name).restype, getattr(lib, name).argtypes = result, args
     return lib
 
@@ -75,19 +79,24 @@ def ints(tokens):
 
 
 class Engine:
-    """One arm's memory and ranking state. `build` and `learn` are the policy interface of draft_round."""
+    """One arm's memory and ranking state. `build` and `learn` are the policy interface of draft_round.
+    `documents`: a list of texts, or with several stores one such list per store."""
 
     def __init__(self, cfg, eos, vocab, documents, dev_weights=None, seed=1):
         self.lib, self.cfg = library(), cfg
-        prior = (C.c_double * 1)(cfg.store)
-        self.h = self.lib.me_new(cfg.kind.encode(), cfg.width, prior, 1, cfg.noise, cfg.noise_weight, cfg.drafts, 1, cfg.lr,
+        assert not (cfg.noise and cfg.stores > 1)
+        prior, self.started = (C.c_double * cfg.stores)(*[cfg.store] * cfg.stores), 0
+        self.h = self.lib.me_new(cfg.kind.encode(), cfg.width, prior, cfg.stores, cfg.noise, cfg.noise_weight, cfg.drafts, 1, cfg.lr,
                                  vocab, ints(sorted(eos)), len(eos), seed)
         self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
-        for doc in documents:
-            buffer = ints(doc)
-            self.lib.me_add(self.h, 0, buffer, len(doc))
-            if cfg.noise:
-                self.lib.me_add_noise(self.h, buffer, len(doc))
+        parts = documents if cfg.stores > 1 else [documents]
+        assert len(parts) == cfg.stores
+        for store, part in enumerate(parts):
+            for doc in part:
+                buffer = ints(doc)
+                self.lib.me_add(self.h, store, buffer, len(doc))
+                if cfg.noise:
+                    self.lib.me_add_noise(self.h, buffer, len(doc))
         if cfg.dev_weights:
             weights = np.asarray(dev_weights, float)
             assert len(weights) == self.lib.me_weights(self.h, None, None), "dev weights are for another set of sources"
@@ -98,6 +107,9 @@ class Engine:
             self.lib.me_free(self.h)
 
     def start(self, prompt):
+        if self.cfg.freeze and self.started == self.cfg.freeze:
+            self.lib.me_freeze(self.h)
+        self.started += 1
         self.lib.me_start(self.h, ints(prompt), len(prompt))
 
     def build(self, ctx, sources, depth, cache_size, stats):
@@ -116,7 +128,8 @@ class Engine:
         self.lib.me_observe(self.h, ints(draft), len(draft), accepted, ints(emitted), len(emitted))
 
     def finish(self, output):
-        self.lib.me_add(self.h, 0, ints(output), len(output))
+        for store in range(self.cfg.stores):
+            self.lib.me_add(self.h, store, ints(output), len(output))
 
     def weights(self):
         out = np.zeros(self.lib.me_weights(self.h, None, None))

@@ -21,7 +21,7 @@ FIELDS = ("wall_ms", "draft_ms", "verify_ms", "q_build_ms", "rank_learn_ms", "in
           "draft_tokens", "accepted", "tree_nodes")
 
 
-def load(source):
+def load(source, names=("speed", "noise")):
     """{phase: rows}, manifest"""
     source = Path(source)
     if source.is_dir():
@@ -29,7 +29,7 @@ def load(source):
     else:
         with ZipFile(source) as z:
             files = {n: z.read(n) for n in z.namelist() if n.endswith(".json")}
-    return ({name: [json.loads(files[n]) for n in sorted(files) if n.startswith(name + "/")] for name in ("speed", "noise")},
+    return ({name: [json.loads(files[n]) for n in sorted(files) if n.startswith(name + "/")] for name in names},
             json.loads(files["manifest.json"]))
 
 
@@ -53,8 +53,8 @@ def interval(value, w):
 
 
 def table(rows, target_tokens):
-    from mimir_engine import NOISE, SPEED
-    arms, out = [a for a in (TARGET, *SPEED, *NOISE) if a in rows[0]["runs"]], {}
+    from mimir_engine import NOISE, SPEED, SWITCH
+    arms, out = [a for a in (TARGET, *SPEED, *NOISE, *(a for a in SWITCH if a not in SPEED)) if a in rows[0]["runs"]], {}
     for arm in arms:
         x = {f: column(rows, arm, f).sum() for f in (*FIELDS, "tokens")}
         calls = max(x["draft_forwards"], 1)
@@ -137,17 +137,19 @@ def markdown(s):
     return "\n".join(lines) + "\n"
 
 
-def export(phases, out):
-    targets = {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in phases["speed"]}
+def export(phases, out, targets=None):
+    """targets: the target's outputs for phases that did not run it (default: those of the speed phase)"""
+    targets = targets or {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in phases["speed"]}
     with (out/"per_prompt.csv").open("w", newline="") as f, (out/"calls.jsonl").open("w") as g:
         writer = csv.writer(f)
         writer.writerow(["test", "prompt", "dataset", "arm", "order", "tokens", "exact_vs_target", "same_draft", "first_diff_position", "first_diff_logit_gap", *FIELDS])
         for name, rows in phases.items():
             for r in rows:
+                gold = list(r["runs"][TARGET]["tokens"]) if TARGET in r["runs"] else targets[r["id"]]
                 for order, arm in enumerate(r["order"]):
                     run, d, e = r["runs"][arm], r["outputs"].get(arm, {}), r["drafts"].get(arm)
-                    writer.writerow([name, r["id"], r["dataset"], arm, order, len(run["tokens"]), list(run["tokens"]) == targets[r["id"]],
-                                     "" if name == "speed" else e is None, d.get("position", ""), d.get("reference_minus_other", ""), *(run["counts"].get(k, 0) for k in FIELDS)])
+                    writer.writerow([name, r["id"], r["dataset"], arm, order, len(run["tokens"]), list(run["tokens"]) == gold,
+                                     "" if TARGET in r["runs"] else e is None, d.get("position", ""), d.get("reference_minus_other", ""), *(run["counts"].get(k, 0) for k in FIELDS)])
                     if not arm.startswith("mimir"):
                         continue
                     calls = iter(run["calls"])

@@ -1386,7 +1386,51 @@ Chạy trọn 200 + 200 câu trong 6,2 giờ, không dừng giữa chừng. Ch�
 - Trong 1,080×, nới cây 32 → 64 với trọng số cũ đã cho 1,030×. So với baseline mạnh nhất chọn được trên dev (cố định 64, trọng số kho 0,1) còn 1,026× [1,019; 1,032].
 - So với trọng số học sẵn trên dev rồi khóa: 1,007× [1,003; 1,011]. Trên một miền, học trực tuyến gần như không thêm gì.
 - Dự báo CPU thấp hơn số đo ở năm cặp với cây cố định và bảng đếm (1,06; 1,04; ba cặp 1,02×), và đúng ở cặp với bản không học (1,08×). Khả năng do độ dài nháp trong log cũ do cây cố định 32 quyết định.
-- Ổn định: hai bộ dữ liệu, hai nửa phiên, và chỉ các câu cùng output đều cho cùng chiều ở mọi cặp trên. Riêng cặp với bản học sẵn, CI chạm 1 ở GSM8K và ở nửa đầu phiên. Ở test 2, chạy lại engine trên nháp của GPU ra đúng số lượt ở 200/200 câu của cả 8 arm. Ở test 1 cách kiểm này chỉ khớp 128–184/200 câu mỗi arm: có hedge, và log không ghi phần bề rộng còn lại cho cây truy hồi. Chưa xác nhận đó là nguyên nhân duy nhất.
+- Ổn định: hai bộ dữ liệu, hai nửa phiên, và chỉ các câu cùng output đều cho cùng chiều ở mọi cặp trên. Riêng cặp với bản học sẵn, CI chạm 1 ở GSM8K và ở nửa đầu phiên. Ở test 2, chạy lại engine trên nháp của GPU ra đúng số lượt ở 200/200 câu của cả 8 arm. Ở test 1 cách kiểm này chỉ khớp 128–184/200 câu mỗi arm vì nút hedge chiếm 1–2 chỗ cuối của cây: kiểm lại ba arm (cố định 32, bảng đếm 64, MimirDraft 64), mọi lượt lệch (255, 78 và 91 lượt) đều có nhánh bị cắt ở 1–2 vị trí cuối, không lượt nào lệch vì lý do khác.
 - 200 câu toán này đã dùng cho nhiều thí nghiệm trước. Cần tập câu mới (test 6) trước khi claim cho bài.
 
 Tổng sổ: 93/106 đứng. Còn P97–P99 (GB10).
+
+## MimirDraft phiên 2: code, Llama và đổi miền (P111, P117–P125, ghi 24/12/2026 trước khi chạy)
+
+Phiên 1 đạt (P106, P107), nên chạy phiên 2 đúng theo kế hoạch. Phương pháp, tham số, trọng số dev và cách chấm giữ nguyên phiên 1. Các ID P112–P114 vẫn dành cho test 5, 6 và 4.
+
+**Thiết lập** (`scripts/mimir_session2.py`, chấm bằng `scripts/mimir_score2.py`), FP16, greedy, batch 1, tối đa 256 token, Kaggle T4×2:
+
+- **Test 1 trên code:** Qwen2.5 1.5B → 7B, 100 HumanEval + 100 MBPP, kho code 3.016 văn bản, 10 arm như phiên 1.
+- **Test 1 trên Llama:** Llama 3.2 1B → 3.1 8B, 200 câu toán, kho toán của Llama 3.016 văn bản, 10 arm như phiên 1. Trọng số "học sẵn" và trọng số kho 0,1 vẫn là giá trị chọn trên 100 câu dev của Qwen toán.
+- **Test 3, đổi miền:** Qwen, W64, nháp luôn đủ 16 token, không hedge. Thứ tự 1 của replay CPU: 50 toán, 50 code, 50 toán, 50 code. Kho toán và kho code là hai nguồn riêng, có từ đầu; output mới vào cả hai kho.
+  Ba arm: cố định (0,75 mỗi kho), MimirDraft khóa trọng số sau 50 câu, MimirDraft học liên tục. Chấm trên câu 51–200.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P117 | **Chính.** Code: MimirDraft 64 nhanh hơn cố định 32, cận dưới CI 95% > 1,02 | Cận dưới ≤ 1,02 |
+| P118 | **Chính.** Code: MimirDraft 64 nhanh hơn cố định 64, cận dưới > 1,00 | Cận dưới ≤ 1,00 |
+| P119 | **Chính.** Llama: MimirDraft 64 nhanh hơn cố định 32, cận dưới > 1,02 | Cận dưới ≤ 1,02 |
+| P120 | **Chính.** Llama: MimirDraft 64 nhanh hơn cố định 64, cận dưới > 1,00 | Cận dưới ≤ 1,00 |
+| P121 | Code: MimirDraft 64 nhanh hơn từng bản trong ba baseline mạnh (cố định 64 với trọng số kho 0,25 và 0,1; bảng đếm 64 kèm nguồn nháp cũ), cả ba cận dưới > 1,00 | Một cận dưới ≤ 1,00 |
+| P122 | Llama: như P121 | Một cận dưới ≤ 1,00 |
+| P123 | Code: học trực tuyến nhanh hơn trọng số học sẵn trên toán rồi khóa, cận dưới > 1,00 | Cận dưới ≤ 1,00 |
+| P111 | Đổi miền: học liên tục cần ít lượt Q hơn bản khóa sau 50 câu, CI 95% không chứa 0 | CI chứa 0 hoặc ngược chiều |
+| P125 | Đổi miền: học liên tục nhanh hơn bản khóa, cận dưới của tỉ số tốc độ > 1,00 | Cận dưới ≤ 1,00 |
+| P124 | Mọi chỗ lệch đầu tiên (output so với target ở cả ba test, bản nháp giữa các arm ở test 3) có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**P111 không phải bằng chứng độc lập.** Replay CPU đã chạy đúng các câu và thứ tự này (bớt 12,84% lượt; điều kiện 8/10 thứ tự đã đạt 10/10). Trên GPU, P111 chỉ xác nhận bộ đếm; điều mới là tốc độ (P125).
+
+**Dự báo điểm từ replay CPU** (test 1 là ước lượng có điều kiện; ở phiên 1 số đo cao hơn dự báo 0,5–2 điểm):
+
+| MimirDraft 64 so với | Code | Llama |
+|---|---|---|
+| Cố định 32 | 1,06× | 1,05× |
+| Cố định 64 | 1,05× | 1,04× |
+| Cố định 64, trọng số kho 0,25 | 1,04× | 1,03× |
+| Cố định 64, trọng số kho 0,1 | 1,04× | 1,02× |
+| Bảng đếm 64 kèm nguồn nháp cũ | 1,03× | 1,03× |
+| Không học | 1,08× | 1,07× |
+| Học sẵn trên toán rồi khóa | 1,02× | 1,00× |
+
+Đổi miền: học liên tục nhanh hơn bản khóa khoảng 1,09× (12,84% lượt, giá mỗi lượt lấy từ test 2 của phiên 1). Trên Llama không dự đoán học trực tuyến hơn học sẵn.
+
+**Đọc kết quả.** P117–P120 đứng: lợi của phiên 1 không riêng cho một cặp model hay một miền. P118 hoặc P120 hỏng: ghi rõ thiết lập đó, không nói "ở mọi thiết lập". P121 hoặc P122 hỏng: không claim hơn cách học đơn giản
+ở thiết lập đó. P123 và P125 cùng đứng: có lý do đo được cho học trực tuyến (miền khác với nơi học trọng số). P123 hỏng và P125 đứng: lý do chỉ còn là đổi miền trong lúc chạy. P125 hỏng: bỏ lập luận cần học trực tuyến.
+P124 hỏng: kiểm code trước khi dùng số liệu.
