@@ -1562,3 +1562,27 @@ trên chính 100 câu này ở phiên 1 (target 7B, T4). Thử quy tắc này tr
 **Dự báo điểm** (từ chi phí GB10 đã đo: 22,2 ms mỗi lượt Q; lượt target 7B 76 ms, nhân 4,3 theo cỡ model): s khoảng 0,20; lợi của MimirDraft 64 so với cố định 32 khoảng 1,03×. Với 100 câu, CI của lợi này rộng khoảng ±1 điểm, nên không dự đoán gì về việc CI có nằm trên 1 hay không.
 
 **Đọc kết quả.** P133 và P134 cùng đứng: MimirDraft bớt lượt drafter như cũ, và mô hình chi phí báo đúng lợi tốc độ co lại khi target đắt. P133 hỏng: phần lượt bớt được phụ thuộc target. P134 hỏng mà P133 đứng: mô hình chi phí thiếu một thành phần khi target lớn.
+
+## MimirDraft phiên 4: nửa còn lại của Spec-Bench (P136–P140, ghi 26/12/2026 trước khi chạy)
+
+Phiên 3 chạy 240 câu (40 mỗi nhóm). Bộ chuẩn có 480 câu, 80 mỗi nhóm. Phiên này chạy 240 câu còn lại để bài báo dùng đúng bộ chuẩn và để số theo từng nhóm chắc hơn.
+
+**Thiết lập** (`scripts/mimir_session3.py --part 2`, chấm bằng `scripts/mimir_score_spec.py`).
+
+- Câu: MT-Bench 5 câu cuối mỗi loại; năm nhóm khác lấy câu 41–80. Tổng 280 yêu cầu (MT-Bench có hai lượt), xáo với seed 2. Không câu nào trùng phiên 3.
+- Lượt 2 của MT-Bench dùng câu trả lời lượt 1 của target 7B đã lưu ngày 19/12, như phiên 3. Cả 80 hội thoại đều có sẵn.
+- Cùng cặp model (Qwen 1.5B → 7B, FP16, T4 ×2), cùng sáu arm, cùng kho toán, cùng trọng số khởi đầu, tối đa 256 token.
+- Mọi arm bắt đầu lại từ kho toán: không mang bộ nhớ, trọng số hay ma trận Token Recycling của phiên 3 sang. Hai nửa là hai luồng riêng, mỗi luồng 280 yêu cầu. Kết quả gộp vì vậy không phải là một luồng 560 yêu cầu.
+- Không đổi tham số nào của method sau khi xem phiên 3.
+
+**Cách đọc.** Quyết định chạy thêm được đưa ra sau khi đã thấy phiên 3, nên phép kiểm độc lập là nửa mới đứng một mình (P136–P138). Số gộp 480 câu là số để báo cáo; bootstrap lấy mẫu theo câu, phân tầng theo nhóm.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P136 | Nửa mới: MimirDraft 64 nhanh hơn Token Recycling, cố định 32 và cố định 64, cận dưới CI 95% > 1 với cả ba | Một cận dưới ≤ 1 |
+| P137 | Nửa mới: MimirDraft 64 nhanh hơn bảng đếm 64 kèm nguồn nháp cũ, cận dưới > 1 | Cận dưới ≤ 1 |
+| P138 | Lợi so với cố định 32 ở nửa mới lệch ≤ 0,015 so với nửa đầu (1,030×) | Lệch > 0,015 |
+| P139 | Gộp 480 câu: không nhóm nào chậm hơn cố định 64 (cận trên CI ≥ 1 ở cả sáu nhóm) | Một nhóm có cận trên < 1 |
+| P140 | Mọi chỗ lệch output đầu tiên của nửa mới có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Dự báo điểm.** Nửa mới: 1,96× so với target; 1,26× so với Token Recycling; 1,03× so với cố định 32 và 64; 1,02× so với bảng đếm 64. Tóm tắt vẫn là nhóm lợi ít nhất so với cố định 64, khoảng 1,01×.

@@ -48,25 +48,28 @@ class Units:
         return speed, interval(lambda v: 100 * (1 - rate(v, a, "draft_forwards") / rate(v, b, "draft_forwards")), self.w)
 
 
+def summary(rows, name):
+    """every table of one test"""
+    units = Units(rows, name)
+    parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
+    if name == "holdout":
+        halves = dict(math=["math500", "gsm8k"], code=["humaneval", "mbpp"])
+        parts |= {part: g for part, g in halves.items() if np.isin(units.group, g).any()}
+    found = {part: {b: units.pair(OURS, b, g) for b in BASES[name]} for part, g in parts.items()}
+    gold = {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in rows}
+    return dict(table=table(rows, gold), ratios={p: {b: v[0] for b, v in d.items()} for p, d in found.items()},
+                drafter_calls_saved_pct={p: {b: v[1] for b, v in d.items() if v[1]} for p, d in found.items()},
+                tokens_per_second={p: {a: round(float(1000 * column(sub, a, "tokens").sum() / column(sub, a, "wall_ms").sum()), 2) for a in rows[0]["runs"]}
+                                   for p, g in parts.items() for sub in [[r for r in rows if g is None or r["dataset"] in g]]},
+                output_differences=largest_gap(rows, "outputs"))
+
+
 def score(phases):
     out, verdict, above, full = dict(prompts={k: len(v) for k, v in phases.items()}), {}, [], {n: len(phases[n]) == FULL[n] for n in NAMES}
     for name in NAMES:
-        rows = phases[name]
-        if not rows:
-            continue
-        units = Units(rows, name)
-        parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
-        if name == "holdout":
-            halves = dict(math=["math500", "gsm8k"], code=["humaneval", "mbpp"])
-            parts |= {part: g for part, g in halves.items() if np.isin(units.group, g).any()}
-        found = {part: {b: units.pair(OURS, b, g) for b in BASES[name]} for part, g in parts.items()}
-        gold = {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in rows}
-        x = out[name] = dict(table=table(rows, gold), ratios={p: {b: v[0] for b, v in d.items()} for p, d in found.items()},
-                             drafter_calls_saved_pct={p: {b: v[1] for b, v in d.items() if v[1]} for p, d in found.items()},
-                             tokens_per_second={p: {a: round(float(1000 * column(sub, a, "tokens").sum() / column(sub, a, "wall_ms").sum()), 2) for a in rows[0]["runs"]}
-                                                for p, g in parts.items() for sub in [[r for r in rows if g is None or r["dataset"] in g]]},
-                             output_differences=largest_gap(rows, "outputs"))
-        above += x["output_differences"]["above"]
+        if phases[name]:
+            out[name] = summary(phases[name], name)
+            above += out[name]["output_differences"]["above"]
     if full["holdout"]:
         r = out["holdout"]["ratios"]["all"]
         verdict["P113"] = r["fixed32"][1] > 1.02 and r["fixed64"][1] > 1
@@ -86,26 +89,35 @@ def score(phases):
     return out
 
 
+def ci(v, d=3):
+    return f"{v[0]:.{d}f} [{v[1]:.{d}f}; {v[2]:.{d}f}]".replace(".", ",")
+
+
+def section(title, x, bases):
+    """Markdown lines of one summary"""
+    lines = [f"## {title}", "", "| Cấu hình | token/giây | lượt drafter /100 | lượt target /100 | tỉ trọng drafter | dựng cây, ms/lượt | học, ms/lượt | khớp target |",
+             "|---|---|---|---|---|---|---|---|"]
+    lines += [f"| {a} | {t['tokens_per_second']} | {t['drafter_calls_per_100']} | {t['target_calls_per_100']} | {t['drafter_time_share']} | "
+              f"{t['build_ms_per_call']} | {t['learn_ms_per_call']} | {t['same_output_as_target']} |" for a, t in x["table"].items()] + [""]
+    lines += ["| mimir64 nhanh hơn (lần), CI 95% | " + " | ".join(bases) + " |", "|---" * (len(bases) + 1) + "|"]
+    lines += [f"| {part} | " + " | ".join(ci(v[b]) for b in bases) + " |" for part, v in x["ratios"].items()] + [""]
+    calls = [b for b in bases if b in x["drafter_calls_saved_pct"]["all"]]
+    lines += ["| mimir64 bớt lượt drafter (%) | " + " | ".join(calls) + " |", "|---" * (len(calls) + 1) + "|"]
+    lines += [f"| {part} | " + " | ".join(ci(v[b], 1) for b in calls) + " |" for part, v in x["drafter_calls_saved_pct"].items()] + [""]
+    d = x["output_differences"]
+    return lines + [f"Lệch output so với target: {d['differences']} chỗ, chênh logit lớn nhất {d['largest']}.", ""]
+
+
+def verdicts(s):
+    return ["| Dự đoán | Kết quả |", "|---|---|"] + [f"| {k} | {'đứng' if v else 'hỏng'} |" for k, v in s["verdicts"].items()]
+
+
 def markdown(s):
-    ci = lambda v, d=3: f"{v[0]:.{d}f} [{v[1]:.{d}f}; {v[2]:.{d}f}]".replace(".", ",")  # noqa: E731
     lines = ["# MimirDraft, phiên 3", "", f"Số yêu cầu: {s['prompts']['holdout']}/300 (test 6, câu mới), {s['prompts']['spec']}/280 (test 5, Spec-Bench). {s['next']}", ""]
     for name, title in (("holdout", "Test 6: câu mới"), ("spec", "Test 5: Spec-Bench")):
-        if name not in s:
-            continue
-        x, bases = s[name], BASES[name]
-        lines += [f"## {title}", "", "| Cấu hình | token/giây | lượt drafter /100 | lượt target /100 | tỉ trọng drafter | dựng cây, ms/lượt | học, ms/lượt | khớp target |",
-                  "|---|---|---|---|---|---|---|---|"]
-        lines += [f"| {a} | {t['tokens_per_second']} | {t['drafter_calls_per_100']} | {t['target_calls_per_100']} | {t['drafter_time_share']} | "
-                  f"{t['build_ms_per_call']} | {t['learn_ms_per_call']} | {t['same_output_as_target']} |" for a, t in x["table"].items()] + [""]
-        lines += ["| mimir64 nhanh hơn (lần), CI 95% | " + " | ".join(bases) + " |", "|---" * (len(bases) + 1) + "|"]
-        lines += [f"| {part} | " + " | ".join(ci(v[b]) for b in bases) + " |" for part, v in x["ratios"].items()] + [""]
-        calls = [b for b in bases if b in x["drafter_calls_saved_pct"]["all"]]
-        lines += ["| mimir64 bớt lượt drafter (%) | " + " | ".join(calls) + " |", "|---" * (len(calls) + 1) + "|"]
-        lines += [f"| {part} | " + " | ".join(ci(v[b], 1) for b in calls) + " |" for part, v in x["drafter_calls_saved_pct"].items()] + [""]
-        d = x["output_differences"]
-        lines += [f"Lệch output so với target: {d['differences']} chỗ, chênh logit lớn nhất {d['largest']}.", ""]
-    lines += ["| Dự đoán | Kết quả |", "|---|---|"] + [f"| {k} | {'đứng' if v else 'hỏng'} |" for k, v in s["verdicts"].items()]
-    return "\n".join(lines) + "\n"
+        if name in s:
+            lines += section(title, s[name], BASES[name])
+    return "\n".join(lines + verdicts(s)) + "\n"
 
 
 def main():

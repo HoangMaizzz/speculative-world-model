@@ -10,6 +10,10 @@ answer that the target gave to the first turn in the run of 19/12, the same for 
 requests: stores, weights and stop rule; Token Recycling its matrix.
 Decoding, checks, resume and files are those of mimir_session.py.
 Predictions: docs/MEMORY_E2E_PREDICTIONS.vi.md, P112, P113, P127-P131. Scoring: mimir_score3.py.
+
+--part 2 (session 4) runs only `spec`, on the 240 questions that part 1 left out (MT-Bench: the last five of each category; the
+other groups: questions 41-80), shuffled with seed 2. Same arms; every arm starts again from the math store alone, so the two halves
+are two separate streams. Predictions P136-P140. Scoring: mimir_score_spec.py, the new half and all 480 questions.
 Exit code 3: paused at the time budget; run again with --resume."""
 
 import argparse
@@ -26,14 +30,15 @@ from mimir_session import LIMIT, RECYCLING, TARGET, pack, phase, restore
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = "mimir_session3.zip"
 PHASES = ("holdout", "spec")
+PARTS = {1: (ARCHIVE, "mimir-session3-v1", PHASES), 2: ("mimir_session4.zip", "mimir-session4-v1", ("spec",))}
 QUESTIONS = ROOT/"experiments/review_2026-12-17/SpecBench_2_nhom/question.jsonl"
 QUESTIONS_BLOB = "2498d09719b92937c9408f9d7e6efbeaaceb0413"      # git blob of the authors' file
 GROUPS = ("mt", "translation", "summarization", "qa", "math_reasoning", "rag")
 PER_GROUP, SPEC_SEED = 40, 1
 
 
-def spec_questions():
-    """[(question id, group, first user message)] of the 240 questions, in file order"""
+def spec_questions(part=1):
+    """[(question id, group, first user message)] of the 240 questions of one half, in file order"""
     raw = QUESTIONS.read_bytes()
     assert hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest() == QUESTIONS_BLOB
     chosen, seen = [], {}
@@ -41,20 +46,20 @@ def spec_questions():
         number, category = int(row["question_id"]), row["category"]
         group, most = ("mt", 5) if 81 <= number <= 160 else (category, PER_GROUP)
         seen[category] = seen.get(category, 0) + 1
-        if seen[category] <= most:
+        if (part - 1) * most < seen[category] <= part * most:
             chosen.append((number, group, row["turns"][0]))
     assert {g: sum(x == g for _, x, _ in chosen) for g in GROUPS} == dict.fromkeys(GROUPS, PER_GROUP) and len(chosen) == 240
     return chosen
 
 
-def spec_prompts(encode):
+def spec_prompts(encode, part=1):
     """[(id "question:turn", group, tokens)]. `encode`: user message -> tokens. MT-Bench prompts (with the stored first answer)
     come from the run of 19/12, whose summarization prompts also test `encode`."""
     with ZipFile(ROOT/"experiments/specbench/specbench_checkpoint.zip") as z:
         known = {(int(r["question_id"]), int(r["turn"])): r["prompt_tokens"]
                  for r in (json.loads(z.read(n)) for n in z.namelist() if n.startswith("rows/"))}
-    questions = spec_questions()
-    Random(SPEC_SEED).shuffle(questions)
+    questions = spec_questions(part)
+    Random(SPEC_SEED + part - 1).shuffle(questions)
     out = []
     for number, group, text in questions:
         tokens = list(encode(text))
@@ -79,11 +84,13 @@ def workload():
     return (prompts, dict(holdout=math_seeds + code_seeds + math + code, spec=math_seeds + math), set(log["eos"]), log["models"], weights["weights"])
 
 
-def experiment(out, work, documents, eos, weights, q, p, limit, left):
+def experiment(out, work, documents, eos, weights, q, p, limit, left, archive=ARCHIVE):
+    """Every test in `work`. A failed check stops the first one only: later ones come after hours of finished work."""
     from mimir_engine import HOLDOUT, SPEC, Engine
-    for name, configs, options in (("holdout", HOLDOUT, dict(fatal=True)), ("spec", SPEC, dict(fatal=False, recycling=True))):
+    for i, name in enumerate(work):
+        configs, options = dict(holdout=(HOLDOUT, {}), spec=(SPEC, dict(recycling=True)))[name]
         if phase(out, name, work[name], configs, lambda cfg, name=name: Engine(cfg, eos, q.config.vocab_size, documents[name], weights),
-                 q, p, eos, limit, left, archive=ARCHIVE, **options) is None:
+                 q, p, eos, limit, left, archive=archive, fatal=not i, **options) is None:
             return False
     return True
 
@@ -95,7 +102,9 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--hours", type=float, default=11.)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--part", type=int, choices=tuple(PARTS), default=1)
     args = parser.parse_args()
+    archive, protocol, names = PARTS[args.part]
     from dataclasses import asdict
     import torch
     import transformers
@@ -124,21 +133,21 @@ def main():
     def encode(text):
         shown = tokenizer.apply_chat_template([dict(role="user", content=text)], tokenize=False, add_generation_prompt=True)
         return tokenizer(shown, add_special_tokens=False).input_ids
-    work = dict(holdout=holdout, spec=spec_prompts(encode))
+    work = {name: holdout if name == "holdout" else spec_prompts(encode, args.part) for name in names}
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     if args.resume:
-        restore(out, args.resume, (*PHASES, "state"))
+        restore(out, args.resume, (*names, "state"))
     q = load_model(paths[family["drafter"]], device_profile.drafter_device())
     p, _, _ = load_target(paths[family["target"]], dict(target_precision="fp16", target_gpu0_layers=family["eval_gpu0_layers"],
                                                         exclude_inter_gpu_transfer_time=False, single_device=device_profile.single()))
     manifest = json.loads(canonical(dict(
-        protocol="mimir-session3-v1", revision=args.revision, models=models, limit=LIMIT,
+        protocol=protocol, revision=args.revision, models=models, limit=LIMIT,
         prompts={name: [i for i, _, _ in w] for name, w in work.items()},
         prompt_tokens_sha256={name: hashlib.sha256(json.dumps([t for _, _, t in w]).encode()).hexdigest() for name, w in work.items()},
-        arms=dict(holdout={TARGET: None, **{a: asdict(c) for a, c in HOLDOUT.items()}},
-                  spec={TARGET: None, RECYCLING: None, **{a: asdict(c) for a, c in SPEC.items()}}),
-        spec_seed=SPEC_SEED, order="Williams", attention=[q.config._attn_implementation, p.config._attn_implementation], devices=devices,
+        arms={name: {TARGET: None, **({RECYCLING: None} if name == "spec" else {}), **{a: asdict(c) for a, c in (HOLDOUT if name == "holdout" else SPEC).items()}}
+              for name in names},
+        spec_seed=SPEC_SEED + args.part - 1, order="Williams", attention=[q.config._attn_implementation, p.config._attn_implementation], devices=devices,
         torch=str(torch.__version__), transformers=transformers.__version__, cuda=torch.version.cuda, dtype="float16")))
     path = out/"manifest.json"
     if path.is_file() and json.loads(path.read_bytes()) != manifest:
@@ -156,10 +165,10 @@ def main():
         infer(longest, None, RECYCLING)
         run(q, p, longest, Engine(SPEC["mimir64"], eos, q.config.vocab_size, documents["spec"][:16], weights), eos, 24, Handoff(mode="cost"))
         print(f"Ready after {(perf_counter()-started)/60:.1f} min; longest request {len(longest)} tokens", flush=True)
-        finished = experiment(out, work, documents, eos, weights, q, p, LIMIT, lambda: args.hours*3600 - (perf_counter()-started))
+        finished = experiment(out, work, documents, eos, weights, q, p, LIMIT, lambda: args.hours*3600 - (perf_counter()-started), archive)
     atomic(out/"status.json", dict(finished=finished))
-    pack(out, ARCHIVE)
-    print(f"{'Finished' if finished else 'Paused'}: {out/ARCHIVE}", flush=True)
+    pack(out, archive)
+    print(f"{'Finished' if finished else 'Paused'}: {out/archive}", flush=True)
     if not finished:
         sys.exit(3)
 
