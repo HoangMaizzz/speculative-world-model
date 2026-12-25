@@ -214,7 +214,7 @@ def check(out):
     report["other_gpu_processes"], report["problems"] = snap["foreign_gpu_procs"], problems
     (out/"check.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
     print(json.dumps(report, indent=1, ensure_ascii=False))
-    if snap["foreign_gpu_procs"]:
+    if snap["foreign_gpu_procs"] and not snap["foreign_gpu_procs"].startswith("nvidia-smi failed"):
         print("CẢNH BÁO: có tiến trình khác đang dùng GPU. Vẫn chạy được, nhưng số đo thời gian sẽ nhiễu.")
     print("OK" if not problems else "CÓ VẤN ĐỀ:\n  - " + "\n  - ".join(problems))
     return 1 if problems else 0

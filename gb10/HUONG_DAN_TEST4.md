@@ -74,7 +74,7 @@ Script chỉ đợi trước lúc nạp model. Nếu có người vào dùng gi�
 `status` in ra `ĐÃ XONG` và đường dẫn file. Gửi lại đúng một file:
 
 ```
-gb10_test4/results/gb10_test4_results.zip      (khoảng 5–10 MB)
+gb10_test4/results/gb10_test4_results.zip      (vài MB)
 ```
 
 File này chứa câu trả lời của model, thời gian đo, log chạy, và tên các tiến trình khác dùng GPU trong lúc chạy. Không có mật khẩu hay token.
