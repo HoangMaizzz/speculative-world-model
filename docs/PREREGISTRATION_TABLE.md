@@ -3,7 +3,8 @@
 Sinh bằng `scripts/preregistration_table.py` từ lịch sử git của `docs/MEMORY_E2E_PREDICTIONS.vi.md`. Ghi: commit đầu tiên thêm
 dòng định nghĩa dự đoán. Chấm: commit đầu tiên sau đó thêm dòng nêu ID kèm “đứng” hoặc “hỏng”. Mọi dự đoán có
 commit ghi trước commit chấm; cột cuối là khoảng cách thời gian. Commit chấm là lúc kết quả được ghi vào sổ, sau
-lần chạy; mã của lần chạy ghi trong manifest của từng file kết quả.
+lần chạy; mã của lần chạy ghi trong manifest của từng file kết quả. P126 được ghi trong giao thức riêng
+(`experiments/mimir_mixfrozen_2026_12_25/PROTOCOL.vi.md`), commit trước khi chạy.
 
 | ID | Ghi (commit, giờ) | Chấm (commit, giờ) |
 |---|---|---|
@@ -117,6 +118,8 @@ lần chạy; mã của lần chạy ghi trong manifest của từng file kết 
 | P109 | `fadaa9b` 2026-12-24 08:28 | `58a5ede` 2026-12-24 15:48 |
 | P110 | `fadaa9b` 2026-12-24 08:28 | `58a5ede` 2026-12-24 15:48 |
 | P111 | `432a1e0` 2026-12-24 16:02 | `8bb2703` 2026-12-25 08:32 |
+| P112 | `158bd54` 2026-12-25 08:50 | chưa chấm |
+| P113 | `158bd54` 2026-12-25 08:50 | chưa chấm |
 | P115 | `fadaa9b` 2026-12-24 08:28 | `58a5ede` 2026-12-24 15:48 |
 | P116 | `fadaa9b` 2026-12-24 08:28 | `58a5ede` 2026-12-24 15:48 |
 | P117 | `432a1e0` 2026-12-24 16:02 | `8bb2703` 2026-12-25 08:32 |
@@ -128,3 +131,9 @@ lần chạy; mã của lần chạy ghi trong manifest của từng file kết 
 | P123 | `432a1e0` 2026-12-24 16:02 | `8bb2703` 2026-12-25 08:32 |
 | P124 | `432a1e0` 2026-12-24 16:02 | `8bb2703` 2026-12-25 08:32 |
 | P125 | `432a1e0` 2026-12-24 16:02 | `8bb2703` 2026-12-25 08:32 |
+| P126 | `02739ba` 2026-12-25 08:36 | `158bd54` 2026-12-25 08:50 |
+| P127 | `158bd54` 2026-12-25 08:50 | chưa chấm |
+| P128 | `158bd54` 2026-12-25 08:50 | chưa chấm |
+| P129 | `158bd54` 2026-12-25 08:50 | chưa chấm |
+| P130 | `158bd54` 2026-12-25 08:50 | chưa chấm |
+| P131 | `158bd54` 2026-12-25 08:50 | chưa chấm |
