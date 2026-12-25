@@ -1434,3 +1434,28 @@ Phiên 1 đạt (P106, P107), nên chạy phiên 2 đúng theo kế hoạch. Ph�
 **Đọc kết quả.** P117–P120 đứng: lợi của phiên 1 không riêng cho một cặp model hay một miền. P118 hoặc P120 hỏng: ghi rõ thiết lập đó, không nói "ở mọi thiết lập". P121 hoặc P122 hỏng: không claim hơn cách học đơn giản
 ở thiết lập đó. P123 và P125 cùng đứng: có lý do đo được cho học trực tuyến (miền khác với nơi học trọng số). P123 hỏng và P125 đứng: lý do chỉ còn là đổi miền trong lúc chạy. P125 hỏng: bỏ lập luận cần học trực tuyến.
 P124 hỏng: kiểm code trước khi dùng số liệu.
+
+### Kết quả MimirDraft phiên 2 (25/12/2026, Kaggle T4×2, code `3dfdc40`, `experiments/mimir_session2/`)
+
+Chạy trọn 200 câu cho cả ba test trong 7,1 giờ. Chấm lại từ dữ liệu thô ra đúng `scores.json` của Kaggle.
+
+| # | Đo được | Đứng? |
+|---|---|---|
+| P117 | Code, so với cố định 32: 1,092× [1,085; 1,099] | đứng |
+| P118 | Code, so với cố định 64: 1,061× [1,054; 1,068] | đứng |
+| P119 | Llama, so với cố định 32: 1,046× [1,039; 1,054] | đứng |
+| P120 | Llama, so với cố định 64: 1,042× [1,034; 1,049] | đứng |
+| P121 | Code, so với kho 0,25; kho 0,1; bảng đếm 64: 1,049× [1,043; 1,055]; 1,044× [1,038; 1,050]; 1,035× [1,030; 1,041] | đứng |
+| P122 | Llama, cùng thứ tự: 1,024× [1,017; 1,031]; 1,024× [1,017; 1,031]; 1,023× [1,015; 1,030] | đứng |
+| P123 | Code, so với trọng số học sẵn trên toán: 1,026× [1,020; 1,031] | đứng |
+| P111 | Đổi miền, câu 51–200: học liên tục bớt 13,1% lượt Q [11,7; 14,6] so với bản khóa | đứng |
+| P125 | Đổi miền, câu 51–200: học liên tục nhanh hơn bản khóa 1,091× [1,081; 1,103] | đứng |
+| P124 | 123 + 242 + 36 chỗ lệch output và 64 chỗ lệch nháp: chênh logit lớn nhất 0,047 | đứng |
+
+- So với target: code 3,342× [3,257; 3,430], Llama 3,582× [3,504; 3,659].
+- Llama: nới cây 32 → 64 với trọng số cố định bớt 5,8% lượt Q nhưng chỉ nhanh hơn 1,005× [1,000; 1,009], vì mỗi lượt đắt hơn 5,6% (21,68 → 22,90 ms). MimirDraft 32 đã đạt 1,034× [1,027; 1,041].
+- Llama: học trực tuyến không hơn trọng số học sẵn trên Qwen toán (1,002× [0,996; 1,009]), đúng như đã nói trước.
+- Hậu nghiệm, đổi miền: ở hai khối code, bản khóa sau 50 câu toán chậm hơn cả trọng số cố định (0,943× [0,924; 0,961] và 0,971× [0,952; 0,988]). Học liên tục hơn trọng số cố định ở cả bốn khối (1,079–1,090×).
+- Giới hạn: "học sẵn" và "khóa" ở đây chỉ học từ toán. Chưa so với trọng số học sẵn trên hỗn hợp toán và code, nên chưa kết luận học trực tuyến là bắt buộc. 400 câu này đã dùng cho nhiều thí nghiệm trước.
+
+Tổng sổ: 103/116 đứng. Còn P97–P99 (GB10).
