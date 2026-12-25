@@ -111,6 +111,7 @@ P110,fadaa9b,2026-12-24 08:28,58a5ede,2026-12-24 15:48,"MimirDraft session 1: P1
 P111,432a1e0,2026-12-24 16:02,8bb2703,2026-12-25 08:32,"MimirDraft session 2: P111, P117-P125 registered; code, Llama and domain switch",MimirDraft session 2 results: all ten predictions hold
 P112,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P112, P113, P127-P131 registered (held-out prompts, Spec-B",MimirDraft session 3 results: all seven predictions hold
 P113,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P112, P113, P127-P131 registered (held-out prompts, Spec-B",MimirDraft session 3 results: all seven predictions hold
+P114,56fb7f4,2026-12-25 17:22,,,"MimirDraft test 4: P114, P132-P135 registered; 32B target on a GB10, runner, sco",
 P115,fadaa9b,2026-12-24 08:28,58a5ede,2026-12-24 15:48,"MimirDraft session 1: P106-P110, P115, P116 registered; C++ engine for every tre",MimirDraft session 1 results: all seven predictions hold
 P116,fadaa9b,2026-12-24 08:28,58a5ede,2026-12-24 15:48,"MimirDraft session 1: P106-P110, P115, P116 registered; C++ engine for every tre",MimirDraft session 1 results: all seven predictions hold
 P117,432a1e0,2026-12-24 16:02,8bb2703,2026-12-25 08:32,"MimirDraft session 2: P111, P117-P125 registered; code, Llama and domain switch",MimirDraft session 2 results: all ten predictions hold
@@ -128,3 +129,7 @@ P128,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P1
 P129,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P112, P113, P127-P131 registered (held-out prompts, Spec-B",MimirDraft session 3 results: all seven predictions hold
 P130,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P112, P113, P127-P131 registered (held-out prompts, Spec-B",MimirDraft session 3 results: all seven predictions hold
 P131,158bd54,2026-12-25 08:50,0c1bca5,2026-12-25 17:07,"MimirDraft session 3: P112, P113, P127-P131 registered (held-out prompts, Spec-B",MimirDraft session 3 results: all seven predictions hold
+P132,56fb7f4,2026-12-25 17:22,,,"MimirDraft test 4: P114, P132-P135 registered; 32B target on a GB10, runner, sco",
+P133,56fb7f4,2026-12-25 17:22,,,"MimirDraft test 4: P114, P132-P135 registered; 32B target on a GB10, runner, sco",
+P134,56fb7f4,2026-12-25 17:22,,,"MimirDraft test 4: P114, P132-P135 registered; 32B target on a GB10, runner, sco",
+P135,56fb7f4,2026-12-25 17:22,,,"MimirDraft test 4: P114, P132-P135 registered; 32B target on a GB10, runner, sco",
