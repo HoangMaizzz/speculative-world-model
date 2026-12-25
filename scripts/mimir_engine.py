@@ -50,6 +50,11 @@ NOISE |= {"split_4": replace(FIXED, noise=4, store=.15, noise_weight=.15, routin
 SWITCH = {name: replace(cfg, width=64, stores=2, routing="fuse", stop="")
           for name, cfg in (("fixed64", FIXED), ("mimir64_frozen50", replace(MIMIR, freeze=50)), ("mimir64_continual", MIMIR))}
 
+# Session 3. mimir64_mixfrozen starts from configs/mimir_mix_weights.json (the session passes them as `dev_weights`) and never learns.
+HOLDOUT = {a: SPEED[a] for a in ("fixed32", "fixed64", "fixed64_store.1", "bucket64_drafts", "mimir64")} | {
+    "mimir64_mixfrozen": replace(MIMIR, width=64, lr=0., dev_weights=True)}
+SPEC = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir64")}
+
 
 def library():
     """Compile once per machine and source version."""

@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LEDGER = "docs/MEMORY_E2E_PREDICTIONS.vi.md"
 
 
+# registered in the protocol of its experiment, committed before the run, and copied to the ledger with the result
+ELSEWHERE = {"P126": "experiments/mimir_mixfrozen_2026_12_25/PROTOCOL.vi.md"}
 WITHDRAWN = {"P48": "rút trước khi chạy (17/12)", "P49": "rút trước khi chạy (17/12)"}
 
 
@@ -56,6 +58,8 @@ def main():
     for n in ids:
         define = re.compile(rf"^\|\s*P{n}\s*\||\*\*P{n}\*\*\s*:|\*\*P{n} \(dự đoán\):\*\*")
         reg = res = None
+        if f"P{n}" in ELSEWHERE:
+            reg = git("log", "--reverse", "--format=%H\t%ad\t%s", "--date=iso", "--", ELSEWHERE[f"P{n}"]).splitlines()[0].split("\t", 2)
         for h, date, subject, added in commits:
             if reg is None and any(define.search(l) for l in added):
                 reg = (h, date, subject)
@@ -77,7 +81,7 @@ def main():
              "Sinh bằng `scripts/preregistration_table.py` từ lịch sử git của `" + LEDGER + "`. Ghi: commit đầu tiên thêm",
              "dòng định nghĩa dự đoán. Chấm: commit đầu tiên sau đó thêm dòng nêu ID kèm “đứng” hoặc “hỏng”. Mọi dự đoán có",
              "commit ghi trước commit chấm; cột cuối là khoảng cách thời gian. Commit chấm là lúc kết quả được ghi vào sổ, sau",
-             "lần chạy; mã của lần chạy ghi trong manifest của từng file kết quả.", "",
+             "lần chạy; mã của lần chạy ghi trong manifest của từng file kết quả. P126 được ghi trong giao thức riêng", "(`" + ELSEWHERE["P126"] + "`), commit trước khi chạy.", "",
              "| ID | Ghi (commit, giờ) | Chấm (commit, giờ) |", "|---|---|---|"]
     for r in rows:
         status = f"`{r['scored']}` {r['scored_at']}" if r["scored"] else WITHDRAWN.get(r["id"], "chưa chấm")

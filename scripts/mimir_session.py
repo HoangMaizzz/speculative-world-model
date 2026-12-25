@@ -22,6 +22,7 @@ ARCHIVE = "mimir_session1.zip"
 LIMIT = 256
 NEAR_TIE = .125
 TARGET = "target_ar"
+RECYCLING = "token_recycling"
 
 
 def workload():
@@ -43,9 +44,28 @@ def pack(out, archive=ARCHIVE):
     from io import BytesIO
     buffer = BytesIO()
     with ZipFile(buffer, "w", ZIP_DEFLATED, compresslevel=3) as z:
-        for path in sorted(p for p in out.rglob("*") if p.is_file() and p.suffix in (".json", ".csv", ".md", ".jsonl", ".log")):
+        for path in sorted(p for p in out.rglob("*") if p.is_file() and p.suffix in (".json", ".csv", ".md", ".jsonl", ".log", ".npz")):
             z.write(path, path.relative_to(out).as_posix())
     atomic_bytes(out/archive, buffer.getvalue())
+
+
+def save_recycling(out, name, count, adjacency):
+    """Token Recycling keeps P's top-8 per token across requests; no log can rebuild it. `count`: requests seen."""
+    from benchmark_full_eval import atomic_bytes
+    from io import BytesIO
+    import numpy as np
+    rows, buffer = np.flatnonzero(adjacency.any(1)), BytesIO()
+    np.savez_compressed(buffer, count=count, rows=rows, values=adjacency[rows])
+    (out/"state").mkdir(exist_ok=True)
+    atomic_bytes(out/f"state/{name}.npz", buffer.getvalue())
+
+
+def load_recycling(out, name, count, adjacency):
+    import numpy as np
+    with np.load(out/f"state/{name}.npz", allow_pickle=False) as z:
+        # saved just before the prompt's JSON: a session killed in between is one request ahead, which is harmless
+        assert int(z["count"]) in (count, count + 1), f"{name}: Token Recycling state is for another prompt"
+        adjacency[z["rows"]] = z["values"]
 
 
 def draft_difference(a, b):
@@ -109,9 +129,10 @@ def check(name, rows, configs, initial, fatal=None):
 
 
 def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4,
-          base_arm="fixed_0", fatal=None, archive=ARCHIVE):
+          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False):
     """Run one JSON per prompt. `targets`: the target's outputs by prompt, or None to run the target as an arm.
     With `targets`, drafts are compared with those of `base_arm`. `fatal`: whether a failed check stops the run.
+    `recycling`: add Token Recycling, its matrix kept across requests as in its paper.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
     from benchmark_online_corpus import atomic
@@ -119,7 +140,12 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
     from mimir_engine import run
     folder = out/name
     folder.mkdir(parents=True, exist_ok=True)
-    arms = [*([TARGET] if targets is None else []), *configs]
+    target_only = [*([TARGET] if targets is None else []), *([RECYCLING] if recycling else [])]     # arms without a drafter
+    arms = [*target_only, *configs]
+    shared = RunState()
+    if recycling:
+        from related_baselines import TokenRecyclingProposer
+        shared.recycling = TokenRecyclingProposer(p.config.vocab_size)
     done = sorted(folder.glob("*.json"))
     assert [f.name for f in done] == [f"{i:03d}.json" for i in range(len(done))]
     rows = [json.loads(f.read_bytes()) for f in done]
@@ -137,8 +163,10 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             assert e.weights() == rows[-1]["weights"].get(arm, []), f"{arm}: the replayed weights differ from the saved ones"
             if states[arm]:
                 states[arm].load(rows[-1]["handoff"][arm])
+        if recycling:
+            load_recycling(out, name, len(rows), shared.recycling.adj)
         print(f"{name}: resumed after {len(rows)} prompts", flush=True)
-    infer = make_infer(q, p, eos, limit, RunState(), measure=False)
+    infer = make_infer(q, p, eos, limit, shared, measure=False)
     slowest = 0.
     for i, (pid, dataset, prompt) in enumerate(prompts):
         if i < len(rows):
@@ -147,13 +175,15 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             return None
         stamp = perf_counter()
         order = arm_order(i, arms, balanced=True)
-        runs = {arm: infer(prompt, None, TARGET) if arm == TARGET else run(q, p, prompt, engines[arm], eos, limit, states[arm])
+        runs = {arm: infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
         outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else None, q, p)
         row = dict(id=pid, dataset=dataset, order=order, runs=runs, outputs=outputs, drafts=drafts,
                    weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind == "mimir"},
                    handoff={arm: s.state() for arm, s in states.items() if s})
+        if recycling:
+            save_recycling(out, name, i + 1, shared.recycling.adj)
         atomic(folder/f"{i:03d}.json", row)
         rows.append(json.loads((folder/f"{i:03d}.json").read_bytes()))
         slowest = max(slowest, perf_counter() - stamp)
@@ -182,17 +212,18 @@ def experiment(out, prompts, documents, eos, dev_weights, q, p, limit, left):
 def restore(out, source, phases=("speed", "noise")):
     """source: an earlier session ZIP, or the folder Kaggle unpacked it into."""
     if source.is_dir():
-        files = {p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*.json")}
+        files = {p.relative_to(source).as_posix(): p.read_bytes() for p in source.rglob("*") if p.suffix in (".json", ".npz")}
     else:
         with ZipFile(source) as z:
-            files = {n: z.read(n) for n in z.namelist() if n.endswith(".json")}
+            files = {n: z.read(n) for n in z.namelist() if n.endswith((".json", ".npz"))}
     for name, raw in files.items():
         if name != "manifest.json" and name.split("/")[0] not in phases:
             continue
         target = (out/name).resolve()
         if out.resolve() not in target.parents:
             raise ValueError(f"Unexpected member {name}")
-        json.loads(raw)
+        if name.endswith(".json"):
+            json.loads(raw)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
 

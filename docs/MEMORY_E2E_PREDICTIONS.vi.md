@@ -1459,3 +1459,54 @@ Chạy trọn 200 câu cho cả ba test trong 7,1 giờ. Chấm lại từ dữ 
 - Giới hạn: "học sẵn" và "khóa" ở đây chỉ học từ toán. Chưa so với trọng số học sẵn trên hỗn hợp toán và code, nên chưa kết luận học trực tuyến là bắt buộc. 400 câu này đã dùng cho nhiều thí nghiệm trước.
 
 Tổng sổ: 103/116 đứng. Còn P97–P99 (GB10).
+
+## Học sẵn trên cả toán và code rồi khóa (P126, replay CPU, 25/12/2026)
+
+P126 và cách đọc được chốt ở commit `02739ba` (`experiments/mimir_mixfrozen_2026_12_25/PROTOCOL.vi.md`) trước khi chạy.
+Log nháp cố định 16 token, W64, luồng đổi miền 200 câu, 10 thứ tự. Tập học 100 câu toán dev + 100 câu code không nằm trong luồng.
+
+| # | Đo được | Đứng? |
+|---|---|---|
+| P126 | Một kho gộp: học liên tục bớt 0,01% [−0,26; 0,36] lượt Q so với học sẵn hỗn hợp, trong ngưỡng ±3% | đứng |
+
+| Học liên tục bớt lượt Q so với | Một kho gộp | Hai kho riêng (như test 3) |
+|---|---|---|
+| Cố định 64 | 11,18% [10,53; 11,85] | 12,53% [11,89; 13,17] |
+| Khóa sau 50 câu | 2,33% [2,08; 2,61] | 9,75% [9,22; 10,32] |
+| Học sẵn trên toán rồi khóa | 1,64% [1,36; 1,94] | 8,35% [7,68; 9,09] |
+| **Học sẵn hỗn hợp rồi khóa** | **0,01% [−0,26; 0,36]** | **2,60% [2,20; 3,08]** |
+
+- **Khi biết trước các miền và gộp chung kho, học sẵn là đủ.** Theo cách đọc đã chốt: lý do của học trực tuyến là không cần biết trước miền và không cần tập học, không phải nhanh hơn mọi trọng số khóa.
+- **Phần lớn lợi 13,1% ở test 3 (P111) đến từ việc tách hai kho.** Gộp kho thì khóa sau 50 câu chỉ kém 2,3%. Hai kho riêng cũng không cho ít lượt hơn một kho gộp (40,31 so với 40,05 lượt trên 100 token, học liên tục).
+- Với hai kho riêng, học liên tục vẫn hơn học sẵn hỗn hợp 2,6%, cùng chiều 10/10 thứ tự: một bộ trọng số khóa không đổi được độ tin vào từng kho theo miền.
+
+Tổng sổ: 104/117 đứng. Còn P97–P99 (GB10).
+
+## MimirDraft phiên 3: câu mới và Spec-Bench (P112, P113, P127–P131, ghi 25/12/2026 trước khi chạy)
+
+Phương pháp, tham số và cách đo giữ nguyên phiên 1 và 2. MimirDraft chưa từng chạy trên bộ holdout trong repo này, kể cả bằng replay. Bộ này đã dùng một lần cho method cố định 32 (P39).
+
+**Thiết lập** (`scripts/mimir_session3.py`, chấm bằng `scripts/mimir_score3.py`). Qwen2.5 1.5B → 7B, FP16, SDPA, greedy, batch 1, tối đa 256 token, có luật dừng và hedge, Kaggle T4×2.
+
+- **Test 6, câu mới:** 300 câu của `configs/holdout_mixed_300.json` (75 MATH-500, 75 GSM8K, 50 HumanEval, 100 MBPP), xen kẽ. Một kho gộp toán và code (6.032 văn bản). 7 arm: target; cố định 32; cố định 64; cố định 64 với trọng số kho 0,1;
+  bảng đếm 64 kèm nguồn nháp cũ; MimirDraft 64; MimirDraft 64 học sẵn hỗn hợp rồi khóa (`configs/mimir_mix_weights.json`). Chỉ chạy một lần.
+- **Test 5, Spec-Bench:** sáu nhóm × 40 câu, 280 yêu cầu, chỉ kho toán, nên kho sai miền ở phần lớn các nhóm. MT-Bench lấy 5 câu đầu của mỗi thể loại (40 câu đầu theo ID thiếu hẳn bốn thể loại: code, trích xuất, STEM, nhân văn), hai lượt,
+  câu trả lời lượt 1 cố định theo target ở lần chạy 19/12. Các nhóm khác lấy 40 câu đầu. Yêu cầu trộn một lần bằng seed 1. 6 arm: target; Token Recycling; cố định 32; cố định 64; bảng đếm 64 kèm nguồn nháp cũ; MimirDraft 64.
+  Mọi arm giữ trạng thái qua các yêu cầu, kể cả ma trận của Token Recycling (đúng cách dùng trong bài gốc; lần chạy 19/12 đặt lại sau mỗi yêu cầu). Bootstrap theo câu hỏi, hai lượt của một hội thoại đi cùng nhau.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P113 | **Chính.** Câu mới: MimirDraft 64 so với cố định 32 có cận dưới CI 95% > 1,02 và so với cố định 64 có cận dưới > 1,00 | Một trong hai không đạt |
+| P127 | Câu mới: nhanh hơn cả hai baseline mạnh (cố định 64 với trọng số kho 0,1; bảng đếm 64), cả hai cận dưới > 1,00 | Một cận dưới ≤ 1,00 |
+| P128 | Câu mới: học trực tuyến ngang học sẵn hỗn hợp, cả CI của tỉ số tốc độ nằm trong (0,98; 1,02) | CI ra ngoài khoảng |
+| P112 | **Chính.** Spec-Bench, cả 240 câu: nhanh hơn Token Recycling và nhanh hơn cố định 64, cả hai cận dưới > 1,00 | Một cận dưới ≤ 1,00 |
+| P129 | Spec-Bench, cả 240 câu: nhanh hơn bảng đếm 64, cận dưới > 1,00 | Cận dưới ≤ 1,00 |
+| P130 | Spec-Bench: không nhóm nào trong sáu nhóm chậm hơn cố định 64 (CI không nằm hẳn dưới 1,00) | Có một nhóm |
+| P131 | Mọi chỗ lệch output đầu tiên so với target ở cả hai test có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Dự báo điểm.** Câu mới (suy từ hai phiên trước và replay với kho gộp): 1,08× so với cố định 32; 1,05× so với cố định 64; 1,03× so với hai baseline mạnh; 1,00× so với học sẵn hỗn hợp.
+Spec-Bench: 1,25× so với Token Recycling; 1,05× so với cố định 64; 1,02× so với bảng đếm 64. Replay trên MT-Bench và tóm tắt bớt 11,3% và 10,6% lượt Q so với cố định 64, 4,3% và 3,5% so với bảng đếm 64.
+Bốn nhóm còn lại chưa có log nào.
+
+**Đọc kết quả.** P113 hỏng: không đưa số của phiên 1 và 2 vào bài như kết quả chính. P127 hỏng: nói rõ một cách học đơn giản hoặc trọng số chỉnh trên dev là đủ trên câu mới. P128 đứng: viết đúng như cách đọc của P126. P112 hỏng ở phần cố định 64:
+lợi chỉ có khi kho đúng miền. P130 hỏng: báo cáo nhóm bị chậm. P131 hỏng: kiểm code trước khi dùng số liệu.

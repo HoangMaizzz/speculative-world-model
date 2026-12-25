@@ -1,5 +1,6 @@
 """Launch a MimirDraft session on Kaggle T4 x2, score it and pack every file. Needs no attached data.
-Session 1: mimir_session.py. Session 2: mimir_session2.py, one process per model pair; its Llama part needs HF_TOKEN."""
+Session 1: mimir_session.py. Session 2: mimir_session2.py, one process per model pair; its Llama part needs HF_TOKEN.
+Session 3: mimir_session3.py."""
 
 import argparse
 from pathlib import Path
@@ -15,7 +16,8 @@ from mimir_session import pack
 
 # archive, output folder, driver, one argument list per process, scorer, folders of results
 SESSIONS = {1: ("mimir_session1.zip", "mimir_s1", "mimir_session.py", ([],), "mimir_score.py", ("speed",)),
-            2: ("mimir_session2.zip", "mimir_s2", "mimir_session2.py", (["--models", "qwen"], ["--models", "llama"]), "mimir_score2.py", ("code", "switch", "llama"))}
+            2: ("mimir_session2.zip", "mimir_s2", "mimir_session2.py", (["--models", "qwen"], ["--models", "llama"]), "mimir_score2.py", ("code", "switch", "llama")),
+            3: ("mimir_session3.zip", "mimir_s3", "mimir_session3.py", ([],), "mimir_score3.py", ("holdout", "spec"))}
 
 
 def find_resume(folder, session=1):
