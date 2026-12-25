@@ -1510,3 +1510,26 @@ Bốn nhóm còn lại chưa có log nào.
 
 **Đọc kết quả.** P113 hỏng: không đưa số của phiên 1 và 2 vào bài như kết quả chính. P127 hỏng: nói rõ một cách học đơn giản hoặc trọng số chỉnh trên dev là đủ trên câu mới. P128 đứng: viết đúng như cách đọc của P126. P112 hỏng ở phần cố định 64:
 lợi chỉ có khi kho đúng miền. P130 hỏng: báo cáo nhóm bị chậm. P131 hỏng: kiểm code trước khi dùng số liệu.
+
+### Kết quả MimirDraft phiên 3 (25/12/2026, Kaggle T4×2, code `158bd54`, `experiments/mimir_session3/`)
+
+Chạy trọn 300 + 280 yêu cầu trong 7,0 giờ. Chấm lại từ dữ liệu thô ra đúng `scores.json` của Kaggle.
+
+| # | Đo được | Đứng? |
+|---|---|---|
+| P113 | Câu mới: so với cố định 32 là 1,081× [1,075; 1,087]; so với cố định 64 là 1,051× [1,046; 1,057] | đứng |
+| P127 | Câu mới: so với cố định 64, trọng số kho 0,1 là 1,030× [1,026; 1,035]; so với bảng đếm 64 là 1,025× [1,020; 1,029] | đứng |
+| P128 | Câu mới: so với học sẵn hỗn hợp rồi khóa là 1,000× [0,996; 1,003] | đứng |
+| P112 | Spec-Bench: so với Token Recycling là 1,260× [1,231; 1,293]; so với cố định 64 là 1,028× [1,024; 1,032] | đứng |
+| P129 | Spec-Bench: so với bảng đếm 64 là 1,020× [1,015; 1,025] | đứng |
+| P130 | Không nhóm nào chậm hơn cố định 64. Thấp nhất: tóm tắt 1,006× [0,998; 1,014] | đứng |
+| P131 | 156 + 173 chỗ lệch output: chênh logit lớn nhất 0,0625 | đứng |
+
+- So với target: câu mới 3,184× [3,124; 3,246]; Spec-Bench 1,963× [1,898; 2,036], từ 1,45× (dịch) đến 3,20× (toán).
+- Spec-Bench so với method cố định 32: 1,030× [1,025; 1,036]. Dự báo 1,05× so với cố định 64 cao hơn số đo (1,028×): ở các nhóm sai miền, kho giúp ít nên xếp hạng cũng ít tác dụng.
+- Spec-Bench: nới cây 32 → 64 với trọng số cố định không nhanh hơn, 1,003× [0,999; 1,006].
+- Hỏi đáp và dịch là hai nhóm yếu nhất: chỉ hơn Token Recycling 1,065× [1,037; 1,097] và 1,109× [1,038; 1,181].
+- Ổn định: mọi cặp ở P112, P113, P127, P129 giữ cận dưới > 1 ở từng nửa phiên và khi chỉ tính các câu cùng output. Đếm lại lượt Q của 6 arm cây trên câu mới: mọi chỗ lệch đều do nút hedge chiếm 1–2 chỗ cuối của cây.
+- Chưa xác nhận: tác giả của MimirDraft đã từng thử method trên bộ 300 câu này ngoài repo hay chưa.
+
+Tổng sổ: 111/124 đứng. Còn P97–P99 (GB10).
