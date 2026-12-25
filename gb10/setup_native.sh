@@ -44,6 +44,7 @@ make_env() {  # name, extra packages...
   fi
 }
 make_env swm -r "$REQ" nanobind==2.9.2 cmake==3.31.6 ninja==1.11.1.4 threadpoolctl
+if [ "${SWM_SKIP_EAGLE:-0}" != 1 ]; then   # the test 4 package needs no EAGLE
 make_env eagle transformers==4.53.1 accelerate==1.10.1 safetensors huggingface_hub sentencepiece protobuf tokenizers
 
 if [ ! -f "$ENV/eagle-src/COMMIT" ]; then
@@ -52,5 +53,6 @@ if [ ! -f "$ENV/eagle-src/COMMIT" ]; then
   git -C "$ENV/eagle-src" fetch -q --depth 1 https://github.com/SafeAILab/EAGLE.git "$EAGLE_COMMIT"
   git -C "$ENV/eagle-src" checkout --detach -q FETCH_HEAD
   echo "$EAGLE_COMMIT" > "$ENV/eagle-src/COMMIT"
+fi
 fi
 echo "setup done: $ENV"

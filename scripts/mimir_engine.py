@@ -55,6 +55,9 @@ HOLDOUT = {a: SPEED[a] for a in ("fixed32", "fixed64", "fixed64_store.1", "bucke
     "mimir64_mixfrozen": replace(MIMIR, width=64, lr=0., dev_weights=True)}
 SPEC = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir64")}
 
+# Test 4 on a GB10 (mimir_gb10.py): target of 32B
+BIG = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir32", "mimir64")}
+
 
 def library():
     """Compile once per machine and source version."""

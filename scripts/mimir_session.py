@@ -14,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from time import perf_counter
+from time import perf_counter, time
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,13 +173,13 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             continue
         if left() < max(120., 2 * slowest):
             return None
-        stamp = perf_counter()
+        stamp, began = perf_counter(), round(time(), 1)
         order = arm_order(i, arms, balanced=True)
         runs = {arm: infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
         outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else None, q, p)
-        row = dict(id=pid, dataset=dataset, order=order, runs=runs, outputs=outputs, drafts=drafts,
+        row = dict(id=pid, dataset=dataset, clock=[began, round(time(), 1)], order=order, runs=runs, outputs=outputs, drafts=drafts,
                    weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind == "mimir"},
                    handoff={arm: s.state() for arm, s in states.items() if s})
         if recycling:

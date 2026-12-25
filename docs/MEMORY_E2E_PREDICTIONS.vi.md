@@ -1533,3 +1533,32 @@ Chạy trọn 300 + 280 yêu cầu trong 7,0 giờ. Chấm lại từ dữ liệ
 - Chưa xác nhận: tác giả của MimirDraft đã từng thử method trên bộ 300 câu này ngoài repo hay chưa.
 
 Tổng sổ: 111/124 đứng. Còn P97–P99 (GB10).
+
+## MimirDraft test 4: target 32B trên GB10 (P114, P132–P135, ghi 25/12/2026 trước khi chạy)
+
+Test cuối của kế hoạch. Nó đo lợi co lại thế nào khi target đắt hơn nhiều so với drafter, và mô hình chi phí có báo trước được mức co đó không. Không có ngưỡng đạt về tốc độ.
+
+**Thiết lập** (`scripts/mimir_gb10.py`, chấm bằng `scripts/mimir_score4.py`, gói gửi người chạy: `gb10/build_test4_package.py`).
+
+- Qwen2.5 1.5B → Qwen2.5-32B-Instruct (revision `5ede1c97`), một GB10, SDPA, greedy, batch 1, tối đa 256 token, không lượng tử hóa. FP16; nếu target 32B tràn số ở FP16 thì target chạy BF16 (định dạng gốc) và ngưỡng near-tie đổi thành 1,0,
+  cùng tám bước số so với 0,125 của FP16 ở logit 16–32. Manifest ghi rõ kiểu số đã dùng.
+- 100 câu: 50 câu đầu mỗi bộ của test 1 (Qwen toán). Kho 3.016 văn bản vẫn là output của target 7B.
+- Sáu arm, thứ tự Williams: target; cố định 32; cố định 64; bảng đếm 64 kèm nguồn nháp cũ; MimirDraft 32; MimirDraft 64. Kế hoạch có bốn; thêm cố định 64 và bảng đếm 64 vì phiên 1–3 cho thấy đó là hai mốc cần so.
+- Hai pha trong một lần chạy: 20 câu dev (10 mỗi bộ, không trùng câu chính) → `forecast.json` → 100 câu chính. **Khác kế hoạch:** dự báo không chờ commit giữa hai pha. Công thức nằm trong commit này; file dự báo được ghi một lần trước câu chính đầu tiên,
+  kèm giờ và SHA-256, và bộ chấm tính lại từ dữ liệu thô.
+- Có tiến trình GPU khác trong > 10% số mẫu của pha chính: không chấm P114, P132, P134 (quy tắc của các lượt GB10 trước).
+
+**Dự báo.** Tốc độ và tỉ trọng drafter của từng arm ở pha chính bằng đúng số đo ở pha hiệu chỉnh. Lợi của MimirDraft 64 so với cố định 32 = 1/(1 − 0,14·s), với s là tỉ trọng drafter của cố định 32 ở pha hiệu chỉnh và 14,0% là phần lượt Q bớt được
+trên chính 100 câu này ở phiên 1 (target 7B, T4). Thử quy tắc này trên dữ liệu phiên 1 (20 câu bất kỳ ngoài 100 câu chính, 2.000 lần): cả năm arm sai ≤ 10% ở 99,8% số lần.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P114 | Với cả năm arm có drafter: tốc độ so với target sai ≤ 10% so với dự báo, và tỉ trọng drafter sai ≤ 5 điểm phần trăm | Một arm vượt một trong hai ngưỡng |
+| P132 | Tỉ trọng drafter của cố định 32 < 0,30 (target 7B: 0,57 trên T4) | ≥ 0,30 |
+| P133 | MimirDraft 64 vẫn bớt lượt Q so với cố định 32, cận dưới CI 95% > 8% | Cận dưới ≤ 8% |
+| P134 | Lợi tốc độ của MimirDraft 64 so với cố định 32 lệch ≤ 2 điểm so với 1/(1 − 0,14·s) | Lệch > 2 điểm |
+| P135 | Mọi chỗ lệch output đầu tiên có chênh logit ≤ 0,125 (FP16) hoặc ≤ 1,0 (BF16) | Một chỗ lớn hơn |
+
+**Dự báo điểm** (từ chi phí GB10 đã đo: 22,2 ms mỗi lượt Q; lượt target 7B 76 ms, nhân 4,3 theo cỡ model): s khoảng 0,20; lợi của MimirDraft 64 so với cố định 32 khoảng 1,03×. Với 100 câu, CI của lợi này rộng khoảng ±1 điểm, nên không dự đoán gì về việc CI có nằm trên 1 hay không.
+
+**Đọc kết quả.** P133 và P134 cùng đứng: MimirDraft bớt lượt drafter như cũ, và mô hình chi phí báo đúng lợi tốc độ co lại khi target đắt. P133 hỏng: phần lượt bớt được phụ thuộc target. P134 hỏng mà P133 đứng: mô hình chi phí thiếu một thành phần khi target lớn.
