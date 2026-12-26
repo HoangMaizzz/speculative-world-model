@@ -1586,3 +1586,19 @@ Phiên 3 chạy 240 câu (40 mỗi nhóm). Bộ chuẩn có 480 câu, 80 mỗi n
 | P140 | Mọi chỗ lệch output đầu tiên của nửa mới có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
 
 **Dự báo điểm.** Nửa mới: 1,96× so với target; 1,26× so với Token Recycling; 1,03× so với cố định 32 và 64; 1,02× so với bảng đếm 64. Tóm tắt vẫn là nhóm lợi ít nhất so với cố định 64, khoảng 1,01×.
+
+### Kết quả P136–P140 (chấm 26/12/2026; Kaggle T4 ×2, commit `730800f`, 280/280 yêu cầu trong 3,4 giờ; chấm lại từ dữ liệu thô trùng bản Kaggle)
+
+| # | Số đo | Kết quả |
+|---|---|---|
+| P136 | Nửa mới: 1,275× [1,246; 1,305] so với Token Recycling, 1,027× [1,021; 1,033] so với cố định 32, 1,026× [1,021; 1,031] so với cố định 64 | đứng |
+| P137 | Nửa mới: 1,018× [1,013; 1,022] so với bảng đếm 64 | đứng |
+| P138 | So với cố định 32: 1,027× và 1,030×, lệch 0,003 | đứng |
+| P139 | Gộp 480 câu: thấp nhất là tóm tắt, 1,011× [1,002; 1,019] so với cố định 64 | đứng |
+| P140 | 206 chỗ lệch output: chênh logit lớn nhất 0,0312 | đứng |
+
+- Gộp 480 câu: 1,939× [1,891; 1,988] so với target; 1,268× [1,247; 1,289] so với Token Recycling; 1,028× [1,024; 1,033] và 1,027× [1,023; 1,030] so với cố định 32 và 64; 1,019× [1,015; 1,022] so với bảng đếm 64.
+- Gộp 480 câu, cả sáu nhóm có cận dưới > 1 với cả năm đối thủ. Riêng nửa mới, RAG và tóm tắt có CI chứa 1 khi so với cố định 32 và bảng đếm 64.
+- Ổn định: cả bốn cặp của P136 và P137 giữ cận dưới > 1 ở từng nửa phiên và ở 208 câu cùng output.
+
+Tổng sổ: 116/129 đứng. Còn P97–P99, P114, P132–P135 (GB10).
