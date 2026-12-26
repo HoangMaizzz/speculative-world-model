@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--hours", type=float, default=10.)
+    parser.add_argument("--extra", nargs=argparse.REMAINDER, default=[], help="last: arguments passed on to the script")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     if not re.fullmatch("[a-f0-9]{40}", args.revision):
@@ -63,7 +64,7 @@ def main():
     bundle = ["--bundle", str(args.bundle)] if args.bundle else []
     code = run_streamed([str(python), "-u", str(repo/"scripts"/args.script), "--eagle-src", str(src), "--prompts",
                          str(args.prompts), *bundle, "--output", str(out), "--revision",
-                         args.revision, "--hours", f"{max(args.hours - .2, .1):.3f}"],
+                         args.revision, "--hours", f"{max(args.hours - .2, .1):.3f}", *args.extra],
                         cwd=repo, env=env, log_path=out/"run.log")
     if code:
         raise SystemExit(code)

@@ -96,7 +96,7 @@ def ratio_ci(num_wall, num_tok, den_wall, den_tok, seed=0, reps=4000):
     return [float(est), *map(float, np.percentile(boot, [2.5, 97.5]))]
 
 
-def method_over_eagle(rows, suite_rows, arm, seed=0, reps=4000):
+def method_over_eagle(rows, suite_rows, arm, seed=0, reps=4000, method_arm=METHOD):
     """(method speedup vs target_ar) / (EAGLE arm speedup vs naive), joint bootstrap over prompts."""
     by_id = {r["prompt"]: r for r in suite_rows}
     keep = [r for r in rows if r["prompt"] in by_id]
@@ -104,8 +104,8 @@ def method_over_eagle(rows, suite_rows, arm, seed=0, reps=4000):
         return np.array([get(r) for r in keep], float)
     tw = col(lambda r: by_id[r["prompt"]]["runs"][TARGET_ARM]["counts"]["wall_ms"])
     tt = col(lambda r: len(by_id[r["prompt"]]["runs"][TARGET_ARM]["tokens"]))
-    mw = col(lambda r: by_id[r["prompt"]]["runs"][METHOD]["counts"]["wall_ms"])
-    mt = col(lambda r: len(by_id[r["prompt"]]["runs"][METHOD]["tokens"]))
+    mw = col(lambda r: by_id[r["prompt"]]["runs"][method_arm]["counts"]["wall_ms"])
+    mt = col(lambda r: len(by_id[r["prompt"]]["runs"][method_arm]["tokens"]))
     nw, nt = col(lambda r: r["runs"]["naive"]["wall_ms"]), col(lambda r: r["runs"]["naive"]["new_tokens"])
     ew, et = col(lambda r: r["runs"][arm]["wall_ms"]), col(lambda r: r["runs"][arm]["new_tokens"])
 
@@ -122,7 +122,7 @@ def method_over_eagle(rows, suite_rows, arm, seed=0, reps=4000):
                 method_speedup=float(method), eagle_speedup=float(eagle))
 
 
-def summarize(final_rows, suite_rows, sweep, best, cost):
+def summarize(final_rows, suite_rows, sweep, best, cost, method_arm=METHOD):
     held = set(sweep)
     groups = {"held_out_160": [r for r in final_rows if r["prompt"] not in held], "all_200": final_rows}
     for dataset in sorted({r["dataset"] for r in final_rows}):
@@ -137,7 +137,8 @@ def summarize(final_rows, suite_rows, sweep, best, cost):
                                             [r["runs"][arm]["new_tokens"] for r in rows],
                                             [r["runs"]["naive"]["wall_ms"] for r in rows],
                                             [r["runs"]["naive"]["new_tokens"] for r in rows])
-            g[f"method_over_{arm}"] = method_over_eagle(rows, suite_rows, arm)
+            g[f"method_over_{arm}"] = method_over_eagle(rows, suite_rows, arm, method_arm=method_arm)
+            g[f"{arm}_tokens_per_second"] = 1000 * sum(r["runs"][arm]["new_tokens"] for r in rows) / sum(r["runs"][arm]["wall_ms"] for r in rows)
             g[f"{arm}_tokens_per_round"] = sum(r["runs"][arm]["accepted"] for r in rows) / \
                 sum(max(r["runs"][arm]["rounds"], 1) for r in rows)
             g[f"{arm}_verify_share"] = sum(r["runs"][arm]["verify_ms"] for r in rows) / \
@@ -176,6 +177,8 @@ def main():
     parser.add_argument("--hours", type=float, default=10.)
     parser.add_argument("--max-new", type=int, default=256)
     parser.add_argument("--device-map", default="auto")
+    parser.add_argument("--tree", type=int, nargs=3, help="total_token depth top_k chosen by an earlier sweep: no sweep here")
+    parser.add_argument("--method", default=METHOD, help="arm of the --prompts results that EAGLE-3 is compared with")
     args = parser.parse_args()
     started = perf_counter()
     sys.path.insert(0, str(args.eagle_src))
@@ -189,8 +192,8 @@ def main():
 
     torch.backends.cuda.matmul.allow_tf32 = False
     manifest, suite_rows = read_suite(args.prompts)
-    if manifest.get("suite") != "eagle_ref":
-        raise ValueError(f"Expected the eagle_ref suite, got {manifest.get('suite')}")
+    if manifest.get("suite") not in ("eagle_ref", "mimir_llama"):
+        raise ValueError(f"Expected the eagle_ref suite or MimirDraft session 7, got {manifest.get('suite')}")
     prompts = manifest["prompts"]
     sweep = sweep_ids(prompts)
     base = snapshot_download(TARGET, revision=manifest["models"][TARGET],
@@ -212,12 +215,13 @@ def main():
     out_of_time = lambda: (perf_counter() - started) / 3600 > args.hours
 
     with torch.inference_mode():
-        for config in CONFIGS:      # compile kernels for every tree shape; not logged
+        trees = (DEFAULT, tuple(args.tree)) if args.tree else CONFIGS
+        for config in trees:        # compile kernels for every tree shape; not logged
             run_arm(model, probe, "eagle3", prompts[0]["prompt_tokens"], 16, sync, torch, config)
         run_arm(model, probe, "naive", prompts[0]["prompt_tokens"], 16, sync, torch)
         done = {r["prompt"]: r for r in load_jsonl(sweep_path)}
         with sweep_path.open("a") as log:
-            for i, pid in enumerate(sweep):
+            for i, pid in enumerate([] if args.tree else sweep):
                 if pid in done:
                     continue
                 if out_of_time():
@@ -230,10 +234,10 @@ def main():
                 log.flush()
                 done[pid] = row
         sweep_rows = [done[p] for p in sweep if p in done]
-        if len(sweep_rows) < len(sweep):
+        if not args.tree and len(sweep_rows) < len(sweep):
             (args.output/"eagle_tune_results.json").write_text(json.dumps(dict(finished=False, stage="sweep")))
             return
-        best, cost = choose(sweep_rows)
+        best, cost = (tuple(args.tree), {}) if args.tree else choose(sweep_rows)
         print("sweep ms/token: " + ", ".join(f"{k} {v:.2f}" for k, v in sorted(cost.items(), key=lambda kv: kv[1])) +
               f" -> best {key(best)}", flush=True)
         arm_config = {"naive": None, "eagle3": DEFAULT, "eagle3_tuned": best}
@@ -262,7 +266,7 @@ def main():
     result = dict(revision=args.revision, configs=[key(c) for c in CONFIGS], default=key(DEFAULT),
                   sweep_prompts=sweep, finished=len(rows) == len(prompts), completed=len(rows),
                   devices=[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())] if cuda else ["cpu"],
-                  summary=summarize(rows, suite_rows, sweep, best, cost) if rows else None, method=__doc__.strip())
+                  summary=summarize(rows, suite_rows, sweep, best, cost, args.method) if rows else None, method=__doc__.strip())
     (args.output/"eagle_tune_results.json").write_text(json.dumps(result, indent=1))
     with ZipFile(args.output/"eagle_tune_results.zip", "w") as z:
         for name in ("eagle_tune_results.json", "sweep.jsonl", "rows.jsonl"):

@@ -129,10 +129,11 @@ def check(name, rows, configs, initial, fatal=None):
 
 
 def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4,
-          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False):
+          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False, public=None):
     """Run one JSON per prompt. `targets`: the target's outputs by prompt, or None to run the target as an arm.
     With `targets`, drafts are compared with those of `base_arm`. `fatal`: whether a failed check stops the run.
     `recycling`: add Token Recycling, its matrix kept across requests as in its paper.
+    `public`: published baselines beside the target (mimir_session5.Public), with the state they keep across requests.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
     from benchmark_online_corpus import atomic
@@ -140,9 +141,11 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
     from mimir_engine import run
     folder = out/name
     folder.mkdir(parents=True, exist_ok=True)
-    target_only = [*([TARGET] if targets is None else []), *([RECYCLING] if recycling else [])]     # arms without a drafter
+    target_only = [*([TARGET] if targets is None else []), *([RECYCLING] if recycling else []),
+                   *(public.arms if public else [])]     # arms that make_infer runs
+    assert not (recycling and public)
     arms = [*target_only, *configs]
-    shared = RunState()
+    shared = public.state if public else RunState()
     if recycling:
         from related_baselines import TokenRecyclingProposer
         shared.recycling = TokenRecyclingProposer(p.config.vocab_size)
@@ -165,8 +168,10 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
                 states[arm].load(rows[-1]["handoff"][arm])
         if recycling:
             load_recycling(out, name, len(rows), shared.recycling.adj)
+        if public:
+            public.load(out, name, prompts, rows)
         print(f"{name}: resumed after {len(rows)} prompts", flush=True)
-    infer = make_infer(q, p, eos, limit, shared, measure=False)
+    infer = make_infer(q, p, eos, limit, shared, measure=False, rest_mem=public.rest if public else None)
     slowest = 0.
     for i, (pid, dataset, prompt) in enumerate(prompts):
         if i < len(rows):
@@ -184,6 +189,8 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
                    handoff={arm: s.state() for arm, s in states.items() if s})
         if recycling:
             save_recycling(out, name, i + 1, shared.recycling.adj)
+        if public:
+            public.save(out, name, i + 1)
         atomic(folder/f"{i:03d}.json", row)
         rows.append(json.loads((folder/f"{i:03d}.json").read_bytes()))
         slowest = max(slowest, perf_counter() - stamp)

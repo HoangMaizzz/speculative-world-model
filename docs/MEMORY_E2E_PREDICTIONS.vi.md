@@ -1602,3 +1602,35 @@ Phiên 3 chạy 240 câu (40 mỗi nhóm). Bộ chuẩn có 480 câu, 80 mỗi n
 - Ổn định: cả bốn cặp của P136 và P137 giữ cận dưới > 1 ở từng nửa phiên và ở 208 câu cùng output.
 
 Tổng sổ: 116/129 đứng. Còn P97–P99, P114, P132–P135 (GB10).
+
+## MimirDraft phiên 5–7: bản cuối so với các baseline công khai (P141–P146, ghi 26/12/2026 trước khi chạy)
+
+Bảng chính của bài (17–18/12) so method cũ, cố định 32 bản Python, với các baseline công khai. MimirDraft 64 mới chỉ so trực tiếp với Token Recycling, trên Spec-Bench. Ba phiên này đo MimirDraft 64 cạnh mọi baseline, mỗi thiết lập trọn trong một phiên.
+
+**Thiết lập** (`scripts/mimir_session5.py`, chấm bằng `scripts/mimir_score5.py`). FP16, greedy, batch 1, tối đa 256 token, Kaggle T4 ×2, thứ tự Williams. Câu, kho 3.016 văn bản, model và tham số MimirDraft giữ nguyên như phiên 1 và 2.
+
+| Phiên | Cặp model | Câu | Số arm |
+|---|---|---|---|
+| 5 | Qwen2.5 1.5B → 7B | 200 câu toán | 10 |
+| 6 | Qwen2.5 1.5B → 7B | 200 câu code | 10 |
+| 7 | Llama 1B → 8B | 200 câu toán | 9, rồi EAGLE-3 trên cùng câu |
+
+- **Của ta:** cố định 32 (bản C++, để nối với các phiên trước) và MimirDraft 64.
+- **Baseline:** HF prompt lookup, HF assisted (cùng drafter), Token Recycling (giữ ma trận qua các câu), SuffixDecoding (lõi C++ chính thức, khởi đầu từ 16 văn bản mồi), SuffixDecoding + cùng kho, REST + cùng kho, Ouroboros (giữ phrase pool qua các câu; chỉ có bản cho Qwen).
+- **Cùng kho:** baseline nào dùng được kho thì có thêm bản được cấp đúng 3.016 văn bản của MimirDraft. REST dùng chính kho này làm datastore, không dùng lời giải của tập train như bảng cũ; ở `related_mem`, thêm kho làm REST nhanh hơn (60,6 → 47,5 ms/token). Ouroboros + kho không chạy lại, vì đã đo bằng 0,995× bản không kho.
+- **EAGLE-3:** head Llama chính thức, chạy trong môi trường riêng với code target của nó, gồm target của nó, cây mặc định và cây T16-D4-K6. Cây này đã chọn ngày 18/12 bằng 40 câu trong tập; số báo cáo lấy trên 160 câu còn lại. So bằng tỉ số của hai mức tăng tốc, mỗi bên so với target trong code của mình.
+- Không chạy lại static chain (kiểu Staged SD), vì đó là arm của ta chứ không phải baseline công khai.
+- Bảng có thêm cột “nếu lập nháp không tốn gì”: chỉ tính thời gian target của baseline. Cột này loại nghi vấn rằng lợi đến từ việc MimirDraft viết bằng C++.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P141 | Ở cả ba thiết lập, MimirDraft 64 nhanh hơn mọi baseline công khai trong phiên, cận dưới CI 95% > 1,3 | Một cận dưới ≤ 1,3 |
+| P142 | So với cố định 32, tỉ số lệch ≤ 0,015 so với phiên 1 và 2 (1,080 toán, 1,092 code, 1,046 Llama) | Một thiết lập lệch > 0,015 |
+| P143 | Được cấp cùng kho, SuffixDecoding nhanh hơn bản không kho ở cả ba thiết lập, cận dưới > 1 | Một cận dưới ≤ 1 |
+| P144 | Baseline mạnh nhất là Token Recycling trên toán (Qwen và Llama), SuffixDecoding (có hoặc không kho) trên code | Một thiết lập khác đi |
+| P145 | Mức tăng tốc của MimirDraft 64 chia mức của EAGLE-3 cây tinh chỉnh, 160 câu: cận dưới > 1,15 | Cận dưới ≤ 1,15 |
+| P146 | Mọi chỗ lệch output đầu tiên so với target, kể cả của baseline, có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Dự báo điểm** (từ bảng cũ, nhân lợi của MimirDraft và phần C++ nhanh hơn Python 3–4%). So với baseline mạnh nhất: khoảng 1,68× trên toán, 1,50× trên code, 1,82× trên Llama. So với EAGLE-3 cây tinh chỉnh: khoảng 1,33×. So với target: 3,2×, 3,3× và 3,6×.
+
+**Đọc kết quả.** P141 đứng thì ba phiên này thay bảng chính của bài, và mọi số trong bảng là của MimirDraft 64. P141 hỏng ở một thiết lập thì báo cáo đúng số đo ở đó và không viết “nhanh hơn mọi baseline từ 1,3×”. P142 hỏng thì tìm nguyên nhân trước khi trộn số giữa các phiên. P144 hỏng chỉ đổi tên đối thủ mạnh nhất trong bài.
