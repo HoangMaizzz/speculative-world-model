@@ -1686,3 +1686,7 @@ Kịch bản mới thêm một baseline cố định tinh chỉnh, một biến 
 **Dự báo điểm:** so với baseline công khai mạnh nhất (SuffixDecoding + cùng kho) khoảng 1,55×; `mimirx64` so với `tuned64` khoảng 1,01×.
 
 **Đọc kết quả.** P153 đứng thì bài không được viết rằng học trực tuyến nhanh hơn trọng số cố định nói chung; lợi khi đó là không phải tinh chỉnh và chịu được nguồn nhiễu. P155 đứng thì điều kiện của định lý có giá đo được, và bài phải nói rõ con số tốc độ nào dùng luật dừng nào.
+
+### Kết quả phiên 8 (Kaggle T4 ×2, 27/12/2026, commit `e3eb5de`, 300/300 câu)
+
+P147–P151 đạt ở phần holdout; mỗi mục cần cả phiên 7 (Llama) mới có kết luận, nên chưa tính vào sổ. MimirDraft 64 nhanh hơn target 3,185 [3,125; 3,246] và hơn baseline công khai mạnh nhất, SuffixDecoding + cùng kho, 1,625 [1,606; 1,644]. So với Token Recycling 1,764, SuffixDecoding 1,878, Ouroboros 2,091, REST + cùng kho 2,192, HF prompt lookup 2,283, HF assisted 2,432. So với cố định 32: 1,079 [1,073; 1,085] (phiên 3: 1,081). Cùng kho làm SuffixDecoding nhanh hơn 1,156 lần. Chênh logit lớn nhất ở chỗ lệch output là 0,0625. File: `experiments/mimir_session8`.

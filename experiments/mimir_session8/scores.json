@@ -1,0 +1,564 @@
+{
+ "settings": {
+  "holdout": {
+   "prompts": 300,
+   "table": {
+    "target_ar": {
+     "ms_per_token": 62.9,
+     "tokens_per_second": 15.9,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 100.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.0,
+     "same_output_as_target": 300
+    },
+    "token_recycling": {
+     "ms_per_token": 34.843,
+     "tokens_per_second": 28.7,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 33.7,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 5114.36,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 2.967,
+     "same_output_as_target": 270
+    },
+    "fixed32": {
+     "ms_per_token": 21.308,
+     "tokens_per_second": 46.93,
+     "drafter_calls_per_100": 32.86,
+     "target_calls_per_100": 11.06,
+     "drafter_time_share": 0.546,
+     "ms_per_drafter_call": 35.43,
+     "build_ms_per_call": 0.199,
+     "learn_ms_per_call": 0.02,
+     "tokens_per_round": 9.039,
+     "same_output_as_target": 269
+    },
+    "mimir64": {
+     "ms_per_token": 19.749,
+     "tokens_per_second": 50.63,
+     "drafter_calls_per_100": 28.08,
+     "target_calls_per_100": 10.81,
+     "drafter_time_share": 0.519,
+     "ms_per_drafter_call": 36.47,
+     "build_ms_per_call": 0.478,
+     "learn_ms_per_call": 0.042,
+     "tokens_per_round": 9.25,
+     "same_output_as_target": 273
+    },
+    "hf_assisted": {
+     "ms_per_token": 48.028,
+     "tokens_per_second": 20.82,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 0.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 73613.0,
+     "same_output_as_target": 274
+    },
+    "hf_pld": {
+     "ms_per_token": 45.09,
+     "tokens_per_second": 22.18,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 0.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 73619.0,
+     "same_output_as_target": 278
+    },
+    "ouro4_hist": {
+     "ms_per_token": 41.304,
+     "tokens_per_second": 24.21,
+     "drafter_calls_per_100": 40.94,
+     "target_calls_per_100": 18.64,
+     "drafter_time_share": 0.596,
+     "ms_per_drafter_call": 60.09,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 5.366,
+     "same_output_as_target": 270
+    },
+    "rest+mem_all": {
+     "ms_per_token": 43.28,
+     "tokens_per_second": 23.11,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 51.55,
+     "drafter_time_share": 0.057,
+     "ms_per_drafter_call": 182893.36,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.94,
+     "same_output_as_target": 279
+    },
+    "suffix_decoding": {
+     "ms_per_token": 37.098,
+     "tokens_per_second": 26.96,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 53.08,
+     "drafter_time_share": 0.001,
+     "ms_per_drafter_call": 3897.79,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.884,
+     "same_output_as_target": 275
+    },
+    "suffix_decoding+mem_all": {
+     "ms_per_token": 32.09,
+     "tokens_per_second": 31.16,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 45.32,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 4259.59,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 2.207,
+     "same_output_as_target": 278
+    }
+   },
+   "ratios": {
+    "all": {
+     "target_ar": [
+      3.1849,
+      3.1247,
+      3.246
+     ],
+     "fixed32": [
+      1.0789,
+      1.0732,
+      1.0847
+     ],
+     "hf_pld": [
+      2.2831,
+      2.2498,
+      2.3173
+     ],
+     "hf_assisted": [
+      2.4319,
+      2.4011,
+      2.4633
+     ],
+     "token_recycling": [
+      1.7642,
+      1.7363,
+      1.7935
+     ],
+     "suffix_decoding": [
+      1.8784,
+      1.8514,
+      1.9054
+     ],
+     "suffix_decoding+mem_all": [
+      1.6249,
+      1.6056,
+      1.6438
+     ],
+     "rest+mem_all": [
+      2.1915,
+      2.1503,
+      2.2351
+     ],
+     "ouro4_hist": [
+      2.0914,
+      2.068,
+      2.1161
+     ]
+    },
+    "math500": {
+     "target_ar": [
+      3.2495,
+      3.123,
+      3.3806
+     ],
+     "fixed32": [
+      1.1007,
+      1.0896,
+      1.1123
+     ],
+     "hf_pld": [
+      2.3983,
+      2.3185,
+      2.4824
+     ],
+     "hf_assisted": [
+      2.3239,
+      2.2692,
+      2.3803
+     ],
+     "token_recycling": [
+      1.7459,
+      1.6911,
+      1.8038
+     ],
+     "suffix_decoding": [
+      2.1027,
+      2.0372,
+      2.1713
+     ],
+     "suffix_decoding+mem_all": [
+      1.8031,
+      1.7607,
+      1.8449
+     ],
+     "rest+mem_all": [
+      2.1647,
+      2.1074,
+      2.2265
+     ],
+     "ouro4_hist": [
+      2.069,
+      2.0193,
+      2.1188
+     ]
+    },
+    "mbpp": {
+     "target_ar": [
+      3.1141,
+      3.006,
+      3.2312
+     ],
+     "fixed32": [
+      1.0693,
+      1.0581,
+      1.0805
+     ],
+     "hf_pld": [
+      2.3288,
+      2.2664,
+      2.395
+     ],
+     "hf_assisted": [
+      2.4762,
+      2.4156,
+      2.5409
+     ],
+     "token_recycling": [
+      1.7936,
+      1.7368,
+      1.8556
+     ],
+     "suffix_decoding": [
+      1.784,
+      1.7386,
+      1.8292
+     ],
+     "suffix_decoding+mem_all": [
+      1.4966,
+      1.4638,
+      1.5284
+     ],
+     "rest+mem_all": [
+      2.0343,
+      1.9719,
+      2.1034
+     ],
+     "ouro4_hist": [
+      2.1612,
+      2.1172,
+      2.2104
+     ]
+    },
+    "gsm8k": {
+     "target_ar": [
+      3.0677,
+      2.9757,
+      3.1637
+     ],
+     "fixed32": [
+      1.0664,
+      1.0577,
+      1.0753
+     ],
+     "hf_pld": [
+      2.2009,
+      2.1558,
+      2.2463
+     ],
+     "hf_assisted": [
+      2.3235,
+      2.2797,
+      2.367
+     ],
+     "token_recycling": [
+      1.641,
+      1.6025,
+      1.68
+     ],
+     "suffix_decoding": [
+      1.9483,
+      1.9068,
+      1.9897
+     ],
+     "suffix_decoding+mem_all": [
+      1.7641,
+      1.7255,
+      1.8017
+     ],
+     "rest+mem_all": [
+      2.2556,
+      2.1885,
+      2.3256
+     ],
+     "ouro4_hist": [
+      1.9163,
+      1.883,
+      1.9515
+     ]
+    },
+    "humaneval": {
+     "target_ar": [
+      3.4166,
+      3.2641,
+      3.5774
+     ],
+     "fixed32": [
+      1.0852,
+      1.0712,
+      1.0995
+     ],
+     "hf_pld": [
+      2.131,
+      2.0575,
+      2.2079
+     ],
+     "hf_assisted": [
+      2.6668,
+      2.5734,
+      2.7595
+     ],
+     "token_recycling": [
+      1.9152,
+      1.8435,
+      1.9893
+     ],
+     "suffix_decoding": [
+      1.632,
+      1.5597,
+      1.7028
+     ],
+     "suffix_decoding+mem_all": [
+      1.4186,
+      1.3592,
+      1.4786
+     ],
+     "rest+mem_all": [
+      2.4773,
+      2.3123,
+      2.6571
+     ],
+     "ouro4_hist": [
+      2.2396,
+      2.179,
+      2.3037
+     ]
+    },
+    "toán": {
+     "target_ar": [
+      3.1594,
+      3.0815,
+      3.2395
+     ],
+     "fixed32": [
+      1.0837,
+      1.0766,
+      1.091
+     ],
+     "hf_pld": [
+      2.3006,
+      2.2554,
+      2.348
+     ],
+     "hf_assisted": [
+      2.3235,
+      2.288,
+      2.3592
+     ],
+     "token_recycling": [
+      1.6939,
+      1.6605,
+      1.7285
+     ],
+     "suffix_decoding": [
+      2.0263,
+      1.988,
+      2.0664
+     ],
+     "suffix_decoding+mem_all": [
+      1.7837,
+      1.7553,
+      1.8115
+     ],
+     "rest+mem_all": [
+      2.2096,
+      2.1652,
+      2.2554
+     ],
+     "ouro4_hist": [
+      1.9934,
+      1.9627,
+      2.0245
+     ]
+    },
+    "code": {
+     "target_ar": [
+      3.2096,
+      3.1203,
+      3.3041
+     ],
+     "fixed32": [
+      1.0743,
+      1.0654,
+      1.0831
+     ],
+     "hf_pld": [
+      2.2663,
+      2.2187,
+      2.3166
+     ],
+     "hf_assisted": [
+      2.5364,
+      2.486,
+      2.5891
+     ],
+     "token_recycling": [
+      1.832,
+      1.7866,
+      1.8801
+     ],
+     "suffix_decoding": [
+      1.736,
+      1.6982,
+      1.7741
+     ],
+     "suffix_decoding+mem_all": [
+      1.472,
+      1.4432,
+      1.501
+     ],
+     "rest+mem_all": [
+      2.1741,
+      2.1054,
+      2.2469
+     ],
+     "ouro4_hist": [
+      2.1859,
+      2.15,
+      2.2246
+     ]
+    }
+   },
+   "over_target": {
+    "mimir64": [
+     3.1849,
+     3.1247,
+     3.246
+    ],
+    "fixed32": [
+     2.952,
+     2.9029,
+     3.0021
+    ],
+    "hf_pld": [
+     1.395,
+     1.3722,
+     1.4191
+    ],
+    "hf_assisted": [
+     1.3097,
+     1.2915,
+     1.3276
+    ],
+    "token_recycling": [
+     1.8053,
+     1.7912,
+     1.8192
+    ],
+    "suffix_decoding": [
+     1.6955,
+     1.664,
+     1.7284
+    ],
+    "suffix_decoding+mem_all": [
+     1.9601,
+     1.922,
+     2.0006
+    ],
+    "rest+mem_all": [
+     1.4533,
+     1.4292,
+     1.4784
+    ],
+    "ouro4_hist": [
+     1.5229,
+     1.5005,
+     1.5446
+    ]
+   },
+   "free_drafting": {
+    "token_recycling": [
+     1.7592,
+     1.7314,
+     1.7884
+    ],
+    "suffix_decoding": [
+     1.8746,
+     1.8476,
+     1.9015
+    ],
+    "suffix_decoding+mem_all": [
+     1.6208,
+     1.6015,
+     1.6397
+    ],
+    "rest+mem_all": [
+     2.0653,
+     2.0267,
+     2.106
+    ]
+   },
+   "store_for_suffix_decoding": [
+    1.1561,
+    1.1429,
+    1.1704
+   ],
+   "strongest": "suffix_decoding+mem_all",
+   "calls_per_token": {
+    "fixed32": 0.1106,
+    "hf_assisted": 0.0,
+    "hf_pld": 0.0,
+    "mimir64": 0.1081,
+    "ouro4_hist": 0.1864,
+    "rest+mem_all": 0.5155,
+    "suffix_decoding": 0.5308,
+    "suffix_decoding+mem_all": 0.4532,
+    "target_ar": 1.0,
+    "token_recycling": 0.337
+   },
+   "output_differences": {
+    "differences": 234,
+    "without_gap": 0,
+    "largest": 0.0625,
+    "above": []
+   }
+  }
+ },
+ "checks": {
+  "holdout": {
+   "P147": true,
+   "P148": true,
+   "P149": true,
+   "P150": true,
+   "P151": true
+  }
+ },
+ "verdicts": {},
+ "next": "Mọi mục đã chấm đều đạt."
+}
