@@ -1,7 +1,7 @@
 """Launch a MimirDraft session on Kaggle T4 x2, score it and pack every file. Needs no attached data.
 Session 1: mimir_session.py. Session 2: mimir_session2.py, one process per model pair; its Llama part needs HF_TOKEN.
 Session 3: mimir_session3.py. Session 4: its second half of Spec-Bench, scored together with the first.
-Sessions 5-7: mimir_session5.py, published baselines on math, code and Llama; session 7 needs HF_TOKEN and ends with EAGLE-3."""
+Sessions 5-8: mimir_session5.py, published baselines on math, code, Llama and the 300 holdout prompts; session 7 needs HF_TOKEN and ends with EAGLE-3."""
 
 import argparse
 from pathlib import Path
@@ -22,7 +22,7 @@ SESSIONS = {1: ("mimir_session1.zip", "mimir_s1", "mimir_session.py", ([],), "mi
             3: ("mimir_session3.zip", "mimir_s3", "mimir_session3.py", ([],), "mimir_score3.py", ("holdout", "spec")),
             4: ("mimir_session4.zip", "mimir_s4", "mimir_session3.py", (["--part", "2"],), "mimir_score_spec.py", ("spec",)),
             **{n: (f"mimir_session{n}.zip", f"mimir_s{n}", "mimir_session5.py", (["--setting", name],), "mimir_score5.py", (name,))
-               for n, name in ((5, "math"), (6, "code"), (7, "llama"))}}
+               for n, name in ((5, "math"), (6, "code"), (7, "llama"), (8, "holdout"))}}
 ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"]}     # check the gated models before any GPU work
 SUFFIX_TOOLS = ("nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4")
 

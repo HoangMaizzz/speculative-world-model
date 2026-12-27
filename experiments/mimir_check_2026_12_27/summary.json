@@ -1,0 +1,156 @@
+{
+ "tie_order": {
+  "math 32": {
+   "engine": 20806,
+   "original": 20827,
+   "original_over_engine_pct": 0.101,
+   "ci95": [
+    -0.076,
+    0.275
+   ]
+  },
+  "math 64": {
+   "engine": 19141,
+   "original": 19125,
+   "original_over_engine_pct": -0.084,
+   "ci95": [
+    -0.239,
+    0.069
+   ]
+  },
+  "code 32": {
+   "engine": 21925,
+   "original": 21910,
+   "original_over_engine_pct": -0.068,
+   "ci95": [
+    -0.225,
+    0.088
+   ]
+  },
+  "code 64": {
+   "engine": 20240,
+   "original": 20209,
+   "original_over_engine_pct": -0.153,
+   "ci95": [
+    -0.313,
+    0.015
+   ]
+  },
+  "llama 32": {
+   "engine": 22699,
+   "original": 22707,
+   "original_over_engine_pct": 0.035,
+   "ci95": [
+    -0.106,
+    0.174
+   ]
+  },
+  "llama 64": {
+   "engine": 20870,
+   "original": 20885,
+   "original_over_engine_pct": 0.072,
+   "ci95": [
+    -0.096,
+    0.237
+   ]
+  }
+ },
+ "bound": {
+  "engine math 32": {
+   "N": 20806,
+   "R": 4477,
+   "right_side": 29998.0,
+   "over_N": 1.442,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original math 32": {
+   "N": 20827,
+   "R": 4477,
+   "right_side": 30005.7,
+   "over_N": 1.441,
+   "prompts": 200,
+   "violations": 0
+  },
+  "engine math 64": {
+   "N": 19141,
+   "R": 4477,
+   "right_side": 27533.6,
+   "over_N": 1.438,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original math 64": {
+   "N": 19125,
+   "R": 4477,
+   "right_side": 27529.7,
+   "over_N": 1.439,
+   "prompts": 200,
+   "violations": 0
+  },
+  "engine code 32": {
+   "N": 21925,
+   "R": 5293,
+   "right_side": 30514.5,
+   "over_N": 1.392,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original code 32": {
+   "N": 21910,
+   "R": 5293,
+   "right_side": 30516.7,
+   "over_N": 1.393,
+   "prompts": 200,
+   "violations": 0
+  },
+  "engine code 64": {
+   "N": 20240,
+   "R": 5293,
+   "right_side": 28199.1,
+   "over_N": 1.393,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original code 64": {
+   "N": 20209,
+   "R": 5293,
+   "right_side": 28171.5,
+   "over_N": 1.394,
+   "prompts": 200,
+   "violations": 0
+  },
+  "engine llama 32": {
+   "N": 22699,
+   "R": 4776,
+   "right_side": 32354.0,
+   "over_N": 1.425,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original llama 32": {
+   "N": 22707,
+   "R": 4776,
+   "right_side": 32395.6,
+   "over_N": 1.427,
+   "prompts": 200,
+   "violations": 0
+  },
+  "engine llama 64": {
+   "N": 20870,
+   "R": 4776,
+   "right_side": 29828.9,
+   "over_N": 1.429,
+   "prompts": 200,
+   "violations": 0
+  },
+  "original llama 64": {
+   "N": 20885,
+   "R": 4776,
+   "right_side": 29844.4,
+   "over_N": 1.429,
+   "prompts": 200,
+   "violations": 0
+  }
+ }
+}

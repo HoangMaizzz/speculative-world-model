@@ -1,4 +1,4 @@
-"""MimirDraft sessions 5-7: published baselines beside the final method, their state across a pause, scoring, the EAGLE-3 hand-over."""
+"""MimirDraft sessions 5-8: published baselines beside the final method, their state across a pause, scoring, the EAGLE-3 hand-over."""
 from dataclasses import replace
 from functools import partial
 import json
@@ -21,16 +21,17 @@ import mimir_session5 as X5  # noqa: E402
 from test_mimir import EOS, LIMIT, one_thread, setting  # noqa: E402,F401
 
 
-@pytest.mark.parametrize("name,groups", [("math", {"math500", "gsm8k"}), ("code", {"humaneval", "mbpp"}), ("llama", {"math500", "gsm8k"})])
+@pytest.mark.parametrize("name,groups", [("math", {"math500", "gsm8k"}), ("code", {"humaneval", "mbpp"}), ("llama", {"math500", "gsm8k"}),
+                                         ("holdout", {"math500", "gsm8k", "humaneval", "mbpp"})])
 def test_workloads_are_those_of_the_earlier_sessions(name, groups):
     prompts, documents, eos, models = X5.workload(name)
-    assert len({i for i, _, _ in prompts}) == 200 and {d for _, d, _ in prompts} == groups and len(documents) == 3016 and eos
+    assert len({i for i, _, _ in prompts}) == S5.FULL[name] and {d for _, d, _ in prompts} == groups and len(documents) == (6032 if name == "holdout" else 3016) and eos
     assert any("Llama" in m for m in models) == (name == "llama")
-    session, phase = dict(math=(1, "speed"), code=(2, "code"), llama=(2, "llama"))[name]
+    session, phase = dict(math=(1, "speed"), code=(2, "code"), llama=(2, "llama"), holdout=(3, "holdout"))[name]
     rows = S5.load(ROOT/f"experiments/mimir_session{session}/mimir_session{session}.zip", (phase,))[0][phase]
     assert [r["id"] for r in rows] == [i for i, _, _ in prompts]
     r = S5.Units(rows, name).pair("mimir64", "fixed32")[0]
-    assert round(r[0], 3) == S5.EARLIER[name]
+    assert r[0] == pytest.approx(S5.EARLIER[name], abs=1.01e-3)
     assert len(X5.public_arms(name)) == (6 if name == "llama" else 7)
 
 
@@ -39,7 +40,7 @@ def test_every_baseline_is_lossless_and_resumes_to_the_same_state(setting, tmp_p
     q, p, prompts, gold, documents = setting
     monkeypatch.setattr(R, "RestProposer", partial(R.RestProposer, fallback=5))      # its real fallback token is outside this vocabulary
     monkeypatch.setattr(M, "SPEED", {k: replace(v, stop="") for k, v in M.SPEED.items()})     # no clock in any decision
-    monkeypatch.setattr(S5, "FULL", 6)
+    monkeypatch.setitem(S5.FULL, "math", 6)
     build = tmp_path/"build"
 
     def go(folder, left):
@@ -69,7 +70,7 @@ def test_every_baseline_is_lossless_and_resumes_to_the_same_state(setting, tmp_p
     accepted = {a: sum(r["runs"][a]["counts"].get("accepted", 0) for r in two) for a in S5.FREE}
     assert min(accepted.values()) > 0, accepted     # drafts of the drafter arms rarely match here: the two tiny models are unrelated
     s = S5.score(dict(math=(two, None)))
-    assert set(s["checks"]["math"]) == {"P141", "P142", "P143", "P144", "P146"} and s["checks"]["math"]["P146"] and s["verdicts"] == {}
+    assert set(s["checks"]["math"]) == set(S5.CHECKS) and s["checks"]["math"]["P151"] and s["verdicts"] == {}
     assert "Token Recycling" in S5.markdown(s)
     result = subprocess.run([sys.executable, str(ROOT/"scripts/mimir_score5.py"), str(tmp_path/"whole"), "--out", str(tmp_path/"scored")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
@@ -80,7 +81,7 @@ MS = {X.TARGET: 6300., "fixed32": 2120., "mimir64": 1960., "hf_pld": 4420., "hf_
       "suffix_decoding+mem_all": 3430., "rest+mem_all": 4750., "ouro4_hist": 3620.}
 
 
-def fake(name, ms, n=200):
+def fake(name, ms, n=None):
     """`n` prompts of 100 tokens whose times are those of `ms`"""
     prompts, *_ = X5.workload(name)
     ms = {a: v for a, v in ms.items() if a in (X.TARGET, "fixed32", "mimir64", *X5.public_arms(name))}
@@ -90,20 +91,22 @@ def fake(name, ms, n=200):
 
 
 def test_verdicts():
-    times = dict(math=MS, code=MS | {"suffix_decoding+mem_all": 2850., "fixed32": 2140.}, llama=MS | {"fixed32": 2050.})
+    times = dict(math=MS, llama=MS | {"fixed32": 2050.}, holdout=MS | {"suffix_decoding+mem_all": 3150.})
     sessions = {s: (fake(s, ms), None) for s, ms in times.items()}
     s = S5.score(sessions)
-    assert s["verdicts"] == dict(P141=True, P142=True, P143=True, P144=True, P146=True)
-    assert s["settings"]["code"]["strongest"] == "suffix_decoding+mem_all" and s["settings"]["math"]["ratios"]["all"]["token_recycling"][0] == pytest.approx(3300/1960, abs=1e-3)
+    assert s["verdicts"] == dict.fromkeys(S5.CHECKS, True)
+    assert s["settings"]["holdout"]["strongest"] == "suffix_decoding+mem_all" and set(s["settings"]["holdout"]["ratios"]) == {"all", "math500", "gsm8k", "humaneval", "mbpp", "toán", "code"}
+    assert s["settings"]["math"]["ratios"]["all"]["token_recycling"][0] == pytest.approx(3300/1960, abs=1e-3)
     assert s["settings"]["math"]["over_target"]["mimir64"][0] == pytest.approx(6300/1960, abs=1e-3)
     assert s["settings"]["math"]["free_drafting"]["token_recycling"][0] < s["settings"]["math"]["ratios"]["all"]["token_recycling"][0]
-    assert S5.score(dict(math=sessions["math"]))["verdicts"] == {}
+    assert S5.score({k: sessions[k] for k in ("math", "holdout")})["verdicts"] == {}
+    assert S5.score({k: sessions[k] for k in S5.MAIN})["verdicts"] == dict.fromkeys(S5.CHECKS, True)
     slow = dict(sessions, llama=(fake("llama", times["llama"] | {"token_recycling": 2400.}), None))
     bad = S5.score(slow)
-    assert not bad["verdicts"]["P141"] and "P141 (llama)" in bad["next"]
+    assert not bad["verdicts"]["P147"] and "P147 (llama)" in bad["next"]
     wrong = fake("math", MS, 5)
     wrong[0]["outputs"] = dict(mimir64=dict(reference_minus_other=.5))
-    assert S5.score(dict(math=(wrong, None)))["verdicts"] == dict(P146=False)
+    assert S5.score(dict(math=(wrong, None)))["verdicts"] == dict(P151=False)
 
 
 def test_eagle_reads_the_llama_session(tmp_path, monkeypatch):

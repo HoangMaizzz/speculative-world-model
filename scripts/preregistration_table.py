@@ -16,7 +16,8 @@ LEDGER = "docs/MEMORY_E2E_PREDICTIONS.vi.md"
 
 # registered in the protocol of its experiment, committed before the run, and copied to the ledger with the result
 ELSEWHERE = {"P126": "experiments/mimir_mixfrozen_2026_12_25/PROTOCOL.vi.md"}
-WITHDRAWN = {"P48": "rút trước khi chạy (17/12)", "P49": "rút trước khi chạy (17/12)"}
+WITHDRAWN = {"P48": "rút trước khi chạy (17/12)", "P49": "rút trước khi chạy (17/12)",
+             **{f"P{n}": "rút trước khi chạy (27/12), thay bằng P147–P151" for n in (141, 142, 143, 144, 146)}}
 
 
 def git(*args):

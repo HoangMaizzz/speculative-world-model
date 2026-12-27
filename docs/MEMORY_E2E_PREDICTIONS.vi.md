@@ -1634,3 +1634,29 @@ Bảng chính của bài (17–18/12) so method cũ, cố định 32 bản Pytho
 **Dự báo điểm** (từ bảng cũ, nhân lợi của MimirDraft và phần C++ nhanh hơn Python 3–4%). So với baseline mạnh nhất: khoảng 1,68× trên toán, 1,50× trên code, 1,82× trên Llama. So với EAGLE-3 cây tinh chỉnh: khoảng 1,33×. So với target: 3,2×, 3,3× và 3,6×.
 
 **Đọc kết quả.** P141 đứng thì ba phiên này thay bảng chính của bài, và mọi số trong bảng là của MimirDraft 64. P141 hỏng ở một thiết lập thì báo cáo đúng số đo ở đó và không viết “nhanh hơn mọi baseline từ 1,3×”. P142 hỏng thì tìm nguyên nhân trước khi trộn số giữa các phiên. P144 hỏng chỉ đổi tên đối thủ mạnh nhất trong bài.
+
+## MimirDraft phiên 8 thay phiên 5 và 6 (P147–P151, ghi 27/12/2026 trước khi chạy)
+
+Kịch bản bản 27/12 cho biết hai điều. Tốc độ học 0,2 và độ dài khóa 8 đã được chọn trên ba bộ 200 câu, nên kết quả trên các bộ đó chỉ là bổ trợ. Bộ 300 câu holdout đã được tác giả phát lại một lần trên CPU ngày 23/12, đếm lượt drafter với kho toán, sau khi đã chọn tham số; không tham số nào đổi sau đó. Vì vậy phần Qwen của bảng so với baseline công khai chuyển sang 300 câu này.
+
+- Phiên 5 (Qwen toán) và phiên 6 (Qwen code) bỏ, chưa có kết quả nào. P141–P144 và P146 rút trước khi chạy, vì chúng được phát biểu trên ba thiết lập. P145 (EAGLE-3) giữ nguyên.
+- **Phiên 8** (`scripts/mimir_session5.py --setting holdout`): Qwen2.5 1.5B → 7B, 300 câu của `configs/holdout_mixed_300.json`, một kho gộp toán và code (6.032 văn bản), cùng 10 arm như phiên 5. SuffixDecoding bản không kho khởi đầu từ 32 văn bản mồi. SuffixDecoding + cùng kho và REST + cùng kho được cấp đủ 6.032 văn bản.
+- **Phiên 7** (Llama toán, 200 câu, rồi EAGLE-3) giữ nguyên code, câu và arm.
+- So với kịch bản 6: thêm HF prompt lookup, HF assisted, REST + cùng kho và SuffixDecoding + cùng kho.
+
+| # | Dự đoán, cho cả phiên 8 và phiên 7 | Hỏng nếu |
+|---|---|---|
+| P147 | MimirDraft 64 nhanh hơn mọi baseline công khai trong phiên, cận dưới CI 95% > 1,3 | Một cận dưới ≤ 1,3 |
+| P148 | So với cố định 32, tỉ số lệch ≤ 0,015 so với phiên trước (1,081 holdout, 1,046 Llama) | Một thiết lập lệch > 0,015 |
+| P149 | Được cấp cùng kho, SuffixDecoding nhanh hơn bản không kho, cận dưới > 1 | Một cận dưới ≤ 1 |
+| P150 | Baseline mạnh nhất là SuffixDecoding + cùng kho trên holdout và Token Recycling trên Llama | Một thiết lập khác đi |
+| P151 | Mọi chỗ lệch output đầu tiên so với target, kể cả của baseline, có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Dự báo điểm.** So với baseline mạnh nhất: khoảng 1,60× trên holdout và 1,82× trên Llama. So với target: 3,2× và 3,6×. Kịch bản dự đoán 1,5–1,7× trên holdout và đặt ngưỡng đạt là cận dưới > 1; bảng kết quả báo cả hai ngưỡng.
+
+**Đọc kết quả.** P147 đứng thì phiên 8 và phiên 7 là bảng chính của bài. P147 hỏng mà cận dưới vẫn > 1 thì đạt ngưỡng của kịch bản, và bài ghi đúng số đo được. Bài viết "300 câu không dùng để chọn tham số", không viết "phương pháp chưa từng chạy trên 300 câu này".
+
+## Hai phép kiểm CPU theo kịch bản 27/12 (`experiments/mimir_check_2026_12_27`, không phải dự đoán)
+
+- **Token bằng số lần xuất hiện.** Mã gốc xếp token đạt số lần đó trước lên trước; bản cài của ta, bản đã chạy trên GPU, xếp token mới nhất lên trước. Phát lại hai thứ tự ở W = 64, mã gốc lệch −0,08% lượt drafter trên Qwen toán, −0,15% trên Qwen code, +0,07% trên Llama; cả ba CI 95% chứa 0. Bài mô tả bản đã chạy trên GPU. Số ứng viên (16 và 8) và thứ tự nhánh khi bằng xác suất khớp mã gốc.
+- **Bất đẳng thức N ≤ R + ΣL/b.** 0 câu vi phạm trên 3 bộ × 200 câu, W = 32 và 64. Vế phải cao hơn N 39–44%.

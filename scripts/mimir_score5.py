@@ -1,6 +1,7 @@
-"""Score MimirDraft sessions 5-7, the final method against published baselines.  usage: mimir_score5.py RESULTS [RESULTS ...] --out DIR
+"""Score MimirDraft sessions 5-8, the final method against published baselines.  usage: mimir_score5.py RESULTS [RESULTS ...] --out DIR
 
-RESULTS: the zip or folder of one session, or of several; a prediction gets a verdict only when its three settings are complete.
+RESULTS: the zip or folder of one session, or of several; a prediction gets a verdict only when both of its settings (holdout and
+llama) are complete. Sessions 5 and 6 (math, code) get the same tables and checks but no verdict: they were replaced by the holdout.
 Speed ratio = total ms per output token of the baseline over that of MimirDraft 64, everything included. 95% intervals: bootstrap over
 prompts, paired, stratified by dataset, 10,000 draws. "Free drafting" counts only the target's time of a baseline (prefill and
 verification): MimirDraft builds its trees in C++, so this shows what is left if a baseline proposed tokens at no cost at all.
@@ -18,11 +19,13 @@ from mimir_session5 import OLD, OURS, PUBLIC, REST_STORE, SESSION, SUFFIX, SUFFI
 
 RECYCLING = "token_recycling"
 FREE = (RECYCLING, SUFFIX, SUFFIX_STORE, REST_STORE)
-FULL = 200
+FULL = dict(math=200, code=200, llama=200, holdout=300)
+MAIN = ("holdout", "llama")
+CHECKS = ("P147", "P148", "P149", "P150", "P151")
 FLOOR, EAGLE_FLOOR, DRIFT = 1.3, 1.15, .015
-EARLIER = dict(math=1.080, code=1.092, llama=1.046)     # MimirDraft 64 over fixed32 in sessions 1 and 2
-STRONGEST = dict(math=(RECYCLING,), code=(SUFFIX, SUFFIX_STORE), llama=(RECYCLING,))
-TITLES = dict(math="Qwen 1.5B → 7B, toán", code="Qwen 1.5B → 7B, code", llama="Llama 1B → 8B, toán")
+EARLIER = dict(math=1.080, code=1.092, llama=1.046, holdout=1.081)     # MimirDraft 64 over fixed32 in sessions 1 to 3
+STRONGEST = dict(math=(RECYCLING,), code=(SUFFIX, SUFFIX_STORE), llama=(RECYCLING,), holdout=(SUFFIX_STORE,))
+TITLES = dict(math="Qwen 1.5B → 7B, toán", code="Qwen 1.5B → 7B, code", llama="Llama 1B → 8B, toán", holdout="Qwen 1.5B → 7B, 300 câu holdout")
 LABELS = {TARGET: "Target một mình", OLD: "Cố định 32 (method cũ)", OURS: "**MimirDraft 64**", "hf_pld": "HF prompt lookup", "hf_assisted": "HF assisted (cùng drafter)",
           RECYCLING: "Token Recycling", SUFFIX: "SuffixDecoding", SUFFIX_STORE: "SuffixDecoding + cùng kho", REST_STORE: "REST + cùng kho", "ouro4_hist": "Ouroboros"}
 
@@ -44,6 +47,8 @@ def read(source):
 def summary(rows, setting):
     units = Units(rows, setting)
     parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
+    if setting == "holdout":
+        parts |= {"toán": ["math500", "gsm8k"], "code": ["humaneval", "mbpp"]}
     others = [a for a in (TARGET, OLD, *PUBLIC) if a in rows[0]["runs"]]
 
     def free(arm):
@@ -82,24 +87,24 @@ def score(sessions):
         above += x["output_differences"]["above"]
         if eagle:
             x["eagle3"] = eagle_summary(eagle)
-        if len(rows) < FULL:
+        if len(rows) < FULL[s]:
             continue
         r = x["ratios"]["all"]
-        checks[s] = dict(P141=all(r[a][1] > FLOOR for a in r if a in PUBLIC), P142=abs(r[OLD][0] - EARLIER[s]) <= DRIFT,
-                         P143=x["store_for_suffix_decoding"][1] > 1, P144=x["strongest"] in STRONGEST[s], P146=not x["output_differences"]["above"])
+        checks[s] = dict(P147=all(r[a][1] > FLOOR for a in r if a in PUBLIC), P148=abs(r[OLD][0] - EARLIER[s]) <= DRIFT,
+                         P149=x["store_for_suffix_decoding"][1] > 1, P150=x["strongest"] in STRONGEST[s], P151=not x["output_differences"]["above"])
     out["checks"] = {s: {k: bool(v) for k, v in c.items()} for s, c in checks.items()}
     verdict = {}
-    if set(checks) == set(SESSION):
-        verdict = {k: all(c[k] for c in checks.values()) for k in ("P141", "P142", "P143", "P144", "P146")}
+    if set(MAIN) <= set(checks):
+        verdict = {k: all(checks[s][k] for s in MAIN) for k in CHECKS}
     if "llama" in checks and "eagle3" in out["settings"]["llama"]:
         verdict["P145"] = out["settings"]["llama"]["eagle3"]["method"]["ratio"][1] > EAGLE_FLOOR
     if above:
-        verdict["P146"] = False
+        verdict["P151"] = False
     out["verdicts"] = {k: bool(v) for k, v in sorted(verdict.items())}
     failed = [f"{k} ({s})" for s, c in checks.items() for k, v in c.items() if not v] + ["P145"] * (verdict.get("P145") is False)
     out["next"] = ("Có chỗ lệch với chênh logit > 0,125: kiểm code trước khi dùng số liệu." if above else
                    "Không đạt: " + ", ".join(failed) + "." if failed else
-                   "Mọi mục đã chấm đều đạt." if checks else "Chưa thiết lập nào đủ 200 câu.")
+                   "Mọi mục đã chấm đều đạt." if checks else "Chưa thiết lập nào đủ câu.")
     return out
 
 
@@ -112,7 +117,7 @@ def markdown(s):
     lines.append("")
     for name, x in s["settings"].items():
         t = x["table"]
-        lines += [f"## {TITLES[name]} ({x['prompts']}/{FULL} câu)", "",
+        lines += [f"## {TITLES[name]} ({x['prompts']}/{FULL[name]} câu)", "",
                   "| Cấu hình | token/giây | MimirDraft 64 nhanh hơn, CI 95% | nếu lập nháp không tốn gì | lượt target /100 token | lượt drafter /100 token | khớp target |", "|---" * 7 + "|"]
         for a in (TARGET, *(a for a in PUBLIC if a in t), OLD, OURS):
             free, v = x["free_drafting"].get(a), t[a]
@@ -130,7 +135,7 @@ def markdown(s):
                       f"({e['method']['method_speedup']:.2f} so với {e['method']['eagle_speedup']:.2f}).", ""]
     if s["checks"]:
         lines += ["| Mục | " + " | ".join(TITLES[k] for k in s["checks"]) + " |", "|---" * (len(s["checks"]) + 1) + "|"]
-        lines += [f"| {k} | " + " | ".join("đạt" if c[k] else "không đạt" for c in s["checks"].values()) + " |" for k in ("P141", "P142", "P143", "P144", "P146")] + [""]
+        lines += [f"| {k} | " + " | ".join("đạt" if c[k] else "không đạt" for c in s["checks"].values()) + " |" for k in CHECKS] + [""]
     if s["verdicts"]:
         lines += ["| Dự đoán | Kết quả |", "|---|---|"] + [f"| {k} | {'đứng' if v else 'hỏng'} |" for k, v in s["verdicts"].items()]
     return "\n".join(lines) + "\n"

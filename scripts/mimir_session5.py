@@ -1,21 +1,22 @@
-"""MimirDraft, Kaggle sessions 5-7: the final method against published baselines, all in one session per setting.
+"""MimirDraft, Kaggle sessions 5-8: the final method against published baselines, all in one session per setting.
 
-  session 5  math    Qwen2.5-1.5B -> 7B, 100 MATH-500 + 100 GSM8K
-  session 6  code    Qwen2.5-1.5B -> 7B, 100 HumanEval + 100 MBPP
+  session 8  holdout Qwen2.5-1.5B -> 7B, the 300 prompts of session 3 (75 MATH-500, 75 GSM8K, 50 HumanEval, 100 MBPP), one math + code store
   session 7  llama   Llama-3.2-1B -> 3.1-8B, the 200 math prompts; EAGLE-3 follows on the same prompts (kaggle_mimir.py)
+  session 5  math    Qwen2.5-1.5B -> 7B, 100 MATH-500 + 100 GSM8K      replaced by session 8 on 27/12: the method's learning rate and
+  session 6  code    Qwen2.5-1.5B -> 7B, 100 HumanEval + 100 MBPP      key length were chosen on these prompts
 
-Prompts, stores, models and MimirDraft are those of sessions 1 and 2; nothing in the method changed since. Arms:
+Prompts, stores, models and MimirDraft are those of sessions 1 to 3; nothing in the method changed since. Arms:
   target_ar, fixed32 (the old method, to tie this session to the earlier ones), mimir64 (the final method)
   hf_pld, hf_assisted        Hugging Face prompt lookup and assisted generation, unmodified
   token_recycling            its matrix kept across requests
-  suffix_decoding            official C++ core, tree of the request and of all earlier outputs, started from the 16 seed texts
-  suffix_decoding+mem_all    the same, started from all 3,016 texts of MimirDraft's store
-  rest+mem_all               REST with those 3,016 texts as its datastore
+  suffix_decoding            official C++ core, tree of the request and of all earlier outputs, started from the seed texts
+  suffix_decoding+mem_all    the same, started from all texts of MimirDraft's store (3,016; holdout 6,032)
+  rest+mem_all               REST with those texts as its datastore
   ouro4_hist                 Ouroboros, phrase pool kept across requests (Qwen only: its adapter is written for Qwen)
 So every baseline that can use a store also runs with the store that MimirDraft has. Details: related_baselines.py, ouro_qwen.py.
 
 Decoding, checks, resume and files are those of mimir_session.py. --setting access only checks that Llama can be downloaded.
-Predictions: docs/MEMORY_E2E_PREDICTIONS.vi.md, P141-P146. Scoring: mimir_score5.py.
+Predictions: docs/MEMORY_E2E_PREDICTIONS.vi.md, P145 and P147-P151. Scoring: mimir_score5.py.
 Exit code 3: paused at the time budget; run again with --resume."""
 
 import argparse
@@ -27,11 +28,11 @@ from time import perf_counter
 from mimir_session import LIMIT, RECYCLING, TARGET, load_recycling, pack, phase, restore, save_recycling
 
 ROOT = Path(__file__).resolve().parents[1]
-SESSION = dict(math=5, code=6, llama=7)
+SESSION = dict(math=5, code=6, llama=7, holdout=8)
 OURS, OLD = "mimir64", "fixed32"
 SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS = "suffix_decoding", "suffix_decoding+mem_all", "rest+mem_all", "ouro4_hist"
 PUBLIC = ("hf_pld", "hf_assisted", RECYCLING, SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS)
-SEEDS = 16
+SEEDS = dict(math=16, code=16, llama=16, holdout=32)      # the first texts of a store: eight per dataset
 EAGLE_TREE = (16, 4, 6)     # the best of seven trees on T4 (sweep of 18/12 on 40 of these prompts, experiments/eagle_tune)
 
 
@@ -46,7 +47,7 @@ def archive(setting):
 class Public:
     """The published baselines of one setting and the state they keep across requests"""
 
-    def __init__(self, arms, documents, vocab, suffix_build):
+    def __init__(self, arms, documents, seeds, vocab, suffix_build):
         from benchmark_full_eval import RunState
         from build_suffix_decoding import load
         from ouro_qwen import LEVEL, WINDOW
@@ -54,7 +55,7 @@ class Public:
         from related_baselines import RestDatastore, RestProposer, SuffixProposer, TokenRecyclingProposer
         cache = load(suffix_build)
         self.arms = tuple(arms)
-        self.state = RunState(recycling=TokenRecyclingProposer(vocab), suffix=SuffixProposer(cache, seed_documents=documents[:SEEDS]),
+        self.state = RunState(recycling=TokenRecyclingProposer(vocab), suffix=SuffixProposer(cache, seed_documents=documents[:seeds]),
                               suffix_mem=SuffixProposer(cache, seed_documents=documents),
                               ouro=CacheEngine(LEVEL, WINDOW) if OUROBOROS in arms else None)
         self.rest = RestProposer(RestDatastore([t for d in documents for t in d]))
@@ -77,16 +78,20 @@ class Public:
 
 
 def workload(setting):
-    """prompts [(id, dataset, tokens)], 16 seed + 3,000 store texts, EOS ids, model revisions"""
+    """prompts [(id, dataset, tokens)], seed texts then store texts, EOS ids, model revisions"""
     if setting == "math":
         import mimir_session
         prompts, documents, eos, models, _ = mimir_session.workload()
+    elif setting == "holdout":
+        import mimir_session3
+        prompts, stores, eos, models, _ = mimir_session3.workload()
+        documents = stores["holdout"]
     else:
         import mimir_session2
         work, pairs, _, _ = mimir_session2.workload()
         prompts, documents = work[setting]
         models, eos = pairs["llama" if setting == "llama" else "qwen"]
-    assert len(prompts) == 200 and len(documents) == 3016
+    assert (len(prompts), len(documents)) == ((300, 6032) if setting == "holdout" else (200, 3016))
     return prompts, documents, eos, models
 
 
@@ -97,7 +102,7 @@ def configs():
 
 def experiment(out, setting, prompts, documents, eos, q, p, limit, left, suffix_build):
     from mimir_engine import Engine
-    public = Public(public_arms(setting), documents, p.config.vocab_size, suffix_build)
+    public = Public(public_arms(setting), documents, SEEDS[setting], p.config.vocab_size, suffix_build)
     return phase(out, setting, prompts, configs(), lambda cfg: Engine(cfg, eos, q.config.vocab_size, documents), q, p, eos, limit, left,
                  archive=archive(setting), fatal=True, public=public) is not None
 
@@ -170,12 +175,12 @@ def main():
     atomic(path, manifest)
     with torch.inference_mode(), threadpool_limits(limits=2):
         prompt = prompts[0][2]          # untimed warm-up of every arm, on memories that are thrown away
-        warm = Public(public_arms(setting), documents[:SEEDS + 8], p.config.vocab_size, suffix_build)
+        warm = Public(public_arms(setting), documents[:SEEDS[setting] + 8], SEEDS[setting], p.config.vocab_size, suffix_build)
         infer = make_infer(q, p, eos, 24, warm.state, measure=False, rest_mem=warm.rest)
         for arm in (TARGET, *warm.arms):
             infer(prompt, None, arm)
         for cfg in configs().values():
-            run(q, p, prompt, Engine(cfg, eos, q.config.vocab_size, documents[:SEEDS]), eos, 24, Handoff(mode=cfg.stop))
+            run(q, p, prompt, Engine(cfg, eos, q.config.vocab_size, documents[:SEEDS[setting]]), eos, 24, Handoff(mode=cfg.stop))
         print(f"Ready after {(perf_counter()-started)/60:.1f} min", flush=True)
         finished = experiment(out, setting, prompts, documents, eos, q, p, LIMIT, lambda: args.hours*3600 - (perf_counter()-started), suffix_build)
     atomic(out/"status.json", dict(finished=finished))
