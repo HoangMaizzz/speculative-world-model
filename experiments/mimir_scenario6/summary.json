@@ -1,0 +1,370 @@
+{
+ "policies": {
+  "math": {
+   "prompts": 200,
+   "calls": {
+    "fixed64": 21132,
+    "tuned64": 19162,
+    "bucket64_drafts": 20072,
+    "mimir64": 19141,
+    "mimirx64": 18763
+   },
+   "cpu_us_per_call": {
+    "fixed64": 36,
+    "tuned64": 98,
+    "bucket64_drafts": 61,
+    "mimir64": 109,
+    "mimirx64": 170
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     0.11,
+     -0.3,
+     0.51
+    ],
+    "mimirx64 vs tuned64": [
+     -2.08,
+     -2.44,
+     -1.73
+    ],
+    "mimirx64 vs mimir64": [
+     -1.97,
+     -2.29,
+     -1.68
+    ],
+    "bucket64_drafts vs mimir64": [
+     4.86,
+     4.25,
+     5.49
+    ],
+    "fixed64 vs mimir64": [
+     10.4,
+     9.73,
+     11.06
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     1.67,
+     1.26,
+     2.08
+    ],
+    "back_off_2": [
+     0.74,
+     0.35,
+     1.14
+    ]
+   }
+  },
+  "code": {
+   "prompts": 200,
+   "calls": {
+    "fixed64": 23072,
+    "tuned64": 20550,
+    "bucket64_drafts": 21466,
+    "mimir64": 20240,
+    "mimirx64": 19814
+   },
+   "cpu_us_per_call": {
+    "fixed64": 35,
+    "tuned64": 101,
+    "bucket64_drafts": 61,
+    "mimir64": 111,
+    "mimirx64": 181
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     1.53,
+     1.06,
+     2.02
+    ],
+    "mimirx64 vs tuned64": [
+     -3.58,
+     -4.0,
+     -3.17
+    ],
+    "mimirx64 vs mimir64": [
+     -2.1,
+     -2.43,
+     -1.79
+    ],
+    "bucket64_drafts vs mimir64": [
+     6.06,
+     5.38,
+     6.77
+    ],
+    "fixed64 vs mimir64": [
+     13.99,
+     12.98,
+     15.19
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     2.87,
+     2.37,
+     3.36
+    ],
+    "back_off_2": [
+     1.77,
+     1.31,
+     2.25
+    ]
+   }
+  },
+  "llama": {
+   "prompts": 200,
+   "calls": {
+    "fixed64": 23506,
+    "tuned64": 20900,
+    "bucket64_drafts": 22092,
+    "mimir64": 20870,
+    "mimirx64": 20408
+   },
+   "cpu_us_per_call": {
+    "fixed64": 44,
+    "tuned64": 139,
+    "bucket64_drafts": 75,
+    "mimir64": 135,
+    "mimirx64": 222
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     0.14,
+     -0.29,
+     0.59
+    ],
+    "mimirx64 vs tuned64": [
+     -2.35,
+     -2.71,
+     -1.99
+    ],
+    "mimirx64 vs mimir64": [
+     -2.21,
+     -2.53,
+     -1.89
+    ],
+    "bucket64_drafts vs mimir64": [
+     5.86,
+     5.26,
+     6.44
+    ],
+    "fixed64 vs mimir64": [
+     12.63,
+     11.96,
+     13.31
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     1.56,
+     1.12,
+     2.0
+    ],
+    "back_off_2": [
+     0.72,
+     0.29,
+     1.16
+    ]
+   }
+  },
+  "dev": {
+   "prompts": 100,
+   "calls": {
+    "fixed64": 11483,
+    "tuned64": 10422,
+    "bucket64_drafts": 10947,
+    "mimir64": 10447,
+    "mimirx64": 10222
+   },
+   "cpu_us_per_call": {
+    "fixed64": 50,
+    "tuned64": 114,
+    "bucket64_drafts": 73,
+    "mimir64": 126,
+    "mimirx64": 191
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     -0.24,
+     -0.78,
+     0.29
+    ],
+    "mimirx64 vs tuned64": [
+     -1.92,
+     -2.38,
+     -1.45
+    ],
+    "mimirx64 vs mimir64": [
+     -2.15,
+     -2.57,
+     -1.72
+    ],
+    "bucket64_drafts vs mimir64": [
+     4.79,
+     3.92,
+     5.62
+    ],
+    "fixed64 vs mimir64": [
+     9.92,
+     8.88,
+     10.95
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     1.4,
+     0.85,
+     1.93
+    ],
+    "back_off_2": [
+     0.46,
+     -0.06,
+     0.98
+    ]
+   }
+  },
+  "spec": {
+   "prompts": 240,
+   "calls": {
+    "fixed64": 65609,
+    "tuned64": 59023,
+    "bucket64_drafts": 60815,
+    "mimir64": 58346,
+    "mimirx64": 57643
+   },
+   "cpu_us_per_call": {
+    "fixed64": 36,
+    "tuned64": 98,
+    "bucket64_drafts": 57,
+    "mimir64": 123,
+    "mimirx64": 203
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     1.16,
+     0.91,
+     1.41
+    ],
+    "mimirx64 vs tuned64": [
+     -2.34,
+     -2.55,
+     -2.12
+    ],
+    "mimirx64 vs mimir64": [
+     -1.2,
+     -1.36,
+     -1.06
+    ],
+    "bucket64_drafts vs mimir64": [
+     4.23,
+     3.88,
+     4.57
+    ],
+    "fixed64 vs mimir64": [
+     12.45,
+     11.79,
+     13.07
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     1.74,
+     1.49,
+     1.99
+    ],
+    "back_off_2": [
+     1.39,
+     1.14,
+     1.64
+    ]
+   }
+  },
+  "holdout": {
+   "prompts": 300,
+   "calls": {
+    "fixed64": 22853,
+    "tuned64": 21168,
+    "bucket64_drafts": 22064,
+    "mimir64": 21188,
+    "mimirx64": 20815
+   },
+   "cpu_us_per_call": {
+    "fixed64": 53,
+    "tuned64": 116,
+    "bucket64_drafts": 72,
+    "mimir64": 130,
+    "mimirx64": 198
+   },
+   "more_calls_pct": {
+    "tuned64 vs mimir64": [
+     -0.09,
+     -0.48,
+     0.29
+    ],
+    "mimirx64 vs tuned64": [
+     -1.67,
+     -2.0,
+     -1.34
+    ],
+    "mimirx64 vs mimir64": [
+     -1.76,
+     -2.02,
+     -1.51
+    ],
+    "bucket64_drafts vs mimir64": [
+     4.13,
+     3.55,
+     4.72
+    ],
+    "fixed64 vs mimir64": [
+     7.86,
+     7.21,
+     8.51
+    ]
+   },
+   "readings_vs_mimir64_pct": {
+    "back_off_1": [
+     1.4,
+     1.01,
+     1.8
+    ],
+    "back_off_2": [
+     0.64,
+     0.26,
+     1.03
+    ]
+   }
+  }
+ },
+ "stop": {
+  "rounds": 4011,
+  "ms": {
+   "drafter_call": 36.3,
+   "target_call": 68.1,
+   "per_draft_token": 1.3
+  },
+  "speed_over_no_stop": {
+   "token": {
+    "0.3": 1.088,
+    "0.4": 1.121,
+    "0.5": 1.147,
+    "0.55": 1.157,
+    "0.6": 1.161,
+    "0.65": 1.157,
+    "0.7": 1.149,
+    "0.8": 1.12
+   },
+   "end_of_call": {
+    "0.3": 1.094,
+    "0.4": 1.136,
+    "0.5": 1.175,
+    "0.55": 1.192,
+    "0.6": 1.204,
+    "0.65": 1.212,
+    "0.7": 1.217,
+    "0.8": 1.215
+   }
+  }
+ }
+}

@@ -70,20 +70,20 @@ def load_recycling(out, name, count, adjacency):
 
 def draft_difference(a, b):
     """First place where two fixed-horizon runs draft another token: (offset, position in the draft), "output" when the
-    target's text parted first, None when every draft is the same."""
+    target's text parted first, "stop" when one draft ends earlier, None when every draft is the same."""
     for x, y in zip(a["rounds"], b["rounds"]):
         if x["offset"] != y["offset"]:
             return "output"
         if tuple(x["draft"]) != tuple(y["draft"]):
             k = next((i for i, (s, t) in enumerate(zip(x["draft"], y["draft"])) if s != t), None)
-            return (x["offset"], k) if k is not None else "output"
+            return (x["offset"], k) if k is not None else "stop"
         if tuple(x["emitted"]) != tuple(y["emitted"]):
             return "output"
     return None
 
 
-def compare(prompt, runs, target, base_arm, q, p):
-    """Output against the target's; in a phase without stop rule also drafts against those of `base_arm`. Untimed."""
+def compare(prompt, runs, target, base_arm, q, p, among=None):
+    """Output against the target's; with `base_arm` also the drafts of the arms `among` (default: all) against its own. Untimed."""
     from benchmark_full_eval import p_choice
     from benchmark_retrieval_tree_100 import first_difference
     outputs, drafts = {}, {}
@@ -94,10 +94,11 @@ def compare(prompt, runs, target, base_arm, q, p):
             outputs[arm] = p_choice(p, prompt, target, run["tokens"], at) if inside else dict(position=at)
     if base_arm:
         base = runs[base_arm]
-        for arm, run in runs.items():
+        for arm in among or runs:
+            run = runs[arm]
             at = draft_difference(base, run)
-            if at == "output":
-                drafts[arm] = dict(after="output")
+            if at in ("output", "stop"):
+                drafts[arm] = dict(after=at)
             elif at is not None:
                 offset, k = at
                 pair = [next(tuple(r["draft"]) for r in x["rounds"] if r["offset"] == offset) for x in (base, run)]
@@ -116,7 +117,7 @@ def check(name, rows, configs, initial, fatal=None):
     for arm, cfg in configs.items():
         if max(c[1] for r in rows for c in r["runs"][arm]["calls"]) > cfg.width:
             problems.append(f"{arm}: more than {cfg.width} tree nodes")
-        if cfg.kind == "mimir":
+        if cfg.kind.startswith("mimir"):
             moved = rows[-1]["weights"][arm] != initial[arm]
             if moved != (cfg.lr > 0):
                 problems.append(f"{arm}: weights {'moved' if moved else 'did not move'}")
@@ -129,11 +130,12 @@ def check(name, rows, configs, initial, fatal=None):
 
 
 def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4,
-          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False, public=None):
+          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False, public=None, same_drafts=()):
     """Run one JSON per prompt. `targets`: the target's outputs by prompt, or None to run the target as an arm.
     With `targets`, drafts are compared with those of `base_arm`. `fatal`: whether a failed check stops the run.
     `recycling`: add Token Recycling, its matrix kept across requests as in its paper.
     `public`: published baselines beside the target (mimir_session5.Public), with the state they keep across requests.
+    `same_drafts`: arms whose drafts must be the same after the same text; they are compared with the first one.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
     from benchmark_online_corpus import atomic
@@ -183,9 +185,9 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         runs = {arm: infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
-        outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else None, q, p)
+        outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else same_drafts[0] if same_drafts else None, q, p, same_drafts)
         row = dict(id=pid, dataset=dataset, clock=[began, round(time(), 1)], order=order, runs=runs, outputs=outputs, drafts=drafts,
-                   weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind == "mimir"},
+                   weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind.startswith("mimir")},
                    handoff={arm: s.state() for arm, s in states.items() if s})
         if recycling:
             save_recycling(out, name, i + 1, shared.recycling.adj)

@@ -1,6 +1,8 @@
 // Retrieval trees for the drafter: n-gram memory, three ways to rank candidates, and one engine per arm.
 //   fixed   production W-node tree with fixed source weights (retrieval_tree_policy, w32_backoff)
 //   bucket  the count-table ranker of rank_calibration (fixed2_rank), optionally with a source of all old drafts (P81)
+//   tuned   fixed weights tuned jointly (experiment script of 27/12/2026, evening): same tables and sources as mimir
+//   mimirx  mimir with one more feature: the log of the normalised weight that `tuned` gives the candidate
 //   mimir   MimirDraft (first called ReCALL): online softmax ranking over sources, written from the text of the experiment
 //           script of 24/12/2026; readings of that text are listed in experiments/recall_2026_12_24/PROTOCOL.vi.md
 // Used by scripts/mimir_engine.py (GPU runs, every tree arm) and experiments/recall_2026_12_24/recall_replay.cpp (CPU).
@@ -104,6 +106,13 @@ struct Later { bool operator()(const Path& a, const Path& b) const {
 } };
 
 struct Source { const Table* t; double prior; int bit; };
+// longest key; weight per key token; weight of the next shorter key over the longer one and how many times it is applied; decay per
+// tree level; candidates kept per node. TUNED: the numbers of the script, which does not say how far to back off. One step gives the
+// gap to MimirDraft that the script reports; backing off to every shorter key needs fewer calls on all six prompt sets
+// (experiments/mimir_scenario6), so the stronger baseline is the one that runs. Old rejected suffixes fade as in PRODUCTION.
+struct Rule { int maxn; double base, back; int steps; double decay; int children; };
+static const Rule PRODUCTION{4, 4., .35, 1, .85, 6}, TUNED{8, 1.5, .6, 8, .85, 16};
+static const double TUNED_STORE = .2, TUNED_REJECTED = 1.5, TUNED_DRAFTS = .25, FLOOR = 1e-3;
 struct Result { vector<Path> nodes; double mass = 0; };
 
 struct Policy {
@@ -124,20 +133,20 @@ struct Merged {
         if (where[t] < 0) { where[t] = tok.size(); tok.push_back(t); w.push_back(0); agree.push_back(0); longest.push_back(0); kinds.push_back(0); }
         return where[t];
     }
-    void fill(const int* end, int len, const vector<Source>& src) {
-        clear(); uint64_t h[9]; int n0 = Table::hashes(end, len, 4, h); Cand c[16];
+    void fill(const int* end, int len, const vector<Source>& src, const Rule& rule = PRODUCTION) {
+        clear(); uint64_t h[9]; int n0 = Table::hashes(end, len, rule.maxn, h); Cand c[16];
         for (auto& s : src) {
             const Slot* e = nullptr; int n = n0;
             while (n && !(e = s.t->find(h[n]))) n--;
             if (!n) continue;
-            double factor = s.prior * pow(4., n); int k = s.t->top(*e, 8, c);
+            double factor = s.prior * pow(rule.base, n); int k = s.t->top(*e, 8, c);
             for (int i = 0; i < k; i++) {
                 int a = at(c[i].tok); w[a] += factor * (c[i].c / (double)(e->T + 1));
                 agree[a]++; longest[a] = max(longest[a], n); kinds[a] |= s.bit;
             }
-            if (n > 1) {
-                e = s.t->find(h[n - 1]); k = s.t->top(*e, 8, c);
-                for (int i = 0; i < k; i++) w[at(c[i].tok)] += factor * .35 * (c[i].c / (double)(e->T + 1));
+            for (int m = n - 1; m > 0 && m >= n - rule.steps; m--) {
+                e = s.t->find(h[m]); k = s.t->top(*e, 8, c); factor *= rule.back;
+                for (int i = 0; i < k; i++) w[at(c[i].tok)] += factor * (c[i].c / (double)(e->T + 1));
             }
         }
     }
@@ -156,13 +165,13 @@ struct Merged {
 };
 
 struct Fixed : Policy {
-    Merged m; Seq buf; explicit Fixed(int w) : Policy(w) {}
+    Merged m; Seq buf; Rule rule; explicit Fixed(int w, const Rule& r = PRODUCTION) : Policy(w), rule(r) {}
     void build(const Seq& ctx, const vector<Source>& src, int depth, Result& r) override {
         r.nodes.clear(); r.mass = 0; priority_queue<Path, vector<Path>, Later> heap; buf = ctx; size_t base = buf.size();
         auto expand = [&](const Path& p, double mass) {
             buf.resize(base); buf.insert(buf.end(), p.tok, p.tok + p.len);
-            m.fill(buf.data() + buf.size(), min<size_t>(4, buf.size()), src);
-            int idx[6]; double total; int n = m.best(6, idx, total);
+            m.fill(buf.data() + buf.size(), min<size_t>(rule.maxn, buf.size()), src, rule);
+            int idx[16]; double total; int n = m.best(rule.children, idx, total);
             for (int i = 0; i < n; i++) if (m.w[idx[i]] > 0) {
                 Path q = p; q.tok[q.len++] = m.tok[idx[i]]; q.neg = -mass * m.w[idx[i]] / total; heap.push(q);
             }
@@ -170,7 +179,7 @@ struct Fixed : Policy {
         Path root{}; if (depth > 0) expand(root, 1.);
         while (!heap.empty() && (int)r.nodes.size() < width) {
             Path p = heap.top(); heap.pop(); r.nodes.push_back(p);
-            if (p.len < depth && (int)r.nodes.size() < width) expand(p, -p.neg * .85);
+            if (p.len < depth && (int)r.nodes.size() < width) expand(p, -p.neg * rule.decay);
         }
     }
 };
@@ -223,9 +232,9 @@ struct Mimir : Policy {
     vector<int> where; Seq buf;
     // one expanded node: candidate tokens, probabilities and their active features
     struct Node { vector<int> tok; vector<double> p; vector<int> off, src; vector<pair<int, float>> feat; double none; int nf[8]; };
-    vector<int> srcmask, order; vector<vector<pair<int, float>>> fs;
-    Mimir(int width, int s, double rate, int vocab) : Policy(width), S(s), P(s * L * NF + s + s * (L + 1)), lr(rate), logv(log((double)vocab)),
-        w(P, 0), G(P, .1), grad(P, 0), mark(P, 0), where(1 << 18, -1) {
+    vector<int> srcmask, order; vector<vector<pair<int, float>>> fs; bool extra; Merged fixed; vector<Source> tuned;     // tuned: the sources of the tuned fixed policy (mimirx)
+    Mimir(int width, int s, double rate, int vocab, bool x = false) : Policy(width), S(s), P(s * L * NF + s + s * (L + 1) + x), lr(rate), logv(log((double)vocab)),
+        w(P, 0), G(P, .1), grad(P, 0), mark(P, 0), where(1 << 18, -1), extra(x) {
         for (int a = 0; a < S; a++) for (int n = 1; n <= L; n++) { w[id(a, n, 0)] = .15 * n; w[id(a, n, 1)] = .35; w[id(a, n, 3)] = .3; }
     }
     int id(int s, int n, int f) const { return (s * L + n - 1) * NF + f; }
@@ -252,9 +261,11 @@ struct Mimir : Policy {
                 }
             }
         }
-        int K = r.tok.size(); double top = z;
+        int K = r.tok.size(); double top = z, total = 0;
+        if (extra) { fixed.fill(end, min(len, TUNED.maxn), tuned, TUNED); for (double x : fixed.w) total += x; }
         for (int a = 0; a < K; a++) {
             int m = srcmask[a]; if (!(m & (m - 1))) { int q = only(__builtin_ctz(m)); r.p[a] += w[q]; fs[a].push_back({q, 1.f}); }
+            if (extra) { int b = fixed.where[r.tok[a]]; float x = log((b < 0 ? 0. : fixed.w[b] / total) + FLOOR); r.p[a] += w[P - 1] * x; fs[a].push_back({P - 1, x}); }
             top = max(top, r.p[a]); where[r.tok[a]] = -1;
         }
         double sum = r.none = exp(z - top); for (double& x : r.p) sum += x = exp(x - top);
@@ -297,19 +308,19 @@ struct Mimir : Policy {
 struct Call { int tokens, nodes; double mass; int missed; vector<double> losses; };
 
 struct Engine {
-    bool mimir, drafts; int maxn, noise; double noise_prior, draft_prior; vector<double> prior; vector<char> eos;
+    bool mimir, wide, drafts; int maxn, noise; double noise_prior, draft_prior; vector<double> prior; vector<char> eos;
     vector<Table> bank, fake, tails; Table all_drafts, hist, rejected; Policy* pol; Mimir* rec = nullptr;
     vector<Source> src; Seq full, ctx; Result last; vector<Call> calls; vector<double> losses; bool log = true;
 
-    // kind: fixed | bucket | mimir. prior: weight of each store (fixed, bucket). draft_prior > 0: bucket with the old-draft source
+    // kind: fixed | bucket | tuned | mimir | mimirx. prior: weight of each store (fixed, bucket). draft_prior > 0: bucket with the old-draft source
     Engine(const string& kind, int width, vector<double> p, int fakes, double np, double dp, bool with_drafts, double lr, int vocab, const Seq& ends)
-        : mimir(kind == "mimir"), drafts(mimir ? with_drafts : dp > 0), maxn(mimir ? 8 : 4), noise(fakes), noise_prior(np), draft_prior(dp),
-          prior(p), eos(1 << 18, 0), all_drafts(maxn, mimir, 1 << 16), hist(maxn, mimir), rejected(maxn, mimir) {
+        : mimir(kind == "mimir" || kind == "mimirx"), wide(mimir || kind == "tuned"), drafts(wide ? with_drafts : dp > 0), maxn(wide ? 8 : 4), noise(fakes), noise_prior(np), draft_prior(dp),
+          prior(p), eos(1 << 18, 0), all_drafts(maxn, wide, 1 << 16), hist(maxn, wide), rejected(maxn, wide) {
         for (int e : ends) eos[e] = 1;
-        for (size_t s = 0; s < prior.size(); s++) bank.emplace_back(maxn, mimir, 1 << 20);
-        for (int k = 0; k < fakes; k++) fake.emplace_back(maxn, mimir, 1 << 20);
+        for (size_t s = 0; s < prior.size(); s++) bank.emplace_back(maxn, wide, 1 << 20);
+        for (int k = 0; k < fakes; k++) fake.emplace_back(maxn, wide, 1 << 20);
         int S = 1 + prior.size() + fakes + 1 + (drafts ? 1 : 0);
-        if (mimir) pol = rec = new Mimir(width, S, lr, vocab); else if (kind == "bucket") pol = new Bucket(width); else pol = new Fixed(width);
+        if (mimir) pol = rec = new Mimir(width, S, lr, vocab, kind == "mimirx"); else if (wide) pol = new Fixed(width, TUNED); else if (kind == "bucket") pol = new Bucket(width); else pol = new Fixed(width);
     }
     Engine(const Engine&) = delete;
     ~Engine() { delete pol; }
@@ -318,13 +329,20 @@ struct Engine {
     void add_noise(int k, const Seq& doc, mt19937_64& g) { Seq next(doc.size()); for (int& x : next) x = doc[g() % doc.size()]; fake[k].append(doc, 0, &next); }
 
     void start(const Seq& prompt) {
-        hist = Table(maxn, mimir); rejected = Table(maxn, mimir); tails.clear(); full = prompt; calls.clear(); hist.append(prompt); link();
+        hist = Table(maxn, wide); rejected = Table(maxn, wide); tails.clear(); full = prompt; calls.clear(); hist.append(prompt); link();
     }
     void link() {       // the sources of the coming round, in the order of the production run
-        src.clear(); src.push_back({&hist, 1., 1}); for (size_t s = 0; s < bank.size(); s++) src.push_back({&bank[s], prior[s], 2});
-        for (auto& f : fake) src.push_back({&f, noise_prior, 2});
-        if (mimir) { src.push_back({&rejected, 0, 4}); if (drafts) src.push_back({&all_drafts, 0, 8}); }
-        else { if (drafts) src.push_back({&all_drafts, draft_prior, 8}); double x = 1.5; for (int k = (int)tails.size() - 1; k >= 0; k--, x *= .75) src.push_back({&tails[k], x, 4}); }
+        auto fixed = [&](vector<Source>& to, double store, double noisy, double old, double x) {
+            to.clear(); to.push_back({&hist, 1., 1}); for (size_t s = 0; s < bank.size(); s++) to.push_back({&bank[s], store < 0 ? prior[s] : store, 2});
+            for (auto& f : fake) to.push_back({&f, noisy, 2});
+            if (drafts) to.push_back({&all_drafts, old, 8});
+            for (int k = (int)tails.size() - 1; k >= 0; k--, x *= .75) to.push_back({&tails[k], x, 4});
+        };
+        if (!mimir) { if (wide) fixed(src, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED); else fixed(src, -1, noise_prior, draft_prior, 1.5); return; }
+        src.clear(); src.push_back({&hist, 0, 1}); for (auto& b : bank) src.push_back({&b, 0, 2});
+        for (auto& f : fake) src.push_back({&f, 0, 2});
+        src.push_back({&rejected, 0, 4}); if (drafts) src.push_back({&all_drafts, 0, 8});
+        if (rec->extra) fixed(rec->tuned, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
     }
     const Result& build(const Seq& context, int depth) { ctx = context; pol->build(ctx, src, min(depth, MAXD), last); return last; }
     // the greedy tokens the drafter produced in the call just built, from the root on
@@ -339,10 +357,11 @@ struct Engine {
             if (e > a + 1) {
                 Seq s = before; size_t b = s.size() + a + 1; s.insert(s.end(), d.begin(), d.begin() + e);
                 if (b > (size_t)maxn) { s.erase(s.begin(), s.begin() + (b - maxn)); b = maxn; }
-                if (mimir) rejected.append(s, b); else { tails.emplace_back(4, false, 1 << 7); tails.back().append(s, b); if (tails.size() > 4) tails.erase(tails.begin()); }
+                if (mimir) rejected.append(s, b);
+                if (!mimir || rec->extra) { tails.emplace_back(maxn, wide, 1 << 7); tails.back().append(s, b); if (tails.size() > 4) tails.erase(tails.begin()); }
             }
         }
-        if (drafts) { Seq s = before; size_t e = d.size(); if (!mimir) for (e = 0; e < d.size() && !eos[d[e]];) e++;     // P81 cut before end-of-text
+        if (drafts) { Seq s = before; size_t e = d.size(); if (!wide) for (e = 0; e < d.size() && !eos[d[e]];) e++;     // P81 cut before end-of-text
             s.insert(s.end(), d.begin(), d.begin() + e); all_drafts.append(s, before.size()); }
         Seq s = before; s.insert(s.end(), emitted.begin(), emitted.end()); hist.append(s, before.size());
         full.insert(full.end(), emitted.begin(), emitted.end()); link();

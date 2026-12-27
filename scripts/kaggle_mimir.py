@@ -1,7 +1,8 @@
 """Launch a MimirDraft session on Kaggle T4 x2, score it and pack every file. Needs no attached data.
 Session 1: mimir_session.py. Session 2: mimir_session2.py, one process per model pair; its Llama part needs HF_TOKEN.
 Session 3: mimir_session3.py. Session 4: its second half of Spec-Bench, scored together with the first.
-Sessions 5-8: mimir_session5.py, published baselines on math, code, Llama and the 300 holdout prompts; session 7 needs HF_TOKEN and ends with EAGLE-3."""
+Sessions 5-8: mimir_session5.py, published baselines on math, code, Llama and the 300 holdout prompts; session 7 needs HF_TOKEN and ends with EAGLE-3.
+Sessions 9 and 10: scenario 6, the same driver on the holdout prompts and on Llama (HF_TOKEN, EAGLE-3)."""
 
 import argparse
 from pathlib import Path
@@ -22,16 +23,18 @@ SESSIONS = {1: ("mimir_session1.zip", "mimir_s1", "mimir_session.py", ([],), "mi
             3: ("mimir_session3.zip", "mimir_s3", "mimir_session3.py", ([],), "mimir_score3.py", ("holdout", "spec")),
             4: ("mimir_session4.zip", "mimir_s4", "mimir_session3.py", (["--part", "2"],), "mimir_score_spec.py", ("spec",)),
             **{n: (f"mimir_session{n}.zip", f"mimir_s{n}", "mimir_session5.py", (["--setting", name],), "mimir_score5.py", (name,))
-               for n, name in ((5, "math"), (6, "code"), (7, "llama"), (8, "holdout"))}}
-ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"]}     # check the gated models before any GPU work
+               for n, name in ((5, "math"), (6, "code"), (7, "llama"), (8, "holdout"))},
+            **{n: (f"mimir_session{n}.zip", f"mimir_s{n}", "mimir_session5.py", (["--setting", name],), "mimir_score6.py", (name,))
+               for n, name in ((9, "holdout6"), (10, "llama6"))}}
+ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"], 10: ["--setting", "access"]}     # check the gated models before any GPU work
 SUFFIX_TOOLS = ("nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4")
 
 
-def eagle(repo, revision, out, hours):
+def eagle(repo, revision, out, hours, setting="llama"):
     """EAGLE-3 on the prompts of the finished Llama session, in its own environment. A failure here keeps the session's results."""
     from mimir_session5 import EAGLE_TREE, OURS, export_for_eagle
     folder = Path(tempfile.mkdtemp(prefix="eagle_prompts_"))
-    export_for_eagle(out, folder)
+    export_for_eagle(out, folder, setting)
     if hours < 2:       # it takes about 1.5 hours; a partial run cannot be compared
         print(f"EAGLE-3 skipped: {hours:.1f} h left. Save this output and run again with RESUME.", flush=True)
         return 3
@@ -81,9 +84,9 @@ def main():
         code = run_streamed(command, cwd=repo, env=env, log_path=out/("run.log" if len(processes) == 1 else f"run_{extra[-1]}.log"))
         if code:
             break
-    if args.session == 7 and code == 0:
+    if args.session in (7, 10) and code == 0:
         pack(out, archive)
-        code = eagle(repo, args.revision, out, args.hours - (perf_counter()-started)/3600)
+        code = eagle(repo, args.revision, out, args.hours - (perf_counter()-started)/3600, SESSIONS[args.session][-1][0])
         if code not in (0, 3):
             print(f"EAGLE-3 failed (exit code {code}); the other results are complete and packed.", flush=True)
             code = 0

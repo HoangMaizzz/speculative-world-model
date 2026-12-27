@@ -25,6 +25,10 @@ MARGIN_PRIOR = (0.18505821, 0., -1.21619561, 0.)
 # Cost priors (ms per Q packet, ms per P call, tokens per Q packet, committed tokens per ms) from the
 # T4x2 W32 benchmark; each run replaces them with online measurements.
 COST_PRIOR = (33.3, 89.4, 2.6, 10.6 / (6 * 33.3 + 89.4))
+# "token": the draft ends at its first token with S < TOKEN_TAU, S from the frozen hazard prior. Q's greedy chain alone decides, so
+# every retrieval policy drafts the same tokens after the same text (the other rules look only when a packet ends, and the policy
+# decides where packets end). Chosen on the 200 math prompts: experiments/mimir_scenario6.
+TOKEN_TAU = .6
 
 
 @dataclass(frozen=True)
@@ -154,7 +158,7 @@ class Handoff:
 
     def __init__(self, lr=.02, mode="cost", tau=.5):
         self.mode = mode
-        self.tau = tau
+        self.tau = TOKEN_TAU if mode == "token" else tau
         self.w = list(MARGIN_PRIOR if mode == "margin" else HAZARD_PRIOR)
         self.q_ms, self.p_ms, self.ybar, self.rate = COST_PRIOR
         self.lr = lr
@@ -199,7 +203,7 @@ class Handoff:
     def keep_drafting(self):
         if self.mode == "adaedl":                # checked after each Q packet (a packet may add several tokens)
             return not self.triggered
-        if self.mode in ("static", "qconf"):     # fixed-threshold baselines (SpecDec++ / confidence style)
+        if self.mode in ("static", "qconf", "token"):     # fixed-threshold baselines (SpecDec++ / confidence style)
             return self.survival >= self.tau
         return self.survival * self.ybar >= self.rate * self.q_ms
 
@@ -219,7 +223,7 @@ class Handoff:
             else:
                 target = self.lam
             self.lam = c["beta2"] * self.lam + (1 - c["beta2"]) * target
-        frozen = self.mode in ("static", "qconf", "adaedl")
+        frozen = self.mode in ("static", "qconf", "adaedl", "token")
         for t, x in enumerate([] if frozen else self.features[:drafted]):
             if t > common:
                 break
@@ -524,6 +528,20 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         if states is not None:
             # Final hidden state of every row that produced a draft token, in draft order.
             states.append(hidden_rows[used].to(torch.float16).cpu())
+        if need_prob:
+            raw = logits[used].float()
+            values, ids = raw.topk(EXTRA if mode or handoff is not None else 4, dim=-1)
+            logprobs = values - raw.logsumexp(dim=-1, keepdim=True)
+            probs = logprobs.exp().tolist()
+            ids, logprobs = ids.tolist(), logprobs.tolist()
+            if handoff is not None:
+                for n, (row_ids, row_lps) in enumerate(zip(ids, logprobs, strict=True), 1):
+                    handoff.add_token(Handoff.features_of(draft[start + n - 1], row_ids, row_lps))
+                    if handoff.mode == "token" and n < len(used) and not handoff.keep_drafting():
+                        drop = len(used) - n            # tokens after the stop leave no trace: draft, KV rows, hedge, memory
+                        draft, used, keep, main = draft[:-drop], used[:n], keep[:-drop], main[:-drop]
+                        ids, probs, logprobs = ids[:n], probs[:n], logprobs[:n]
+                        break
         if hasattr(policy, "learn"):
             stamp = perf_counter()
             policy.learn(draft[start:], eos)
@@ -531,16 +549,9 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
         if mode == "reuse":
             known.update({draft[:start] + path: top1[row] for path, row in locations.items()})
         if need_prob:
-            raw = logits[used].float()
-            values, ids = raw.topk(EXTRA if mode or handoff is not None else 4, dim=-1)
-            logprobs = values - raw.logsumexp(dim=-1, keepdim=True)
-            probs = logprobs.exp().tolist()
-            for j, (row_ids, row_probs, row_lps) in enumerate(zip(ids.tolist(), probs, logprobs.tolist(),
-                                                                  strict=True), start):
+            for j, (row_ids, row_probs) in enumerate(zip(ids, probs, strict=True), start):
                 row_prob = dict(zip(row_ids, row_probs, strict=True))
                 probabilities.append(row_prob)
-                if handoff is not None:
-                    handoff.add_token(Handoff.features_of(draft[j], row_ids, row_lps))
                 if mode in ("roots", "reuse", "fixed2", "budgeted"):
                     for token, probability in row_prob.items():
                         if token != draft[j] and token not in eos:

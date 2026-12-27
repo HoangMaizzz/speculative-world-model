@@ -1,4 +1,4 @@
-"""MimirDraft, Kaggle sessions 5-8: the final method against published baselines, all in one session per setting.
+"""MimirDraft, Kaggle sessions 5-10: the final method against published baselines, all in one session per setting.
 
   session 8  holdout Qwen2.5-1.5B -> 7B, the 300 prompts of session 3 (75 MATH-500, 75 GSM8K, 50 HumanEval, 100 MBPP), one math + code store
   session 7  llama   Llama-3.2-1B -> 3.1-8B, the 200 math prompts; EAGLE-3 follows on the same prompts (kaggle_mimir.py)
@@ -15,6 +15,13 @@ Prompts, stores, models and MimirDraft are those of sessions 1 to 3; nothing in 
   ouro4_hist                 Ouroboros, phrase pool kept across requests (Qwen only: its adapter is written for Qwen)
 So every baseline that can use a store also runs with the store that MimirDraft has. Details: related_baselines.py, ouro_qwen.py.
 
+
+Sessions 9 (holdout6) and 10 (llama6): scenario 6 of the script of 27/12, evening. Same prompts and stores as 8 and 7; they replace 8.
+  Six arms of ours (mimir_engine.SCENARIO6): fixed64, tuned64, bucket64_drafts, mimir64, mimirx64 with a stop rule and hedge nodes that
+  see the drafter's greedy chain only, so all five draft the same tokens after the same text (checked per prompt), and mimir64_cost
+  with the stop rule of the earlier sessions. Public: Token Recycling and SuffixDecoding with and without the store; holdout6 also
+  runs HF prompt lookup, REST + store and Ouroboros; llama6 ends with EAGLE-3. Predictions P152-P158, scoring mimir_score6.py.
+
 Decoding, checks, resume and files are those of mimir_session.py. --setting access only checks that Llama can be downloaded.
 Predictions: docs/MEMORY_E2E_PREDICTIONS.vi.md, P145 and P147-P151. Scoring: mimir_score5.py.
 Exit code 3: paused at the time budget; run again with --resume."""
@@ -28,7 +35,8 @@ from time import perf_counter
 from mimir_session import LIMIT, RECYCLING, TARGET, load_recycling, pack, phase, restore, save_recycling
 
 ROOT = Path(__file__).resolve().parents[1]
-SESSION = dict(math=5, code=6, llama=7, holdout=8)
+SESSION = dict(math=5, code=6, llama=7, holdout=8, holdout6=9, llama6=10)
+SCENARIO6 = dict(holdout6="holdout", llama6="llama")      # setting: the prompts it runs
 OURS, OLD = "mimir64", "fixed32"
 SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS = "suffix_decoding", "suffix_decoding+mem_all", "rest+mem_all", "ouro4_hist"
 PUBLIC = ("hf_pld", "hf_assisted", RECYCLING, SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS)
@@ -37,7 +45,13 @@ EAGLE_TREE = (16, 4, 6)     # the best of seven trees on T4 (sweep of 18/12 on 4
 
 
 def public_arms(setting):
+    if setting in SCENARIO6:
+        return (RECYCLING, SUFFIX, SUFFIX_STORE) if setting == "llama6" else ("hf_pld", REST_STORE, RECYCLING, SUFFIX, SUFFIX_STORE, OUROBOROS)
     return tuple(a for a in PUBLIC if setting != "llama" or a != OUROBOROS)
+
+
+def seeds(setting):
+    return SEEDS[SCENARIO6.get(setting, setting)]
 
 
 def archive(setting):
@@ -79,6 +93,7 @@ class Public:
 
 def workload(setting):
     """prompts [(id, dataset, tokens)], seed texts then store texts, EOS ids, model revisions"""
+    setting = SCENARIO6.get(setting, setting)
     if setting == "math":
         import mimir_session
         prompts, documents, eos, models, _ = mimir_session.workload()
@@ -95,22 +110,26 @@ def workload(setting):
     return prompts, documents, eos, models
 
 
-def configs():
-    from mimir_engine import SPEED
+def configs(setting):
+    from mimir_engine import SPEED, SCENARIO6 as ARMS
+    if setting in SCENARIO6:
+        return ARMS
     return {a: SPEED[a] for a in (OLD, OURS)}
 
 
 def experiment(out, setting, prompts, documents, eos, q, p, limit, left, suffix_build):
     from mimir_engine import Engine
-    public = Public(public_arms(setting), documents, SEEDS[setting], p.config.vocab_size, suffix_build)
-    return phase(out, setting, prompts, configs(), lambda cfg: Engine(cfg, eos, q.config.vocab_size, documents), q, p, eos, limit, left,
-                 archive=archive(setting), fatal=True, public=public) is not None
+    ours = configs(setting)
+    chain = tuple(a for a, c in ours.items() if c.stop == "token")
+    public = Public(public_arms(setting), documents, seeds(setting), p.config.vocab_size, suffix_build)
+    return phase(out, setting, prompts, ours, lambda cfg: Engine(cfg, eos, q.config.vocab_size, documents), q, p, eos, limit, left,
+                 archive=archive(setting), fatal=True, public=public, same_drafts=chain) is not None
 
 
-def export_for_eagle(out, folder):
+def export_for_eagle(out, folder, setting="llama"):
     """The Llama session as eagle3_tune.py reads its reference: same prompts, the target and MimirDraft on each"""
     prompts = workload("llama")[0]
-    rows = [json.loads(f.read_bytes()) for f in sorted((out/"llama").glob("*.json"))]
+    rows = [json.loads(f.read_bytes()) for f in sorted((out/setting).glob("*.json"))]
     assert [r["id"] for r in rows] == [i for i, _, _ in prompts]
     models = json.loads((out/"manifest.json").read_bytes())["models"]
     (folder/"rows").mkdir(parents=True)
@@ -154,7 +173,7 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     prompts, documents, eos, models = workload(setting)
-    family = FAMILIES["llama" if setting == "llama" else "qwen"]
+    family = FAMILIES["llama" if SCENARIO6.get(setting, setting) == "llama" else "qwen"]
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     if args.resume:
@@ -166,7 +185,7 @@ def main():
                                                         exclude_inter_gpu_transfer_time=False, single_device=device_profile.single()))
     manifest = json.loads(canonical(dict(
         protocol="mimir-public-v1", session=SESSION[setting], setting=setting, revision=args.revision, models=models, limit=LIMIT,
-        prompts=[i for i, _, _ in prompts], arms={TARGET: None, **dict.fromkeys(public_arms(setting)), **{a: asdict(c) for a, c in configs().items()}},
+        prompts=[i for i, _, _ in prompts], arms={TARGET: None, **dict.fromkeys(public_arms(setting)), **{a: asdict(c) for a, c in configs(setting).items()}},
         order="Williams", attention=[q.config._attn_implementation, p.config._attn_implementation], devices=devices,
         torch=str(torch.__version__), transformers=transformers.__version__, cuda=torch.version.cuda, dtype="float16")))
     path = out/"manifest.json"
@@ -175,12 +194,12 @@ def main():
     atomic(path, manifest)
     with torch.inference_mode(), threadpool_limits(limits=2):
         prompt = prompts[0][2]          # untimed warm-up of every arm, on memories that are thrown away
-        warm = Public(public_arms(setting), documents[:SEEDS[setting] + 8], SEEDS[setting], p.config.vocab_size, suffix_build)
+        warm = Public(public_arms(setting), documents[:seeds(setting) + 8], seeds(setting), p.config.vocab_size, suffix_build)
         infer = make_infer(q, p, eos, 24, warm.state, measure=False, rest_mem=warm.rest)
         for arm in (TARGET, *warm.arms):
             infer(prompt, None, arm)
-        for cfg in configs().values():
-            run(q, p, prompt, Engine(cfg, eos, q.config.vocab_size, documents[:SEEDS[setting]]), eos, 24, Handoff(mode=cfg.stop))
+        for cfg in configs(setting).values():
+            run(q, p, prompt, Engine(cfg, eos, q.config.vocab_size, documents[:seeds(setting)]), eos, 24, Handoff(mode=cfg.stop))
         print(f"Ready after {(perf_counter()-started)/60:.1f} min", flush=True)
         finished = experiment(out, setting, prompts, documents, eos, q, p, LIMIT, lambda: args.hours*3600 - (perf_counter()-started), suffix_build)
     atomic(out/"status.json", dict(finished=finished))

@@ -24,7 +24,7 @@ INT, DOUBLE = C.POINTER(C.c_int), C.POINTER(C.c_double)
 
 @dataclass(frozen=True)
 class Config:
-    kind: str = "fixed"         # fixed | bucket | mimir
+    kind: str = "fixed"         # fixed | bucket | mimir | tuned (fixed weights tuned jointly) | mimirx (mimir + one feature: the score of `tuned`)
     width: int = 32
     store: float = .75          # weight of the store and, unless `noise_weight` is set, of each noise store (fixed, bucket)
     noise: int = 0              # number of useless stores: same contexts, next token drawn from the same document
@@ -32,8 +32,8 @@ class Config:
     drafts: float = 0.          # bucket only: weight of a source holding every old draft (0: no such source)
     lr: float = .2              # mimir only
     dev_weights: bool = False   # mimir only: start from the weights learned on the dev prompts
-    routing: str = "fixed2"     # "fixed2": hedge nodes; "fuse": none
-    stop: str = "cost"          # "": every draft runs to the horizon
+    routing: str = "fixed2"     # "fixed2": hedge nodes grown in the drafter's packets; "roots": hedge nodes read off the drafted chain alone; "fuse": none
+    stop: str = "cost"          # "token": looks at every token of the greedy chain, same drafts for every policy; "": every draft runs to the horizon
     stores: int = 1             # separate stores, each with weight `store` when fixed; finished outputs join all of them
     freeze: int = 0             # mimir only: learn on this many requests, then keep the weights (0: always learn)
 
@@ -54,6 +54,11 @@ SWITCH = {name: replace(cfg, width=64, stores=2, routing="fuse", stop="")
 HOLDOUT = {a: SPEED[a] for a in ("fixed32", "fixed64", "fixed64_store.1", "bucket64_drafts", "mimir64")} | {
     "mimir64_mixfrozen": replace(MIMIR, width=64, lr=0., dev_weights=True)}
 SPEC = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir64")}
+
+# Scenario 6 (script of 27/12/2026, evening): stop rule and hedge see the drafter's greedy chain only. mimir64_cost keeps the rule of sessions 1-8.
+CHAIN = dict(width=64, routing="roots", stop="token")
+SCENARIO6 = {"fixed64": replace(FIXED, **CHAIN), "tuned64": Config("tuned", **CHAIN), "bucket64_drafts": replace(BUCKET, drafts=.25, **CHAIN),
+             "mimir64": replace(MIMIR, **CHAIN), "mimirx64": Config("mimirx", **CHAIN), "mimir64_cost": SPEED["mimir64"]}
 
 # Test 4 on a GB10 (mimir_gb10.py): target of 32B
 BIG = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir32", "mimir64")}

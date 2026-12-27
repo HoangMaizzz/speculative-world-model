@@ -1660,3 +1660,29 @@ Kịch bản bản 27/12 cho biết hai điều. Tốc độ học 0,2 và độ
 
 - **Token bằng số lần xuất hiện.** Mã gốc xếp token đạt số lần đó trước lên trước; bản cài của ta, bản đã chạy trên GPU, xếp token mới nhất lên trước. Phát lại hai thứ tự ở W = 64, mã gốc lệch −0,08% lượt drafter trên Qwen toán, −0,15% trên Qwen code, +0,07% trên Llama; cả ba CI 95% chứa 0. Bài mô tả bản đã chạy trên GPU. Số ứng viên (16 và 8) và thứ tự nhánh khi bằng xác suất khớp mã gốc.
 - **Bất đẳng thức N ≤ R + ΣL/b.** 0 câu vi phạm trên 3 bộ × 200 câu, W = 32 và 64. Vế phải cao hơn N 39–44%.
+
+## Kịch bản 6 bản 27/12 tối: phiên 9 (holdout) và phiên 10 (Llama) (P152–P158, ghi 27/12/2026 trước khi chạy)
+
+Kịch bản mới thêm một baseline cố định tinh chỉnh, một biến thể MimirDraft và một luật dừng mới. Phiên 9 thay phiên 8; phiên 10 là bản Llama của cùng thiết kế và thay phiên 7. P145 và P147–P151 chỉ được chấm nếu phiên 7 và 8 bản cũ đã chạy.
+
+**Sáu cấu hình của ta** (`mimir_engine.SCENARIO6`, W = 64): `fixed64`, `tuned64`, `bucket64_drafts`, `mimir64`, `mimirx64` với luật dừng mới, và `mimir64_cost` với luật dừng và hedge của các phiên trước.
+
+- **Cố định tinh chỉnh.** Số lấy từ bảng của kịch bản. Bảng không nói lùi về bao nhiêu độ dài khóa ngắn hơn; mã tham chiếu chưa có. Lùi một bước thì khớp con số của kịch bản (nhiều hơn MimirDraft 64 từ 1,4 đến 1,7% trên năm bộ, 2,9% trên code). Lùi qua mọi độ dài (×0,6 mỗi bước) cần ít lượt hơn nữa trên cả sáu bộ, nên phiên này chạy bản đó, tức baseline khó thắng hơn. Bốn đoạn bị loại gần nhất có trọng số 1,5·0,75^tuổi như bản cố định cũ.
+- **MimirDraft thêm điểm cố định.** Thêm đặc trưng log(trọng số chuẩn hóa của bản tinh chỉnh + 0,001), khởi tạo 0, học như các trọng số khác. Số 0,001 là lựa chọn của ta vì ứng viên có thể nằm ngoài danh sách của bản tinh chỉnh.
+- **Luật dừng theo token.** Bản nháp kết thúc ở token đầu tiên có S < 0,6 (giữ token đó), S tính từ xác suất của drafter trên chuỗi greedy với trọng số hazard đóng băng. Nhánh hedge là tối đa 8 token thay thế đọc từ chính chuỗi đó, không chiếm chỗ trong cây. Ngưỡng 0,6 chọn bằng mô phỏng trên 200 câu toán (`experiments/mimir_scenario6`).
+
+**Baseline công khai.** Phiên 9: HF prompt lookup, REST + cùng kho, Token Recycling, SuffixDecoding, SuffixDecoding + cùng kho, Ouroboros. Phiên 10: Token Recycling, SuffixDecoding có và không kho, rồi EAGLE-3 cây tinh chỉnh. DFlash chưa có trong phiên 10.
+
+| # | Dự đoán (phiên 9, 300 câu) | Hỏng nếu |
+|---|---|---|
+| P152 | Cả `mimir64` và `mimirx64` nhanh hơn mọi baseline công khai, cận dưới CI 95% > 1,3 (ngưỡng đạt của kịch bản: > 1) | Một cận dưới ≤ 1,3 |
+| P153 | `mimir64` và `tuned64` nhanh như nhau: CI của tỉ số nằm trong (0,985; 1,015) | CI vượt ra ngoài |
+| P154 | `mimirx64` cần ít lượt drafter hơn `tuned64` từ 0,5 đến 3,5%, cận dưới > 0 | Ngoài khoảng, hoặc CI chứa 0 |
+| P155 | Luật dừng cũ nhanh hơn luật mới 1,01–1,08 lần (`mimir64_cost` so với `mimir64`) | Ngoài khoảng |
+| P156 | Sau cùng văn bản, ít nhất 98% số vòng của mỗi cấu hình có bản nháp giống `fixed64`; chỗ khác token có chênh logit ≤ 0,125 | Một cấu hình dưới 98%, hoặc một chênh lớn hơn |
+| P157 | `mimir64` nhanh hơn `fixed64` và `bucket64_drafts`, cận dưới > 1 | Một cận dưới ≤ 1 |
+| P158 | Mọi chỗ lệch output đầu tiên so với target có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Dự báo điểm:** so với baseline công khai mạnh nhất (SuffixDecoding + cùng kho) khoảng 1,55×; `mimirx64` so với `tuned64` khoảng 1,01×.
+
+**Đọc kết quả.** P153 đứng thì bài không được viết rằng học trực tuyến nhanh hơn trọng số cố định nói chung; lợi khi đó là không phải tinh chỉnh và chịu được nguồn nhiễu. P155 đứng thì điều kiện của định lý có giá đo được, và bài phải nói rõ con số tốc độ nào dùng luật dừng nào.
