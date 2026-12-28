@@ -1,0 +1,1625 @@
+{
+ "settings": {
+  "holdout6": {
+   "prompts": 300,
+   "table": {
+    "target_ar": {
+     "ms_per_token": 62.596,
+     "tokens_per_second": 15.98,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 100.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.0,
+     "same_output_as_target": 300,
+     "ms_per_target_call": 62.14
+    },
+    "token_recycling": {
+     "ms_per_token": 34.075,
+     "tokens_per_second": 29.35,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 33.7,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 5118.33,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 2.967,
+     "same_output_as_target": 270,
+     "ms_per_target_call": 99.46
+    },
+    "fixed64": {
+     "ms_per_token": 21.689,
+     "tokens_per_second": 46.11,
+     "drafter_calls_per_100": 32.36,
+     "target_calls_per_100": 11.89,
+     "drafter_time_share": 0.542,
+     "ms_per_drafter_call": 36.33,
+     "build_ms_per_call": 0.3,
+     "learn_ms_per_call": 0.021,
+     "tokens_per_round": 8.411,
+     "same_output_as_target": 278,
+     "ms_per_target_call": 78.57
+    },
+    "bucket64_drafts": {
+     "ms_per_token": 21.254,
+     "tokens_per_second": 47.05,
+     "drafter_calls_per_100": 31.08,
+     "target_calls_per_100": 11.89,
+     "drafter_time_share": 0.534,
+     "ms_per_drafter_call": 36.51,
+     "build_ms_per_call": 0.442,
+     "learn_ms_per_call": 0.047,
+     "tokens_per_round": 8.413,
+     "same_output_as_target": 280,
+     "ms_per_target_call": 78.36
+    },
+    "mimir64": {
+     "ms_per_token": 20.741,
+     "tokens_per_second": 48.21,
+     "drafter_calls_per_100": 29.49,
+     "target_calls_per_100": 11.89,
+     "drafter_time_share": 0.522,
+     "ms_per_drafter_call": 36.71,
+     "build_ms_per_call": 0.47,
+     "learn_ms_per_call": 0.043,
+     "tokens_per_round": 8.41,
+     "same_output_as_target": 279,
+     "ms_per_target_call": 78.4
+    },
+    "hf_pld": {
+     "ms_per_token": 44.851,
+     "tokens_per_second": 22.3,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 0.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 73619.0,
+     "same_output_as_target": 278,
+     "ms_per_target_call": null
+    },
+    "mimir64_cost": {
+     "ms_per_token": 19.425,
+     "tokens_per_second": 51.48,
+     "drafter_calls_per_100": 28.15,
+     "target_calls_per_100": 10.79,
+     "drafter_time_share": 0.516,
+     "ms_per_drafter_call": 35.58,
+     "build_ms_per_call": 0.491,
+     "learn_ms_per_call": 0.047,
+     "tokens_per_round": 9.265,
+     "same_output_as_target": 270,
+     "ms_per_target_call": 80.03
+    },
+    "mimirx64": {
+     "ms_per_token": 20.597,
+     "tokens_per_second": 48.55,
+     "drafter_calls_per_100": 29.06,
+     "target_calls_per_100": 11.89,
+     "drafter_time_share": 0.519,
+     "ms_per_drafter_call": 36.82,
+     "build_ms_per_call": 0.617,
+     "learn_ms_per_call": 0.055,
+     "tokens_per_round": 8.409,
+     "same_output_as_target": 279,
+     "ms_per_target_call": 78.25
+    },
+    "ouro4_hist": {
+     "ms_per_token": 37.158,
+     "tokens_per_second": 26.91,
+     "drafter_calls_per_100": 40.94,
+     "target_calls_per_100": 18.64,
+     "drafter_time_share": 0.559,
+     "ms_per_drafter_call": 50.78,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 5.366,
+     "same_output_as_target": 270,
+     "ms_per_target_call": 87.75
+    },
+    "rest+mem_all": {
+     "ms_per_token": 43.144,
+     "tokens_per_second": 23.18,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 51.55,
+     "drafter_time_share": 0.06,
+     "ms_per_drafter_call": 190486.5,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.94,
+     "same_output_as_target": 279,
+     "ms_per_target_call": 77.77
+    },
+    "suffix_decoding": {
+     "ms_per_token": 36.894,
+     "tokens_per_second": 27.1,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 53.08,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 4528.99,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.884,
+     "same_output_as_target": 275,
+     "ms_per_target_call": 68.48
+    },
+    "suffix_decoding+mem_all": {
+     "ms_per_token": 31.92,
+     "tokens_per_second": 31.33,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 45.32,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 4921.81,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 2.207,
+     "same_output_as_target": 278,
+     "ms_per_target_call": 69.22
+    },
+    "tuned64": {
+     "ms_per_token": 20.774,
+     "tokens_per_second": 48.14,
+     "drafter_calls_per_100": 29.57,
+     "target_calls_per_100": 11.89,
+     "drafter_time_share": 0.523,
+     "ms_per_drafter_call": 36.72,
+     "build_ms_per_call": 0.464,
+     "learn_ms_per_call": 0.022,
+     "tokens_per_round": 8.411,
+     "same_output_as_target": 279,
+     "ms_per_target_call": 78.44
+    }
+   },
+   "over_target": {
+    "hf_pld": [
+     1.3956,
+     1.3728,
+     1.42
+    ],
+    "token_recycling": [
+     1.837,
+     1.8226,
+     1.8513
+    ],
+    "suffix_decoding": [
+     1.6967,
+     1.6653,
+     1.7297
+    ],
+    "suffix_decoding+mem_all": [
+     1.961,
+     1.9228,
+     2.0016
+    ],
+    "rest+mem_all": [
+     1.4509,
+     1.4268,
+     1.4759
+    ],
+    "ouro4_hist": [
+     1.6846,
+     1.6599,
+     1.7086
+    ],
+    "fixed64": [
+     2.886,
+     2.8346,
+     2.9383
+    ],
+    "tuned64": [
+     3.0132,
+     2.9573,
+     3.0701
+    ],
+    "bucket64_drafts": [
+     2.9451,
+     2.8902,
+     3.0015
+    ],
+    "mimir64": [
+     3.018,
+     2.9601,
+     3.077
+    ],
+    "mimirx64": [
+     3.0392,
+     2.9808,
+     3.0986
+    ],
+    "mimir64_cost": [
+     3.2225,
+     3.1624,
+     3.2825
+    ]
+   },
+   "ratios": {
+    "mimir64": {
+     "all": {
+      "target_ar": [
+       3.018,
+       2.9601,
+       3.077
+      ],
+      "hf_pld": [
+       2.1624,
+       2.1299,
+       2.1952
+      ],
+      "token_recycling": [
+       1.6428,
+       1.6167,
+       1.6705
+      ],
+      "suffix_decoding": [
+       1.7788,
+       1.7526,
+       1.8051
+      ],
+      "suffix_decoding+mem_all": [
+       1.539,
+       1.5191,
+       1.5585
+      ],
+      "rest+mem_all": [
+       2.0801,
+       2.04,
+       2.1228
+      ],
+      "ouro4_hist": [
+       1.7915,
+       1.7711,
+       1.8122
+      ],
+      "fixed64": [
+       1.0457,
+       1.0418,
+       1.0497
+      ],
+      "tuned64": [
+       1.0016,
+       0.999,
+       1.0042
+      ],
+      "bucket64_drafts": [
+       1.0247,
+       1.0215,
+       1.0281
+      ],
+      "mimirx64": [
+       0.993,
+       0.991,
+       0.995
+      ],
+      "mimir64_cost": [
+       0.9365,
+       0.9315,
+       0.9416
+      ]
+     },
+     "math500": {
+      "target_ar": [
+       3.0946,
+       2.9759,
+       3.2214
+      ],
+      "hf_pld": [
+       2.2817,
+       2.205,
+       2.3632
+      ],
+      "token_recycling": [
+       1.6336,
+       1.5816,
+       1.6883
+      ],
+      "suffix_decoding": [
+       2.0017,
+       1.9369,
+       2.0702
+      ],
+      "suffix_decoding+mem_all": [
+       1.7161,
+       1.6734,
+       1.7585
+      ],
+      "rest+mem_all": [
+       2.0614,
+       2.0028,
+       2.124
+      ],
+      "ouro4_hist": [
+       1.7842,
+       1.7426,
+       1.8266
+      ],
+      "fixed64": [
+       1.0503,
+       1.0438,
+       1.0573
+      ],
+      "tuned64": [
+       0.9992,
+       0.9947,
+       1.004
+      ],
+      "bucket64_drafts": [
+       1.0277,
+       1.0216,
+       1.034
+      ],
+      "mimirx64": [
+       0.9906,
+       0.9859,
+       0.9952
+      ],
+      "mimir64_cost": [
+       0.9437,
+       0.9337,
+       0.9539
+      ]
+     },
+     "mbpp": {
+      "target_ar": [
+       2.9379,
+       2.8342,
+       3.0506
+      ],
+      "hf_pld": [
+       2.1976,
+       2.1389,
+       2.2614
+      ],
+      "token_recycling": [
+       1.6643,
+       1.611,
+       1.7223
+      ],
+      "suffix_decoding": [
+       1.6815,
+       1.6378,
+       1.7261
+      ],
+      "suffix_decoding+mem_all": [
+       1.4103,
+       1.3774,
+       1.4426
+      ],
+      "rest+mem_all": [
+       1.9228,
+       1.8595,
+       1.9907
+      ],
+      "ouro4_hist": [
+       1.8379,
+       1.7998,
+       1.8796
+      ],
+      "fixed64": [
+       1.0457,
+       1.0376,
+       1.0541
+      ],
+      "tuned64": [
+       1.0027,
+       0.998,
+       1.0075
+      ],
+      "bucket64_drafts": [
+       1.0265,
+       1.0203,
+       1.033
+      ],
+      "mimirx64": [
+       0.9938,
+       0.9906,
+       0.9969
+      ],
+      "mimir64_cost": [
+       0.9278,
+       0.9187,
+       0.937
+      ]
+     },
+     "gsm8k": {
+      "target_ar": [
+       2.9137,
+       2.8212,
+       3.0081
+      ],
+      "hf_pld": [
+       2.0888,
+       2.0434,
+       2.1349
+      ],
+      "token_recycling": [
+       1.5307,
+       1.492,
+       1.5709
+      ],
+      "suffix_decoding": [
+       1.8498,
+       1.8096,
+       1.8903
+      ],
+      "suffix_decoding+mem_all": [
+       1.6769,
+       1.638,
+       1.7145
+      ],
+      "rest+mem_all": [
+       2.1484,
+       2.0799,
+       2.2176
+      ],
+      "ouro4_hist": [
+       1.6523,
+       1.6221,
+       1.6838
+      ],
+      "fixed64": [
+       1.0328,
+       1.0261,
+       1.0395
+      ],
+      "tuned64": [
+       1.0008,
+       0.9953,
+       1.0064
+      ],
+      "bucket64_drafts": [
+       1.0183,
+       1.0122,
+       1.0245
+      ],
+      "mimirx64": [
+       0.9932,
+       0.9888,
+       0.9976
+      ],
+      "mimir64_cost": [
+       0.9429,
+       0.9333,
+       0.9527
+      ]
+     },
+     "humaneval": {
+      "target_ar": [
+       3.2312,
+       3.0825,
+       3.3858
+      ],
+      "hf_pld": [
+       2.0137,
+       1.9399,
+       2.0869
+      ],
+      "token_recycling": [
+       1.7788,
+       1.7113,
+       1.8496
+      ],
+      "suffix_decoding": [
+       1.5417,
+       1.4665,
+       1.6149
+      ],
+      "suffix_decoding+mem_all": [
+       1.3403,
+       1.2782,
+       1.4026
+      ],
+      "rest+mem_all": [
+       2.3478,
+       2.1906,
+       2.5193
+      ],
+      "ouro4_hist": [
+       1.9113,
+       1.8596,
+       1.9667
+      ],
+      "fixed64": [
+       1.0582,
+       1.0492,
+       1.0679
+      ],
+      "tuned64": [
+       1.004,
+       0.9986,
+       1.0097
+      ],
+      "bucket64_drafts": [
+       1.0262,
+       1.0184,
+       1.0344
+      ],
+      "mimirx64": [
+       0.9947,
+       0.991,
+       0.9985
+      ],
+      "mimir64_cost": [
+       0.9349,
+       0.9222,
+       0.947
+      ]
+     },
+     "toán": {
+      "target_ar": [
+       3.005,
+       2.929,
+       3.0821
+      ],
+      "hf_pld": [
+       2.1862,
+       2.1418,
+       2.2328
+      ],
+      "token_recycling": [
+       1.5827,
+       1.5504,
+       1.6163
+      ],
+      "suffix_decoding": [
+       1.9265,
+       1.889,
+       1.9659
+      ],
+      "suffix_decoding+mem_all": [
+       1.6967,
+       1.6686,
+       1.725
+      ],
+      "rest+mem_all": [
+       2.1045,
+       2.0612,
+       2.1501
+      ],
+      "ouro4_hist": [
+       1.7189,
+       1.6929,
+       1.7452
+      ],
+      "fixed64": [
+       1.0416,
+       1.0369,
+       1.0462
+      ],
+      "tuned64": [
+       1.0,
+       0.9964,
+       1.0036
+      ],
+      "bucket64_drafts": [
+       1.023,
+       1.0186,
+       1.0273
+      ],
+      "mimirx64": [
+       0.9919,
+       0.9887,
+       0.9949
+      ],
+      "mimir64_cost": [
+       0.9433,
+       0.9363,
+       0.9505
+      ]
+     },
+     "code": {
+      "target_ar": [
+       3.0304,
+       2.9447,
+       3.1222
+      ],
+      "hf_pld": [
+       2.1397,
+       2.0942,
+       2.1877
+      ],
+      "token_recycling": [
+       1.7004,
+       1.6579,
+       1.7457
+      ],
+      "suffix_decoding": [
+       1.6374,
+       1.6003,
+       1.6755
+      ],
+      "suffix_decoding+mem_all": [
+       1.3882,
+       1.3587,
+       1.4175
+      ],
+      "rest+mem_all": [
+       2.0568,
+       1.9902,
+       2.1276
+      ],
+      "ouro4_hist": [
+       1.861,
+       1.8308,
+       1.894
+      ],
+      "fixed64": [
+       1.0497,
+       1.0435,
+       1.0561
+      ],
+      "tuned64": [
+       1.0031,
+       0.9995,
+       1.0069
+      ],
+      "bucket64_drafts": [
+       1.0264,
+       1.0216,
+       1.0315
+      ],
+      "mimirx64": [
+       0.9941,
+       0.9916,
+       0.9965
+      ],
+      "mimir64_cost": [
+       0.93,
+       0.9226,
+       0.9375
+      ]
+     }
+    },
+    "mimirx64": {
+     "all": {
+      "target_ar": [
+       3.0392,
+       2.9808,
+       3.0986
+      ],
+      "hf_pld": [
+       2.1776,
+       2.1451,
+       2.2105
+      ],
+      "token_recycling": [
+       1.6544,
+       1.6279,
+       1.6823
+      ],
+      "suffix_decoding": [
+       1.7913,
+       1.7647,
+       1.8179
+      ],
+      "suffix_decoding+mem_all": [
+       1.5498,
+       1.53,
+       1.5692
+      ],
+      "rest+mem_all": [
+       2.0947,
+       2.0542,
+       2.138
+      ],
+      "ouro4_hist": [
+       1.8041,
+       1.7838,
+       1.8251
+      ],
+      "fixed64": [
+       1.0531,
+       1.0493,
+       1.0569
+      ],
+      "tuned64": [
+       1.0086,
+       1.0062,
+       1.011
+      ],
+      "bucket64_drafts": [
+       1.0319,
+       1.0289,
+       1.035
+      ],
+      "mimir64": [
+       1.007,
+       1.005,
+       1.0091
+      ],
+      "mimir64_cost": [
+       0.9431,
+       0.9379,
+       0.9484
+      ]
+     },
+     "math500": {
+      "target_ar": [
+       3.124,
+       3.0037,
+       3.25
+      ],
+      "hf_pld": [
+       2.3034,
+       2.2257,
+       2.3845
+      ],
+      "token_recycling": [
+       1.6491,
+       1.597,
+       1.7035
+      ],
+      "suffix_decoding": [
+       2.0208,
+       1.9549,
+       2.09
+      ],
+      "suffix_decoding+mem_all": [
+       1.7324,
+       1.6892,
+       1.7745
+      ],
+      "rest+mem_all": [
+       2.081,
+       2.0228,
+       2.1444
+      ],
+      "ouro4_hist": [
+       1.8011,
+       1.7595,
+       1.844
+      ],
+      "fixed64": [
+       1.0602,
+       1.0532,
+       1.0676
+      ],
+      "tuned64": [
+       1.0087,
+       1.0039,
+       1.0135
+      ],
+      "bucket64_drafts": [
+       1.0375,
+       1.031,
+       1.0443
+      ],
+      "mimir64": [
+       1.0095,
+       1.0048,
+       1.0143
+      ],
+      "mimir64_cost": [
+       0.9527,
+       0.9422,
+       0.9632
+      ]
+     },
+     "mbpp": {
+      "target_ar": [
+       2.9561,
+       2.852,
+       3.0698
+      ],
+      "hf_pld": [
+       2.2113,
+       2.1524,
+       2.2755
+      ],
+      "token_recycling": [
+       1.6746,
+       1.6214,
+       1.7324
+      ],
+      "suffix_decoding": [
+       1.6919,
+       1.6485,
+       1.7364
+      ],
+      "suffix_decoding+mem_all": [
+       1.4191,
+       1.3857,
+       1.4515
+      ],
+      "rest+mem_all": [
+       1.9347,
+       1.871,
+       2.0044
+      ],
+      "ouro4_hist": [
+       1.8493,
+       1.8116,
+       1.8908
+      ],
+      "fixed64": [
+       1.0522,
+       1.0446,
+       1.0601
+      ],
+      "tuned64": [
+       1.0089,
+       1.0051,
+       1.0128
+      ],
+      "bucket64_drafts": [
+       1.0328,
+       1.0273,
+       1.0386
+      ],
+      "mimir64": [
+       1.0062,
+       1.0031,
+       1.0095
+      ],
+      "mimir64_cost": [
+       0.9335,
+       0.9243,
+       0.943
+      ]
+     },
+     "gsm8k": {
+      "target_ar": [
+       2.9336,
+       2.8393,
+       3.0291
+      ],
+      "hf_pld": [
+       2.1031,
+       2.0572,
+       2.1493
+      ],
+      "token_recycling": [
+       1.5411,
+       1.5014,
+       1.5823
+      ],
+      "suffix_decoding": [
+       1.8624,
+       1.8229,
+       1.903
+      ],
+      "suffix_decoding+mem_all": [
+       1.6883,
+       1.6505,
+       1.7257
+      ],
+      "rest+mem_all": [
+       2.1631,
+       2.0941,
+       2.2341
+      ],
+      "ouro4_hist": [
+       1.6635,
+       1.6328,
+       1.6956
+      ],
+      "fixed64": [
+       1.0398,
+       1.0337,
+       1.0458
+      ],
+      "tuned64": [
+       1.0076,
+       1.0024,
+       1.013
+      ],
+      "bucket64_drafts": [
+       1.0252,
+       1.0198,
+       1.0305
+      ],
+      "mimir64": [
+       1.0068,
+       1.0024,
+       1.0113
+      ],
+      "mimir64_cost": [
+       0.9493,
+       0.9401,
+       0.9589
+      ]
+     },
+     "humaneval": {
+      "target_ar": [
+       3.2483,
+       3.0987,
+       3.4069
+      ],
+      "hf_pld": [
+       2.0244,
+       1.95,
+       2.0997
+      ],
+      "token_recycling": [
+       1.7883,
+       1.7193,
+       1.861
+      ],
+      "suffix_decoding": [
+       1.5499,
+       1.4745,
+       1.6234
+      ],
+      "suffix_decoding+mem_all": [
+       1.3474,
+       1.2854,
+       1.4091
+      ],
+      "rest+mem_all": [
+       2.3603,
+       2.2012,
+       2.5337
+      ],
+      "ouro4_hist": [
+       1.9214,
+       1.8681,
+       1.9792
+      ],
+      "fixed64": [
+       1.0638,
+       1.055,
+       1.0729
+      ],
+      "tuned64": [
+       1.0094,
+       1.0038,
+       1.0152
+      ],
+      "bucket64_drafts": [
+       1.0317,
+       1.0242,
+       1.0395
+      ],
+      "mimir64": [
+       1.0053,
+       1.0015,
+       1.009
+      ],
+      "mimir64_cost": [
+       0.9399,
+       0.9273,
+       0.9518
+      ]
+     },
+     "toán": {
+      "target_ar": [
+       3.0296,
+       2.9534,
+       3.1078
+      ],
+      "hf_pld": [
+       2.2041,
+       2.1594,
+       2.2505
+      ],
+      "token_recycling": [
+       1.5956,
+       1.5632,
+       1.6292
+      ],
+      "suffix_decoding": [
+       1.9423,
+       1.9038,
+       1.9817
+      ],
+      "suffix_decoding+mem_all": [
+       1.7105,
+       1.6823,
+       1.7387
+      ],
+      "rest+mem_all": [
+       2.1217,
+       2.0777,
+       2.1678
+      ],
+      "ouro4_hist": [
+       1.7329,
+       1.7071,
+       1.7595
+      ],
+      "fixed64": [
+       1.0501,
+       1.0454,
+       1.0549
+      ],
+      "tuned64": [
+       1.0082,
+       1.0046,
+       1.0118
+      ],
+      "bucket64_drafts": [
+       1.0314,
+       1.0272,
+       1.0356
+      ],
+      "mimir64": [
+       1.0082,
+       1.0051,
+       1.0115
+      ],
+      "mimir64_cost": [
+       0.951,
+       0.944,
+       0.9582
+      ]
+     },
+     "code": {
+      "target_ar": [
+       3.0483,
+       2.9619,
+       3.141
+      ],
+      "hf_pld": [
+       2.1524,
+       2.1065,
+       2.2013
+      ],
+      "token_recycling": [
+       1.7105,
+       1.6677,
+       1.7563
+      ],
+      "suffix_decoding": [
+       1.6471,
+       1.6092,
+       1.6853
+      ],
+      "suffix_decoding+mem_all": [
+       1.3965,
+       1.3671,
+       1.4256
+      ],
+      "rest+mem_all": [
+       2.0689,
+       2.0017,
+       2.1405
+      ],
+      "ouro4_hist": [
+       1.872,
+       1.8414,
+       1.9054
+      ],
+      "fixed64": [
+       1.0559,
+       1.05,
+       1.0621
+      ],
+      "tuned64": [
+       1.0091,
+       1.0058,
+       1.0123
+      ],
+      "bucket64_drafts": [
+       1.0325,
+       1.028,
+       1.0371
+      ],
+      "mimir64": [
+       1.0059,
+       1.0035,
+       1.0084
+      ],
+      "mimir64_cost": [
+       0.9355,
+       0.9281,
+       0.9432
+      ]
+     }
+    }
+   },
+   "drafter_calls_saved_pct": {
+    "mimir64": {
+     "all": {
+      "ouro4_hist": [
+       27.9652,
+       26.894,
+       29.0482
+      ],
+      "fixed64": [
+       8.8858,
+       8.3431,
+       9.4576
+      ],
+      "tuned64": [
+       0.2619,
+       -0.1139,
+       0.6531
+      ],
+      "bucket64_drafts": [
+       5.123,
+       4.6013,
+       5.6546
+      ],
+      "mimirx64": [
+       -1.4821,
+       -1.7675,
+       -1.1975
+      ],
+      "mimir64_cost": [
+       -4.7715,
+       -5.475,
+       -4.0674
+      ]
+     },
+     "math500": {
+      "ouro4_hist": [
+       23.693,
+       21.451,
+       25.9278
+      ],
+      "fixed64": [
+       9.5269,
+       8.6226,
+       10.4867
+      ],
+      "tuned64": [
+       0.2476,
+       -0.3715,
+       0.87
+      ],
+      "bucket64_drafts": [
+       5.5583,
+       4.6172,
+       6.5283
+      ],
+      "mimirx64": [
+       -1.658,
+       -2.2814,
+       -1.0591
+      ],
+      "mimir64_cost": [
+       -4.1494,
+       -5.6762,
+       -2.5637
+      ]
+     },
+     "mbpp": {
+      "ouro4_hist": [
+       32.9869,
+       31.1632,
+       34.8951
+      ],
+      "fixed64": [
+       9.2092,
+       8.0187,
+       10.4782
+      ],
+      "tuned64": [
+       0.5204,
+       -0.2784,
+       1.3369
+      ],
+      "bucket64_drafts": [
+       5.355,
+       4.3127,
+       6.4281
+      ],
+      "mimirx64": [
+       -1.311,
+       -1.8172,
+       -0.8026
+      ],
+      "mimir64_cost": [
+       -5.4588,
+       -6.686,
+       -4.2795
+      ]
+     },
+     "gsm8k": {
+      "ouro4_hist": [
+       17.5682,
+       15.6836,
+       19.4836
+      ],
+      "fixed64": [
+       6.3678,
+       5.5107,
+       7.2071
+      ],
+      "tuned64": [
+       -0.291,
+       -0.9633,
+       0.3917
+      ],
+      "bucket64_drafts": [
+       4.0209,
+       3.0914,
+       4.9249
+      ],
+      "mimirx64": [
+       -1.4535,
+       -1.9514,
+       -0.9622
+      ],
+      "mimir64_cost": [
+       -3.5119,
+       -4.7458,
+       -2.3009
+      ]
+     },
+     "humaneval": {
+      "ouro4_hist": [
+       36.929,
+       33.9229,
+       39.9203
+      ],
+      "fixed64": [
+       11.1171,
+       9.8142,
+       12.507
+      ],
+      "tuned64": [
+       0.635,
+       -0.3814,
+       1.6125
+      ],
+      "bucket64_drafts": [
+       5.6831,
+       4.3528,
+       7.0685
+      ],
+      "mimirx64": [
+       -1.6079,
+       -2.312,
+       -0.9385
+      ],
+      "mimir64_cost": [
+       -6.5845,
+       -8.3863,
+       -4.8693
+      ]
+     },
+     "toán": {
+      "ouro4_hist": [
+       20.7842,
+       19.2832,
+       22.2809
+      ],
+      "fixed64": [
+       7.9924,
+       7.3766,
+       8.5965
+      ],
+      "tuned64": [
+       -0.0179,
+       -0.484,
+       0.4345
+      ],
+      "bucket64_drafts": [
+       4.8046,
+       4.1506,
+       5.4378
+      ],
+      "mimirx64": [
+       -1.5568,
+       -1.9661,
+       -1.174
+      ],
+      "mimir64_cost": [
+       -3.8261,
+       -4.796,
+       -2.8322
+      ]
+     },
+     "code": {
+      "ouro4_hist": [
+       34.2669,
+       32.6966,
+       35.8637
+      ],
+      "fixed64": [
+       9.8129,
+       8.9059,
+       10.7712
+      ],
+      "tuned64": [
+       0.5561,
+       -0.0751,
+       1.1988
+      ],
+      "bucket64_drafts": [
+       5.4575,
+       4.6285,
+       6.3065
+      ],
+      "mimirx64": [
+       -1.4033,
+       -1.8067,
+       -0.9959
+      ],
+      "mimir64_cost": [
+       -5.8068,
+       -6.8205,
+       -4.8261
+      ]
+     }
+    },
+    "mimirx64": {
+     "all": {
+      "ouro4_hist": [
+       29.0172,
+       27.96,
+       30.0976
+      ],
+      "fixed64": [
+       10.2166,
+       9.698,
+       10.765
+      ],
+      "tuned64": [
+       1.7186,
+       1.3699,
+       2.0734
+      ],
+      "bucket64_drafts": [
+       6.5087,
+       6.0144,
+       7.0105
+      ],
+      "mimir64": [
+       1.4605,
+       1.1833,
+       1.7368
+      ],
+      "mimir64_cost": [
+       -3.2413,
+       -3.9687,
+       -2.4977
+      ]
+     },
+     "math500": {
+      "ouro4_hist": [
+       24.9375,
+       22.6942,
+       27.1659
+      ],
+      "fixed64": [
+       11.0024,
+       10.0796,
+       11.9293
+      ],
+      "tuned64": [
+       1.8744,
+       1.2057,
+       2.5319
+      ],
+      "bucket64_drafts": [
+       7.0986,
+       6.147,
+       8.0568
+      ],
+      "mimir64": [
+       1.6309,
+       1.048,
+       2.2305
+      ],
+      "mimir64_cost": [
+       -2.4508,
+       -4.0824,
+       -0.7674
+      ]
+     },
+     "mbpp": {
+      "ouro4_hist": [
+       33.8541,
+       32.0874,
+       35.7297
+      ],
+      "fixed64": [
+       10.3841,
+       9.278,
+       11.5527
+      ],
+      "tuned64": [
+       1.8077,
+       1.1805,
+       2.4504
+      ],
+      "bucket64_drafts": [
+       6.5798,
+       5.6512,
+       7.5413
+      ],
+      "mimir64": [
+       1.2941,
+       0.7962,
+       1.7848
+      ],
+      "mimir64_cost": [
+       -4.0941,
+       -5.3086,
+       -2.8678
+      ]
+     },
+     "gsm8k": {
+      "ouro4_hist": [
+       18.7492,
+       16.9008,
+       20.6177
+      ],
+      "fixed64": [
+       7.7093,
+       6.9457,
+       8.4411
+      ],
+      "tuned64": [
+       1.1459,
+       0.5004,
+       1.8109
+      ],
+      "bucket64_drafts": [
+       5.396,
+       4.5375,
+       6.2121
+      ],
+      "mimir64": [
+       1.4327,
+       0.9531,
+       1.9141
+      ],
+      "mimir64_cost": [
+       -2.0289,
+       -3.2087,
+       -0.8412
+      ]
+     },
+     "humaneval": {
+      "ouro4_hist": [
+       37.9271,
+       34.8387,
+       40.9655
+      ],
+      "fixed64": [
+       12.5237,
+       11.1457,
+       13.9529
+      ],
+      "tuned64": [
+       2.2074,
+       1.2758,
+       3.1404
+      ],
+      "bucket64_drafts": [
+       7.1757,
+       5.8927,
+       8.5359
+      ],
+      "mimir64": [
+       1.5825,
+       0.9298,
+       2.2597
+      ],
+      "mimir64_cost": [
+       -4.8978,
+       -6.8233,
+       -3.0403
+      ]
+     },
+     "toán": {
+      "ouro4_hist": [
+       21.9985,
+       20.5026,
+       23.4888
+      ],
+      "fixed64": [
+       9.4028,
+       8.8085,
+       9.9858
+      ],
+      "tuned64": [
+       1.5153,
+       1.0367,
+       1.9831
+      ],
+      "bucket64_drafts": [
+       6.2639,
+       5.6205,
+       6.8844
+      ],
+      "mimir64": [
+       1.5329,
+       1.1604,
+       1.9282
+      ],
+      "mimir64_cost": [
+       -2.2345,
+       -3.2532,
+       -1.1766
+      ]
+     },
+     "code": {
+      "ouro4_hist": [
+       35.1766,
+       33.6323,
+       36.7711
+      ],
+      "fixed64": [
+       11.061,
+       10.1867,
+       12.0032
+      ],
+      "tuned64": [
+       1.9323,
+       1.4085,
+       2.4675
+      ],
+      "bucket64_drafts": [
+       6.7658,
+       6.0084,
+       7.5537
+      ],
+      "mimir64": [
+       1.3839,
+       0.9861,
+       1.7746
+      ],
+      "mimir64_cost": [
+       -4.3426,
+       -5.3912,
+       -3.3043
+      ]
+     }
+    }
+   },
+   "store_for_suffix_decoding": [
+    1.1558,
+    1.1426,
+    1.1701
+   ],
+   "strongest": "suffix_decoding+mem_all",
+   "same_drafts": {
+    "per_arm": {
+     "tuned64": {
+      "rounds": 8627,
+      "same": 8487,
+      "share": 0.9838
+     },
+     "bucket64_drafts": {
+      "rounds": 8625,
+      "same": 8489,
+      "share": 0.9842
+     },
+     "mimir64": {
+      "rounds": 8640,
+      "same": 8506,
+      "share": 0.9845
+     },
+     "mimirx64": {
+      "rounds": 8651,
+      "same": 8517,
+      "share": 0.9845
+     }
+    },
+    "prompts_with_equal_drafts": 126
+   },
+   "output_differences": {
+    "differences": 285,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 430,
+    "without_gap": 349,
+    "largest": 0.0312,
+    "above": []
+   }
+  }
+ },
+ "verdicts": {
+  "P152": true,
+  "P153": true,
+  "P154": true,
+  "P155": true,
+  "P156": true,
+  "P157": true,
+  "P158": true
+ },
+ "script_threshold": {
+  "lowest_bound_against_public": 1.5191,
+  "passed": true
+ },
+ "next": "Mọi dự đoán đều đứng."
+}

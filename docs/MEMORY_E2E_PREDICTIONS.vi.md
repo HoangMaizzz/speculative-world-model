@@ -1690,3 +1690,24 @@ Kịch bản mới thêm một baseline cố định tinh chỉnh, một biến 
 ### Kết quả phiên 8 (Kaggle T4 ×2, 27/12/2026, commit `e3eb5de`, 300/300 câu)
 
 P147–P151 đạt ở phần holdout; mỗi mục cần cả phiên 7 (Llama) mới có kết luận, nên chưa tính vào sổ. MimirDraft 64 nhanh hơn target 3,185 [3,125; 3,246] và hơn baseline công khai mạnh nhất, SuffixDecoding + cùng kho, 1,625 [1,606; 1,644]. So với Token Recycling 1,764, SuffixDecoding 1,878, Ouroboros 2,091, REST + cùng kho 2,192, HF prompt lookup 2,283, HF assisted 2,432. So với cố định 32: 1,079 [1,073; 1,085] (phiên 3: 1,081). Cùng kho làm SuffixDecoding nhanh hơn 1,156 lần. Chênh logit lớn nhất ở chỗ lệch output là 0,0625. File: `experiments/mimir_session8`.
+
+### Kết quả phiên 9 (Kaggle T4 ×2, 27–28/12/2026, commit `7082c63`, 300/300 câu): 7/7 đứng
+
+| # | Kết quả đo | |
+|---|---|---|
+| P152 | Cận dưới nhỏ nhất so với baseline công khai: 1,519 (`mimir64` so với SuffixDecoding + cùng kho, 1,539 [1,519; 1,558]); `mimirx64` 1,550 [1,530; 1,569] | đứng |
+| P153 | `mimir64` / `tuned64` 1,002 [0,999; 1,004] | đứng |
+| P154 | `mimirx64` bớt 1,7% [1,4; 2,1] lượt drafter so với `tuned64`; tốc độ 1,009 [1,006; 1,011] | đứng |
+| P155 | Luật dừng cũ nhanh hơn luật mới 1,068 [1,062; 1,074] | đứng |
+| P156 | 98,4–98,5% số vòng có bản nháp giống `fixed64`; chênh logit lớn nhất 0,031 | đứng |
+| P157 | So với `fixed64` 1,046 [1,042; 1,050], `bucket64_drafts` 1,025 [1,022; 1,028] | đứng |
+| P158 | Chênh logit lớn nhất ở chỗ lệch output 0,031 | đứng |
+
+Ngưỡng của kịch bản 6 (cận dưới > 1 so với mọi baseline công khai) đạt. Phân tích thêm, không đăng ký trước:
+
+- `mimir64_cost` (luật dừng cũ) so với SuffixDecoding + cùng kho: 1,643 [1,623; 1,663]; phiên 8 đo 1,625. `tuned64` chưa được đo với luật dừng cũ, nên không so chéo hai luật.
+- Bất đẳng thức N ≤ R + ΣL/b trên bản nháp GPU với luật dừng mới: 0 câu vi phạm trong 300, ở cả `mimir64` (N 21.705, vế phải 28.538) và `mimirx64`.
+- Khoảng 80% số vòng lệch bản nháp là cắt ở token khác (S sát 0,6), phần còn lại khác token. 126/300 câu có bản nháp giống hệt ở cả năm cấu hình.
+- So với phiên 8, thời gian mỗi token của các arm chung lệch dưới 2,5%, trừ Ouroboros nhanh hơn 10% (41,3 → 37,2 ms) với số lượt gọi y hệt.
+
+Tổng sổ: 123/136 đứng. Còn P97–P99, P114, P132–P135 (GB10), P145 và P147–P151 (cần phiên 7).
