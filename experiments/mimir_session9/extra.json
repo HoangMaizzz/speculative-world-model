@@ -1,0 +1,100 @@
+{
+ "ratios": {
+  "bucket64_drafts": [
+   1.0942,
+   1.0877,
+   1.1006
+  ],
+  "fixed64": [
+   1.1166,
+   1.1099,
+   1.1232
+  ],
+  "hf_pld": [
+   2.3089,
+   2.2753,
+   2.3435
+  ],
+  "mimir64": [
+   1.0678,
+   1.062,
+   1.0735
+  ],
+  "mimirx64": [
+   1.0603,
+   1.0545,
+   1.0662
+  ],
+  "ouro4_hist": [
+   1.9129,
+   1.8923,
+   1.9344
+  ],
+  "rest+mem_all": [
+   2.221,
+   2.1797,
+   2.2653
+  ],
+  "suffix_decoding": [
+   1.8993,
+   1.8722,
+   1.9267
+  ],
+  "suffix_decoding+mem_all": [
+   1.6433,
+   1.6236,
+   1.6628
+  ],
+  "target_ar": [
+   3.2225,
+   3.1624,
+   3.2825
+  ],
+  "token_recycling": [
+   1.7542,
+   1.7272,
+   1.7824
+  ],
+  "tuned64": [
+   1.0695,
+   1.0635,
+   1.0753
+  ]
+ },
+ "bound": {
+  "mimir64": {
+   "prompts": 300,
+   "N": 21705,
+   "right_side": 28538,
+   "violations": 0
+  },
+  "mimirx64": {
+   "prompts": 300,
+   "N": 21388,
+   "right_side": 27976,
+   "violations": 0
+  }
+ },
+ "drafts": {
+  "tuned64": {
+   "same": 8487,
+   "another token": 27,
+   "cut elsewhere": 113
+  },
+  "bucket64_drafts": {
+   "same": 8489,
+   "cut elsewhere": 114,
+   "another token": 22
+  },
+  "mimir64": {
+   "same": 8506,
+   "another token": 28,
+   "cut elsewhere": 106
+  },
+  "mimirx64": {
+   "same": 8517,
+   "another token": 25,
+   "cut elsewhere": 109
+  }
+ }
+}

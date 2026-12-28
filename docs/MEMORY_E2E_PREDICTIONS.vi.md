@@ -1705,7 +1705,7 @@ P147–P151 đạt ở phần holdout; mỗi mục cần cả phiên 7 (Llama) m
 
 Ngưỡng của kịch bản 6 (cận dưới > 1 so với mọi baseline công khai) đạt. Phân tích thêm, không đăng ký trước:
 
-- `mimir64_cost` (luật dừng cũ) so với SuffixDecoding + cùng kho: 1,643 [1,623; 1,663]; phiên 8 đo 1,625. `tuned64` chưa được đo với luật dừng cũ, nên không so chéo hai luật.
+- `mimir64_cost` (luật dừng cũ) so với SuffixDecoding + cùng kho: 1,643 [1,624; 1,663]; phiên 8 đo 1,625. `tuned64` chưa được đo với luật dừng cũ, nên không so chéo hai luật.
 - Bất đẳng thức N ≤ R + ΣL/b trên bản nháp GPU với luật dừng mới: 0 câu vi phạm trong 300, ở cả `mimir64` (N 21.705, vế phải 28.538) và `mimirx64`.
 - Khoảng 80% số vòng lệch bản nháp là cắt ở token khác (S sát 0,6), phần còn lại khác token. 126/300 câu có bản nháp giống hệt ở cả năm cấu hình.
 - So với phiên 8, thời gian mỗi token của các arm chung lệch dưới 2,5%, trừ Ouroboros nhanh hơn 10% (41,3 → 37,2 ms) với số lượt gọi y hệt.

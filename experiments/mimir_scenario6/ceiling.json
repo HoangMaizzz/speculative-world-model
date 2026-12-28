@@ -1,0 +1,114 @@
+{
+ "drafter_share": 0.517,
+ "fewer_calls_pct_for_10pct_speed": 17.6,
+ "sets": {
+  "math": {
+   "tuned64": 19162,
+   "perfect_fewer_calls_pct": 41.2,
+   "perfect_speed": 1.271,
+   "widths": {
+    "32": {
+     "tuned": 20909,
+     "mimir": 20806,
+     "mimirx": 20365
+    },
+    "64": {
+     "tuned": 19162,
+     "mimir": 19141,
+     "mimirx": 18763
+    },
+    "128": {
+     "tuned": 17845,
+     "mimir": 17899,
+     "mimirx": 17537
+    },
+    "256": {
+     "tuned": 16873,
+     "mimir": 16839,
+     "mimirx": 16484
+    }
+   }
+  },
+  "code": {
+   "tuned64": 20550,
+   "perfect_fewer_calls_pct": 35.3,
+   "perfect_speed": 1.224,
+   "widths": {
+    "32": {
+     "tuned": 22393,
+     "mimir": 21925,
+     "mimirx": 21440
+    },
+    "64": {
+     "tuned": 20550,
+     "mimir": 20240,
+     "mimirx": 19814
+    },
+    "128": {
+     "tuned": 19226,
+     "mimir": 18987,
+     "mimirx": 18639
+    },
+    "256": {
+     "tuned": 18179,
+     "mimir": 18047,
+     "mimirx": 17730
+    }
+   }
+  },
+  "llama": {
+   "tuned64": 20900,
+   "perfect_fewer_calls_pct": 39.4,
+   "perfect_speed": 1.256,
+   "widths": {
+    "32": {
+     "tuned": 22769,
+     "mimir": 22699,
+     "mimirx": 22137
+    },
+    "64": {
+     "tuned": 20900,
+     "mimir": 20870,
+     "mimirx": 20408
+    },
+    "128": {
+     "tuned": 19542,
+     "mimir": 19481,
+     "mimirx": 19067
+    },
+    "256": {
+     "tuned": 18516,
+     "mimir": 18368,
+     "mimirx": 18011
+    }
+   }
+  },
+  "holdout": {
+   "tuned64": 21168,
+   "perfect_fewer_calls_pct": 33.4,
+   "perfect_speed": 1.209,
+   "widths": {
+    "32": {
+     "tuned": 23031,
+     "mimir": 22877,
+     "mimirx": 22492
+    },
+    "64": {
+     "tuned": 21168,
+     "mimir": 21188,
+     "mimirx": 20815
+    },
+    "128": {
+     "tuned": 19835,
+     "mimir": 19894,
+     "mimirx": 19559
+    },
+    "256": {
+     "tuned": 18880,
+     "mimir": 18894,
+     "mimirx": 18587
+    }
+   }
+  }
+ }
+}
