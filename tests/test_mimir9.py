@@ -247,3 +247,34 @@ def test_verdicts():
     bad[0]["runs"][Z.MIMIR]["rounds"][1]["p"] = [.2] * 5
     bad[0]["runs"][Z.MIMIR]["rounds"][2]["p"] = [1., 0., 0., 0., 0.]
     assert "Kiểm code" in S.score(bad)["next"]
+
+
+def test_the_session_program_from_start_to_zip(setting, tmp_path, monkeypatch):  # noqa: F811
+    """main() itself, with tiny models where it would load the real ones; then a resume from its ZIP"""
+    import device_profile
+    import huggingface_hub
+    import mimir_scenario9 as Z
+    import suffix_lab.runtime as R
+    q, p, prompts, gold, documents = setting
+    outside = [(f"out{i}", "x", t[1:] + t[:1]) for i, (_, _, t) in enumerate(prompts[:5])]
+    monkeypatch.setattr(Z, "workload", lambda: (prompts, outside, documents[:26], EOS, {"Qwen/Qwen2.5-1.5B-Instruct": "a", "Qwen/Qwen2.5-7B-Instruct": "b"}))
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda *a, **k: "nowhere")
+    monkeypatch.setattr(device_profile, "check", lambda torch: ["T4", "T4"])
+    monkeypatch.setattr(R, "load_model", lambda *a, **k: q)
+    monkeypatch.setattr(R, "load_target", lambda *a, **k: (p, "fp16", None))
+    monkeypatch.setattr(Z, "LIMIT", LIMIT)
+
+    def go(folder, *more):
+        monkeypatch.setattr(sys, "argv", ["x", "--output", str(tmp_path/folder), "--revision", "r", *more])
+        Z.main()
+    go("one")
+    manifest = json.loads((tmp_path/"one/manifest.json").read_text())
+    assert set(manifest["costs"]) == {"q_ms", "rate"} and "driver" in manifest["machine"] and len(manifest["arms"]) == 10 and manifest["guide"] == "tuned"
+    for f in ("004", "005"):
+        (tmp_path/f"one/scenario9/{f}.json").unlink()
+    import mimir_session as X
+    X.pack(tmp_path/"one", Z.ARCHIVE)
+    go("two", "--resume", str(tmp_path/"one"/Z.ARCHIVE))
+    assert json.loads((tmp_path/"two/costs.json").read_text()) == json.loads((tmp_path/"one/costs.json").read_text())
+    rows = [json.loads(f.read_bytes()) for f in sorted((tmp_path/"two/scenario9").glob("*.json"))]
+    assert len(rows) == 6 and all(x["tokens"] == gold[r["id"]] for r in rows for x in r["runs"].values()) and (tmp_path/"two"/Z.ARCHIVE).is_file()
