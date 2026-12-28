@@ -1801,3 +1801,28 @@ Tổng sổ: đăng ký 176 mục (P1–P177, không có P72).
 **Đọc kết quả.** P178 đứng thì selection không tốn thêm đáng kể so với bản tốt nhất đã tinh chỉnh; cùng P181 và P182, đó là lý do dùng nó. Bài không được viết rằng selection nhanh hơn bản tinh chỉnh ở kho thường. P178 hỏng ở phía chậm thì xem thời gian chờ và chi phí phát lại π0 lúc nháp trước. Kết quả nào cũng báo.
 
 Tổng sổ: đăng ký 188 mục (P1–P189, không có P72).
+
+## Kết quả phiên 10 (Llama toán, 200 câu, T4 ×2, commit `8e9a65c`, chấm 28/12/2026)
+
+Dữ liệu và bảng đầy đủ: `experiments/mimir_session10/`. Chấm lại từ dữ liệu thô cho cùng kết quả với Kaggle. **10/12 đứng.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P145 | đứng | Mức tăng tốc của `mimir64_cost` gấp EAGLE-3 đã tinh chỉnh 1,303 lần [1,259; 1,349] (160 câu) |
+| P147 | đứng | Cận dưới nhỏ nhất so với baseline công khai: 1,768 (Token Recycling, điểm 1,801). Phần holdout đạt ở phiên 8 |
+| P148 | **hỏng** | So với `fixed32`: 1,024 [1,016; 1,031], phiên 2 đo 1,046 [1,039; 1,054]; cho phép lệch 0,015 |
+| P149 | đứng | Cùng kho làm SuffixDecoding nhanh hơn 1,102 [1,088; 1,118] |
+| P150 | đứng | Baseline công khai mạnh nhất trên Llama là Token Recycling |
+| P151 | đứng | Chênh logit lớn nhất 0,031 |
+| P159 | đứng | Luật mới: cận dưới nhỏ nhất của hai bản MimirDraft so với baseline công khai là 1,589 (`mimir64` so với Token Recycling, điểm 1,621) |
+| P160 | đứng | Luật mới, so với `tuned64`: 1,001 [0,999; 1,004] |
+| P161 | đứng | Luật cũ, so với `tuned64_cost`: 0,996 [0,991; 1,002] |
+| P162 | đứng | Luật cũ, bản + điểm cố định so với `tuned64_cost`: 1,004 [0,999; 1,010] |
+| P163 | **hỏng** | Luật cũ nhanh hơn luật mới 1,111 [1,100; 1,122], dự đoán tối đa 1,10 |
+| P164 | đứng | Bản nháp giống nhau 98,7–98,9% số vòng; chênh logit lớn nhất 0,031 |
+
+**Vì sao P148 hỏng.** Số lượt gọi lặp lại: MimirDraft-L bớt 14,5% lượt drafter so với `fixed32` (phiên 2: 14,3%). Thời gian mỗi lượt drafter thì không: cây 64 nút mất 24,2 ms (phiên 2: 23,1), cây 32 nút vẫn 21,65 ms (21,68). Chênh này đều suốt phiên và không phụ thuộc cấu hình chạy ngay trước. Phần dựng cây và học vẫn khoảng 0,45 ms mỗi lượt, nên phần tăng nằm ở lượt chạy GPU. Phiên bản torch, transformers và loại GPU ghi trong log giống nhau; nguyên nhân chưa rõ. Trên Qwen, cùng phép so cho 1,081 (phiên 3) và 1,079 (phiên 8).
+
+**Hệ quả.** Lợi của cây 64 nút so với 32 nút trên Llama phải viết là 1,02–1,05 lần tùy phiên, không viết một số. Luật dừng theo token có giá cao hơn trên Llama (11%) so với Qwen (7%).
+
+Tổng sổ: đăng ký 188 mục, đã chấm 148, 133 đứng.
