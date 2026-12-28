@@ -59,6 +59,8 @@ SPEC = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir64"
 CHAIN = dict(width=64, routing="roots", stop="token")
 SCENARIO6 = {"fixed64": replace(FIXED, **CHAIN), "tuned64": Config("tuned", **CHAIN), "bucket64_drafts": replace(BUCKET, drafts=.25, **CHAIN),
              "mimir64": replace(MIMIR, **CHAIN), "mimirx64": Config("mimirx", **CHAIN), "mimir64_cost": SPEED["mimir64"]}
+# The same policies with the stop rule and hedge nodes of sessions 1-8 (sessions 10 and 11)
+OLD_RULE = {f"{a}_cost": replace(SCENARIO6[a], routing="fixed2", stop="cost") for a in ("fixed64", "tuned64", "mimir64", "mimirx64")}
 
 # Test 4 on a GB10 (mimir_gb10.py): target of 32B
 BIG = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir32", "mimir64")}

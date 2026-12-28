@@ -1711,3 +1711,29 @@ Ngưỡng của kịch bản 6 (cận dưới > 1 so với mọi baseline công 
 - So với phiên 8, thời gian mỗi token của các arm chung lệch dưới 2,5%, trừ Ouroboros nhanh hơn 10% (41,3 → 37,2 ms) với số lượt gọi y hệt.
 
 Tổng sổ: 123/136 đứng. Còn P97–P99, P114, P132–P135 (GB10), P145 và P147–P151 (cần phiên 7).
+
+## Phiên 10 mở rộng (Llama) và phiên 11 (holdout, luật dừng cũ) (P159–P168, ghi 28/12/2026 trước khi chạy)
+
+**Lý do.** Luật dừng cũ (xét chi phí ở cuối mỗi lượt) nhanh hơn luật mới 1,068 lần nên là ứng viên cho bảng tốc độ chính, nhưng `tuned64` chưa từng chạy với luật đó. Cả hai phiên thêm `fixed64_cost`, `tuned64_cost`, `mimirx64_cost` cạnh `mimir64_cost`. Các bản này chỉ khác bản tương ứng của kịch bản 6 ở luật dừng và cách lấy nhánh hedge. Chỉ so các chính sách trong cùng một luật dừng.
+
+- **Phiên 10** (Llama 3.2 1B → 3.1 8B, 200 câu toán, 17 cấu hình, rồi EAGLE-3): sáu cấu hình của kịch bản 6, ba bản luật cũ ở trên, `fixed32`, target và sáu baseline công khai (HF prompt lookup, HF assisted, REST + cùng kho, Token Recycling, SuffixDecoding có và không kho). Chưa có kết quả nào từ thiết kế cũ của phiên 10.
+- **Phiên 11** (300 câu holdout, 6 cấu hình): target, SuffixDecoding + cùng kho và bốn bản luật cũ.
+
+**Sửa cách chấm P145 và P147–P151.** Bản trước ghi các mục này chỉ được chấm nếu phiên 7 đã chạy. Phiên 10 giờ chứa mọi cấu hình của phiên 7, cùng câu và cùng kho; `mimir64` của phiên 7 là `mimir64_cost` ở đây. Vì vậy phiên 10 cho nửa Llama của các mục đó, và phần đầu P145 dùng `mimir64_cost`. Ngưỡng giữ nguyên. Phần holdout đã đạt ở phiên 8.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P159 | Llama, luật mới: `mimir64` và `mimirx64` nhanh hơn mọi baseline công khai, cận dưới CI 95% > 1,3 | Một cận dưới ≤ 1,3 |
+| P160 | Llama, luật mới: CI của `mimir64` so với `tuned64` nằm trong (0,985; 1,015) | CI vượt ra ngoài |
+| P161 | Llama, luật cũ: CI của `mimir64_cost` so với `tuned64_cost` nằm trong (0,985; 1,015) | CI vượt ra ngoài |
+| P162 | Llama, luật cũ: `mimirx64_cost` nhanh hơn `tuned64_cost` 1,000–1,025 lần (ước lượng điểm) | Ngoài khoảng |
+| P163 | Llama: luật cũ nhanh hơn luật mới 1,01–1,10 lần (`mimir64_cost` so với `mimir64`) | Ngoài khoảng |
+| P164 | Llama, luật mới: ít nhất 98% số vòng của mỗi cấu hình có bản nháp giống `fixed64`; chỗ khác token có chênh logit ≤ 0,125 | Một cấu hình dưới 98%, hoặc một chênh lớn hơn |
+| P165 | Holdout, luật cũ: CI của `mimir64_cost` so với `tuned64_cost` nằm trong (0,985; 1,015) | CI vượt ra ngoài |
+| P166 | Holdout, luật cũ: `mimirx64_cost` nhanh hơn `tuned64_cost` 1,000–1,025 lần (ước lượng điểm) | Ngoài khoảng |
+| P167 | Holdout: `mimir64_cost` nhanh hơn SuffixDecoding + cùng kho 1,60–1,69 lần (phiên 8: 1,625; phiên 9: 1,643) | Ngoài khoảng |
+| P168 | Holdout: mọi chỗ lệch output đầu tiên so với target có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+
+**Đọc kết quả.** P161 và P165 đứng thì bảng chính dùng luật cũ, và bài viết rằng MimirDraft 64 đạt mức của bản cố định tinh chỉnh mà không cần tinh chỉnh. Cận dưới của một trong hai lớn hơn 1,015 thì học trực tuyến có lợi riêng khi bản nháp thích ứng theo bộ nhớ, và cần tách nguyên nhân trước khi viết. Bản tinh chỉnh nhanh hơn thì báo cáo nguyên như vậy.
+
+Tổng sổ: đăng ký 167 mục (P1–P168, không có P72).

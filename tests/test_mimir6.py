@@ -1,4 +1,4 @@
-"""Scenario 6: the tuned fixed policy, MimirDraft with its score as a feature, the stop rule on the greedy chain, sessions 9-10, scoring."""
+"""Scenario 6: the tuned fixed policy, MimirDraft with its score as a feature, the stop rule on the greedy chain, sessions 9-11, scoring."""
 from collections import Counter, defaultdict
 from dataclasses import replace
 from functools import partial
@@ -132,7 +132,7 @@ def test_every_policy_drafts_the_same_tokens(setting, monkeypatch):  # noqa: F81
     monkeypatch.setattr(F, "draft_round", spy)
     calls = {}
     with torch.inference_mode():
-        for name, cfg in M.SCENARIO6.items():
+        for name, cfg in (M.SCENARIO6 | M.OLD_RULE).items():
             e, state = engine(cfg, documents), F.Handoff(mode=cfg.stop)
             for pid, _, prompt in prompts:
                 out = M.run(q, p, prompt, e, EOS, LIMIT, state)
@@ -167,45 +167,59 @@ def test_token_rule_cuts_at_the_first_token_below_the_threshold(setting, monkeyp
             assert draft == list(r["draft"])
 
 
-def test_session_checks_drafts_and_resumes(setting, tmp_path, monkeypatch):  # noqa: F811
+def test_the_old_rule_changes_nothing_but_the_rule():
+    assert M.OLD_RULE["mimir64_cost"] == M.SPEED["mimir64"] and M.OLD_RULE["fixed64_cost"] == M.SPEED["fixed64"]
+    for a, cfg in M.OLD_RULE.items():
+        assert replace(cfg, **M.CHAIN) == M.SCENARIO6[a[:-5]]
+    arms = X5.configs("llama6")
+    assert arms["fixed32"] == M.SPEED["fixed32"] and len(arms) == 10 and X5.public_arms("llama6") == X5.public_arms("llama")
+    assert tuple(X5.configs("holdout_cost")) == tuple(a for a in S6.RULED if a != "fixed32") and X5.workload("holdout_cost")[0] == X5.workload("holdout6")[0]
+
+
+@pytest.mark.parametrize("name,number,count", [("holdout6", 9, 13), ("llama6", 10, 17), ("holdout_cost", 11, 6)])
+def test_session_checks_drafts_and_resumes(setting, tmp_path, monkeypatch, name, number, count):  # noqa: F811
     import related_baselines as R
     q, p, prompts, gold, documents = setting
     monkeypatch.setattr(F, "HAZARD_PRIOR", EASY)
     monkeypatch.setattr(R, "RestProposer", partial(R.RestProposer, fallback=5))
-    monkeypatch.setattr(M, "SCENARIO6", {k: replace(v, stop="" if v.stop == "cost" else v.stop) for k, v in M.SCENARIO6.items()})     # no clock in any decision
+    for arms in ("SPEED", "SCENARIO6", "OLD_RULE"):         # no clock in any decision
+        monkeypatch.setattr(M, arms, {k: replace(v, stop="" if v.stop == "cost" else v.stop) for k, v in getattr(M, arms).items()})
 
     def go(folder, left):
-        return X5.experiment(tmp_path/folder, "holdout6", prompts, documents[:26], EOS, q, p, LIMIT, left, tmp_path/"build")
+        return X5.experiment(tmp_path/folder, name, prompts, documents[:26], EOS, q, p, LIMIT, left, tmp_path/"build")
     with torch.inference_mode():
         (tmp_path/"whole").mkdir(), (tmp_path/"cut").mkdir()
         assert go("whole", lambda: 1e9)
         left = iter([1e9] * 4 + [0.] * 99)
         assert not go("cut", lambda: next(left))
         for f in ("whole", "cut"):
-            (tmp_path/f/"manifest.json").write_text(json.dumps(dict(setting="holdout6", revision="r")))
-        X.pack(tmp_path/"cut", X5.archive("holdout6"))
-        assert K.find_resume(tmp_path/"cut", 9) == tmp_path/"cut/mimir_session9.zip"
-        X.restore(tmp_path/"new", tmp_path/"cut/mimir_session9.zip", ("holdout6", "state"))
+            (tmp_path/f/"manifest.json").write_text(json.dumps(dict(setting=name, revision="r")))
+        X.pack(tmp_path/"cut", X5.archive(name))
+        assert K.find_resume(tmp_path/"cut", number) == tmp_path/f"cut/mimir_session{number}.zip"
+        X.restore(tmp_path/"new", tmp_path/f"cut/mimir_session{number}.zip", (name, "state"))
         assert go("new", lambda: 1e9)
-    one, two = ([json.loads(f.read_bytes()) for f in sorted((tmp_path/f/"holdout6").glob("*.json"))] for f in ("whole", "new"))
+    one, two = ([json.loads(f.read_bytes()) for f in sorted((tmp_path/f/name).glob("*.json"))] for f in ("whole", "new"))
     for a, b, (pid, _, _) in zip(one, two, prompts, strict=True):
-        assert set(a["runs"]) == {X.TARGET, *X5.public_arms("holdout6"), *M.SCENARIO6} and len(a["runs"]) == 13
+        assert set(a["runs"]) == {X.TARGET, *X5.public_arms(name), *X5.configs(name)} and len(a["runs"]) == count
         assert all(r["tokens"] == gold[pid] for r in b["runs"].values()) and not a["drafts"] and a["weights"] == b["weights"]
-        assert set(a["weights"]) == {"mimir64", "mimirx64", "mimir64_cost"}
-    x = S6.summary(one, "holdout6")
-    assert x["same_drafts"]["prompts_with_equal_drafts"] == 6 and {v["share"] for v in x["same_drafts"]["per_arm"].values()} == {1.}
+        assert set(a["weights"]) == {k for k in X5.configs(name) if k.startswith("mimir")}
+    x = S6.summary(one, name)
+    assert ("same_drafts" in x) == (name != "holdout_cost")
+    assert name == "holdout_cost" or x["same_drafts"]["prompts_with_equal_drafts"] == 6 and {v["share"] for v in x["same_drafts"]["per_arm"].values()} == {1.}
     result = subprocess.run([sys.executable, str(ROOT/"scripts/mimir_score6.py"), str(tmp_path/"whole"), "--out", str(tmp_path/"scored")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    assert len((tmp_path/"scored/per_prompt.csv").read_text().splitlines()) == 1 + 6 * 13
+    assert len((tmp_path/"scored/per_prompt.csv").read_text().splitlines()) == 1 + 6 * count
 
 
-CALLS = {"fixed64": 33, "tuned64": 30, "bucket64_drafts": 31.5, "mimir64": 30, "mimirx64": 29.4, "mimir64_cost": 28}
-TIMES = {k: v for k, v in MS.items() if k not in ("fixed32", "hf_assisted")} | {"fixed64": 2120., "tuned64": 2005., "bucket64_drafts": 2080., "mimir64": 2000., "mimirx64": 1980., "mimir64_cost": 1920.}
+CALLS = {"fixed64": 33, "tuned64": 30, "bucket64_drafts": 31.5, "mimir64": 30, "mimirx64": 29.4, "mimir64_cost": 28,
+         "fixed32": 34, "fixed64_cost": 31, "tuned64_cost": 28, "mimirx64_cost": 27.6}
+TIMES = {k: v for k, v in MS.items()} | {"fixed64": 2120., "tuned64": 2005., "bucket64_drafts": 2080., "mimir64": 2000., "mimirx64": 1980., "mimir64_cost": 1920.,
+                                         "fixed32": 2010., "fixed64_cost": 2030., "tuned64_cost": 1925., "mimirx64_cost": 1905.}
 
 
 def fake(name, ms, calls=CALLS, n=None):
     prompts, *_ = X5.workload(name)
-    arms = [a for a in ms if a in (X.TARGET, *X5.public_arms(name), *calls)]
+    arms = [a for a in ms if a in (X.TARGET, *X5.public_arms(name), *X5.configs(name))]
     return [dict(id=i, dataset=d, outputs={}, drafts={}, order=arms, weights={},
                  runs={a: dict(tokens=[1] * 100, rounds=[dict(offset=0, draft=[1])], counts=dict(
                      wall_ms=ms[a] * (1 + k % 7 / 50), prefill_ms=40., verify_ms=900., draft_ms=900., draft_forwards=calls.get(a, 0) * (1 + k % 5 / 50), rounds=10)) for a in arms})
@@ -231,6 +245,23 @@ def test_verdicts():
     assert "Llama" in S6.markdown(both)
 
 
+def test_verdicts_of_sessions_10_and_11():
+    llama = TIMES | dict(token_recycling=3300., suffix_decoding=4400.)
+    llama["suffix_decoding+mem_all"] = 4000.
+    want = {f"P{i}" for i in (147, 148, 149, 150, 151, 159, 160, 161, 162, 163, 164)}
+    s = S6.score(dict(llama6=(fake("llama6", llama), None)))
+    assert s["verdicts"] == dict.fromkeys(want, True), s["verdicts"]
+    for change, broken in ((dict(fixed32=2100.), {"P148"}), (dict(tuned64_cost=1980.), {"P161", "P162"}), (dict(tuned64=2100.), {"P160"}),
+                           ({"suffix_decoding+mem_all": 3200.}, {"P150"}), (dict(mimirx64_cost=1960.), {"P162"}), (dict(hf_pld=2400.), {"P147", "P150", "P159"})):
+        got = S6.score(dict(llama6=(fake("llama6", llama | change), None)))["verdicts"]
+        assert {k for k, v in got.items() if not v} == broken, (change, got)
+    cost = TIMES | {"suffix_decoding+mem_all": 1.64 * TIMES["mimir64_cost"]}
+    s = S6.score(dict(holdout_cost=(fake("holdout_cost", cost), None)))
+    assert s["verdicts"] == {f"P{i}": True for i in range(165, 169)} and "luật dừng cũ" in S6.markdown(s)
+    assert not S6.score(dict(holdout_cost=(fake("holdout_cost", cost | dict(tuned64_cost=1990.)), None)))["verdicts"]["P165"]
+    assert S6.score(dict(holdout_cost=(fake("holdout_cost", cost)[:40], None)))["verdicts"] == {}
+
+
 def test_llama_session_hands_its_prompts_to_eagle(tmp_path):
     import eagle3_tune as T
     (tmp_path/"out/llama6").mkdir(parents=True)
@@ -240,3 +271,4 @@ def test_llama_session_hands_its_prompts_to_eagle(tmp_path):
     X5.export_for_eagle(tmp_path/"out", tmp_path/"hand", "llama6")
     _, suite = T.read_suite(tmp_path/"hand")
     assert len(suite) == 200 and K.SESSIONS[10][-1] == ("llama6",) and 10 in K.ACCESS
+    assert set(json.loads((tmp_path/"hand/rows/000.json").read_text())["runs"]) == {X.TARGET, "mimir64", "mimir64_cost"}

@@ -1,7 +1,9 @@
-"""Score scenario 6 (MimirDraft sessions 9 and 10).  usage: mimir_score6.py RESULTS [RESULTS ...] --out DIR
+"""Score scenario 6 (MimirDraft sessions 9 to 11).  usage: mimir_score6.py RESULTS [RESULTS ...] --out DIR
 
-RESULTS: the zip or folder of session 9 (300 holdout prompts), of session 10 (Llama, 200 math prompts), or of both. Predictions get a
-verdict on the complete holdout session only; Llama gets the same tables. Ratios, intervals and files as in mimir_score5.py.
+RESULTS: the zip or folder of session 9 (300 holdout prompts), session 10 (Llama, 200 math prompts), session 11 (the holdout prompts with
+the earlier stop rule), or several. Each complete session gets the verdicts of its own predictions; P147-P151 passed on the holdout in
+session 8, so session 10 settles them, with mimir64_cost as the MimirDraft 64 they were written for. Ratios, intervals and files as in
+mimir_score5.py. Policies are compared within one stop rule; a ratio across rules also measures the rule.
 
 "Same drafts": the five arms whose stop rule and hedge see only the drafter's greedy chain must draft the same tokens after the same
 text. Counted per round: rounds of two arms that start after identical output. A difference can only come from FP16 rounding, because
@@ -13,16 +15,21 @@ from pathlib import Path
 
 from mimir_score import TARGET, export, interval, largest_gap, table
 from mimir_score3 import Units, ci
-from mimir_score5 import LABELS, eagle_summary, rate, read
-from mimir_session5 import PUBLIC, SUFFIX, SUFFIX_STORE
+from mimir_score5 import DRIFT, EAGLE_FLOOR, EARLIER, LABELS, RECYCLING, eagle_summary, rate, read
+from mimir_session5 import OLD, PUBLIC, SUFFIX, SUFFIX_STORE
 
 OURS, PLUS, TUNED, COST = "mimir64", "mimirx64", "tuned64", "mimir64_cost"
+FIXED_COST, TUNED_COST, PLUS_COST = "fixed64_cost", "tuned64_cost", "mimirx64_cost"
 CHAIN = ("fixed64", TUNED, "bucket64_drafts", OURS, PLUS)
-FULL = dict(holdout6=300, llama6=200)
-TITLES = dict(holdout6="Qwen 1.5B → 7B, 300 câu holdout", llama6="Llama 1B → 8B, 200 câu toán")
+RULED = (OLD, FIXED_COST, TUNED_COST, COST, PLUS_COST)       # stop rule of sessions 1-8
+FULL = dict(holdout6=300, llama6=200, holdout_cost=300)
+TITLES = dict(holdout6="Qwen 1.5B → 7B, 300 câu holdout", llama6="Llama 1B → 8B, 200 câu toán",
+              holdout_cost="Qwen 1.5B → 7B, 300 câu holdout, luật dừng cũ")
 NAMES = LABELS | {"fixed64": "Cố định 64", TUNED: "Cố định 64 tinh chỉnh", "bucket64_drafts": "Bảng đếm 64", OURS: "**MimirDraft 64**",
-                  PLUS: "**MimirDraft 64 + điểm cố định**", COST: "MimirDraft 64, luật dừng cũ"}
+                  PLUS: "**MimirDraft 64 + điểm cố định**", COST: "**MimirDraft 64**, luật dừng cũ",
+                  FIXED_COST: "Cố định 64, luật dừng cũ", TUNED_COST: "Cố định 64 tinh chỉnh, luật dừng cũ", PLUS_COST: "**MimirDraft 64 + điểm cố định**, luật dừng cũ"}
 FLOOR, SAME, CLOSE, SAVED, RULE = 1.3, .98, (.985, 1.015), (.5, 3.5), (1.01, 1.08)
+RULE_LLAMA, PLUS_SPEED, REPEAT = (1.01, 1.10), (1., 1.025), (1.60, 1.69)
 
 
 def same_drafts(rows):
@@ -45,33 +52,59 @@ def same_drafts(rows):
 def summary(rows, setting):
     units = Units(rows, setting)
     parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
-    if setting == "holdout6":
+    if setting != "llama6":
         parts |= {"toán": ["math500", "gsm8k"], "code": ["humaneval", "mbpp"]}
-    arms = list(dict.fromkeys(a for a in (TARGET, *PUBLIC, *CHAIN, COST) if a in rows[0]["runs"]))
+    arms = list(dict.fromkeys(a for a in (TARGET, *PUBLIC, *CHAIN, *RULED) if a in rows[0]["runs"]))
     t = table(rows, {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in rows})
     for a in arms:
         rounds, verify = units.total(a, "rounds").sum(), units.total(a, "verify_ms").sum()
         t[a]["ms_per_target_call"] = round(float(verify / rounds), 2) if rounds else None
-    pairs = {ours: {part: {b: units.pair(ours, b, g) for b in arms if b != ours} for part, g in parts.items()} for ours in (OURS, PLUS)}
+    pairs = {ours: {part: {b: units.pair(ours, b, g) for b in arms if b != ours} for part, g in parts.items()} for ours in (OURS, PLUS, COST, PLUS_COST) if ours in arms}
+    main = OURS if OURS in arms else COST
     public = [a for a in arms if a in PUBLIC]
-    return dict(prompts=len(rows), table=t, over_target={a: interval(lambda v, a=a: rate(units, TARGET)(v) / rate(units, a)(v), units.w) for a in arms if a != TARGET},
+    out = dict(prompts=len(rows), table=t, over_target={a: interval(lambda v, a=a: rate(units, TARGET)(v) / rate(units, a)(v), units.w) for a in arms if a != TARGET},
                 ratios={o: {p: {b: v[0] for b, v in x.items()} for p, x in d.items()} for o, d in pairs.items()},
                 drafter_calls_saved_pct={o: {p: {b: v[1] for b, v in x.items() if v[1]} for p, x in d.items()} for o, d in pairs.items()},
-                store_for_suffix_decoding=interval(lambda v: rate(units, SUFFIX)(v) / rate(units, SUFFIX_STORE)(v), units.w),
-                strongest=min(public, key=lambda a: pairs[OURS]["all"][a][0][0]), same_drafts=same_drafts(rows),
+                strongest=min(public, key=lambda a: pairs[main]["all"][a][0][0]),
                 output_differences=largest_gap(rows, "outputs"), draft_differences=largest_gap(rows, "drafts"))
+    if SUFFIX in arms:
+        out["store_for_suffix_decoding"] = interval(lambda v: rate(units, SUFFIX)(v) / rate(units, SUFFIX_STORE)(v), units.w)
+    if OURS in arms:
+        out["same_drafts"] = same_drafts(rows)
+    return out
 
 
-def verdicts(x):
+def close(ratio):
+    return CLOSE[0] < ratio[1] and ratio[2] < CLOSE[1]
+
+
+def shared(x):
+    return min(v["share"] for v in x["same_drafts"]["per_arm"].values()) >= SAME and not x["draft_differences"]["above"]
+
+
+def lowest(r, arms):
+    """the smallest lower bound of `arms` against a public baseline"""
+    return min(r[o][b][1] for o in arms for b in r[o] if b in PUBLIC)
+
+
+def verdicts(setting, x):
     r, saved = {o: d["all"] for o, d in x["ratios"].items()}, {o: d["all"] for o, d in x["drafter_calls_saved_pct"].items()}
-    old = 1 / r[OURS][COST][0]
-    return {"P152": min(r[o][b][1] for o in (OURS, PLUS) for b in r[o] if b in PUBLIC) > FLOOR,
-            "P153": CLOSE[0] < r[OURS][TUNED][1] and r[OURS][TUNED][2] < CLOSE[1],
-            "P154": saved[PLUS][TUNED][1] > 0 and SAVED[0] <= saved[PLUS][TUNED][0] <= SAVED[1],
-            "P155": RULE[0] <= old <= RULE[1],
-            "P156": min(v["share"] for v in x["same_drafts"]["per_arm"].values()) >= SAME and not x["draft_differences"]["above"],
-            "P157": r[OURS]["fixed64"][1] > 1 and r[OURS]["bucket64_drafts"][1] > 1,
-            "P158": not x["output_differences"]["above"]}
+    clean = not x["output_differences"]["above"]
+    if setting == "holdout6":
+        return {"P152": lowest(r, (OURS, PLUS)) > FLOOR, "P153": close(r[OURS][TUNED]),
+                "P154": saved[PLUS][TUNED][1] > 0 and SAVED[0] <= saved[PLUS][TUNED][0] <= SAVED[1],
+                "P155": RULE[0] <= 1 / r[OURS][COST][0] <= RULE[1], "P156": shared(x),
+                "P157": r[OURS]["fixed64"][1] > 1 and r[OURS]["bucket64_drafts"][1] > 1, "P158": clean}
+    if setting == "holdout_cost":
+        return {"P165": close(r[COST][TUNED_COST]), "P166": PLUS_SPEED[0] <= r[PLUS_COST][TUNED_COST][0] <= PLUS_SPEED[1],
+                "P167": REPEAT[0] <= r[COST][SUFFIX_STORE][0] <= REPEAT[1], "P168": clean}
+    out = {"P147": lowest(r, (COST,)) > FLOOR, "P148": abs(r[COST][OLD][0] - EARLIER["llama"]) <= DRIFT, "P149": x["store_for_suffix_decoding"][1] > 1,
+           "P150": min((b for b in r[COST] if b in PUBLIC), key=lambda b: r[COST][b][0]) == RECYCLING, "P151": clean,
+           "P159": lowest(r, (OURS, PLUS)) > FLOOR, "P160": close(r[OURS][TUNED]), "P161": close(r[COST][TUNED_COST]),
+           "P162": PLUS_SPEED[0] <= r[PLUS_COST][TUNED_COST][0] <= PLUS_SPEED[1], "P163": RULE_LLAMA[0] <= r[COST][OURS][0] <= RULE_LLAMA[1], "P164": shared(x)}
+    if "eagle3" in x:
+        out["P145"] = x["eagle3"]["method"]["ratio"][1] > EAGLE_FLOOR
+    return out
 
 
 def score(sessions):
@@ -80,14 +113,15 @@ def score(sessions):
         x = out["settings"][s] = summary(rows, s)
         if eagle:
             x["eagle3"] = eagle_summary(eagle)
+        if len(rows) == FULL[s]:
+            out["verdicts"] |= {k: bool(v) for k, v in sorted(verdicts(s, x).items())}
         if s == "holdout6" and len(rows) == FULL[s]:
-            out["verdicts"] = {k: bool(v) for k, v in verdicts(x).items()}
-            low = min(v[1] for o in (OURS, PLUS) for b, v in x["ratios"][o]["all"].items() if b in PUBLIC)
+            low = lowest({o: d["all"] for o, d in x["ratios"].items()}, (OURS, PLUS))
             out["script_threshold"] = dict(lowest_bound_against_public=low, passed=bool(low > 1))
     above = [d for x in out["settings"].values() for part in ("output_differences", "draft_differences") for d in x[part]["above"]]
     failed = [k for k, v in out["verdicts"].items() if not v]
     out["next"] = ("Có chỗ lệch với chênh logit > 0,125: kiểm code trước khi dùng số liệu." if above else
-                   "Không đạt: " + ", ".join(failed) + "." if failed else "Mọi dự đoán đều đứng." if out["verdicts"] else "Phiên holdout chưa đủ câu, chưa chấm dự đoán.")
+                   "Không đạt: " + ", ".join(failed) + "." if failed else "Mọi dự đoán đều đứng." if out["verdicts"] else "Phiên chưa đủ câu, chưa chấm dự đoán.")
     return out
 
 
@@ -109,16 +143,18 @@ def markdown(s):
             lines += ["", f"{NAMES[ours]} nhanh hơn (lần), CI 95%:", "", "| Nhóm | " + " | ".join(NAMES[a] for a in parts["all"]) + " |", "|---" * (len(parts["all"]) + 1) + "|"]
             lines += [f"| {g} | " + " | ".join(ci(v) for v in r.values()) + " |" for g, r in parts.items()]
             lines += ["", "Lượt drafter bớt được (%): " + "; ".join(f"{NAMES[b]} {ci(v, 1)}" for b, v in x["drafter_calls_saved_pct"][ours]["all"].items()) + "."]
-        d = x["same_drafts"]
-        lines += ["", f"Baseline công khai mạnh nhất: {NAMES[x['strongest']]}. Cùng kho làm SuffixDecoding nhanh hơn {ci(x['store_for_suffix_decoding'])} lần.",
-                  "", "Bản nháp giống `fixed64` ở các vòng bắt đầu sau cùng văn bản: " + "; ".join(f"{NAMES[a]} {v['same']}/{v['rounds']}" for a, v in d["per_arm"].items())
-                  + f". Số câu cả năm cấu hình có bản nháp giống hệt: {d['prompts_with_equal_drafts']}/{x['prompts']}.",
-                  "", f"Lệch output so với target: {x['output_differences']['differences']} chỗ, chênh logit lớn nhất {x['output_differences']['largest']}. "
+        lines += ["", f"Baseline công khai mạnh nhất: {NAMES[x['strongest']]}."
+                  + (f" Cùng kho làm SuffixDecoding nhanh hơn {ci(x['store_for_suffix_decoding'])} lần." if "store_for_suffix_decoding" in x else "")]
+        if "same_drafts" in x:
+            d = x["same_drafts"]
+            lines += ["", "Bản nháp giống `fixed64` ở các vòng bắt đầu sau cùng văn bản: " + "; ".join(f"{NAMES[a]} {v['same']}/{v['rounds']}" for a, v in d["per_arm"].items())
+                  + f". Số câu cả năm cấu hình có bản nháp giống hệt: {d['prompts_with_equal_drafts']}/{x['prompts']}."]
+        lines += ["", f"Lệch output so với target: {x['output_differences']['differences']} chỗ, chênh logit lớn nhất {x['output_differences']['largest']}. "
                   f"Lệch bản nháp: chênh logit lớn nhất {x['draft_differences']['largest']}.", ""]
         if "eagle3" in x:
             e = x["eagle3"]
             lines += [f"**EAGLE-3** (cây {e['tree']}, {e['prompts']} câu không dùng để chọn cây): {ci(e['over_its_target'], 2)} lần so với target của nó. "
-                      f"Mức tăng tốc của MimirDraft 64 gấp {ci(e['method']['ratio'])} lần mức của EAGLE-3.", ""]
+                      f"Mức tăng tốc của MimirDraft 64 (luật dừng cũ) gấp {ci(e['method']['ratio'])} lần mức của EAGLE-3.", ""]
     if s["verdicts"]:
         lines += ["| Dự đoán | Kết quả |", "|---|---|"] + [f"| {k} | {'đứng' if v else 'hỏng'} |" for k, v in s["verdicts"].items()]
     return "\n".join(lines) + "\n"
