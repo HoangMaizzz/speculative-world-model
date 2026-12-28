@@ -62,13 +62,21 @@ SCENARIO6 = {"fixed64": replace(FIXED, **CHAIN), "tuned64": Config("tuned", **CH
 # The same policies with the stop rule and hedge nodes of sessions 1-8 (sessions 10 and 11)
 OLD_RULE = {f"{a}_cost": replace(SCENARIO6[a], routing="fixed2", stop="cost") for a in ("fixed64", "tuned64", "mimir64", "mimirx64")}
 
+# Scenario 9 (script of 28/12/2026, evening). Stop rule with frozen costs: the rule of sessions 1-8 at the end of a drafter call, its two
+# time constants measured once before the session on prompts outside the holdout. Hedge nodes read off the drafted chain. `select64` is the
+# decoder of mimir_selection.py: K = 5 policies (10 with the useless sources: each with and without them) under the reference rule.
+FROZEN = dict(width=64, routing="roots", stop="fixedcost")
+SCENARIO9 = {"nomem": Config("none", width=1, routing="roots", stop="fixedcost"), "tuned64_fc": Config("tuned", **FROZEN), "mimir64_fc": replace(MIMIR, **FROZEN),
+             "select64": Config("select", width=64, routing="roots", stop="reference")}
+SCENARIO9 |= {f"{a}_noise4": replace(SCENARIO9[a], noise=4) for a in ("tuned64_fc", "mimir64_fc", "select64")}
+
 # Test 4 on a GB10 (mimir_gb10.py): target of 32B
 BIG = {a: SPEED[a] for a in ("fixed32", "fixed64", "bucket64_drafts", "mimir32", "mimir64")}
 
 
 def library():
     """Compile once per machine and source version."""
-    source = b"".join((HERE/n).read_bytes() for n in ("mimir_tree.hpp", "mimir_engine.cpp"))
+    source = b"".join((HERE/n).read_bytes() for n in ("mimir_tree.hpp", "mimir_select.hpp", "mimir_engine.cpp"))
     path = Path(tempfile.gettempdir())/f"mimir_{hashlib.sha256(source).hexdigest()[:16]}.so"
     if not path.is_file():
         compiler = shutil.which("g++") or shutil.which("clang++")
@@ -84,6 +92,12 @@ def library():
             ("me_free", None, [h]), ("me_add", None, [h, C.c_int, INT, C.c_int]), ("me_add_noise", None, [h, INT, C.c_int]),
             ("me_start", None, [h, INT, C.c_int]), ("me_build", C.c_int, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("me_learn", None, [h, INT, C.c_int]), ("me_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]),
+            ("rng_new", h, [C.c_int, C.c_int]), ("rng_free", None, [h]), ("rng_next", None, [h, INT, C.c_int, INT]),
+            ("ms_new", h, [C.c_char_p, C.c_int, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double, C.c_int, INT, C.c_int, C.c_int, C.c_int]),
+            ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_start", None, [h, INT, C.c_int]),
+            ("ms_build", C.c_int, [h, C.c_int, INT, C.c_int, C.c_int, INT, INT]), ("ms_learn", None, [h, C.c_int, INT, C.c_int]),
+            ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT]),
+            ("ms_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]), ("ms_weights", C.c_int, [h, DOUBLE]),
             ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE]), ("me_freeze", None, [h])):
         getattr(lib, name).restype, getattr(lib, name).argtypes = result, args
     return lib
@@ -186,7 +200,7 @@ def run(q, p, prompt, engine, eos, limit, handoff=None):
     from consensus_tree_core import sync
     from frontier_e2e_core import DRAFT, draft_round, verify
     from retrieval_alignment_core import LiveTarget, ids_tensor, longest_prefix
-    cfg = engine.cfg
+    cfg, select = engine.cfg, hasattr(engine, "replay_draft")       # select: mimir_selection.Selection
     assert (handoff is not None) == bool(cfg.stop)
     sync()
     start = perf_counter()
@@ -201,13 +215,18 @@ def run(q, p, prompt, engine, eos, limit, handoff=None):
         offset = len(prefix) - len(prompt)
         remaining = limit - offset
         packets = counts["draft_forwards"]
+        if select:
+            engine.draw(min(DRAFT, remaining), handoff)
         draft, branches, _, commit = draft_round(q, cache, prefix, min(DRAFT, remaining), eos, None, "", cfg.routing, engine,
                                                  counts, handoff, None, None, False, cfg.width)
         sync()
         drafted = perf_counter()
+        if select:
+            engine.replay_draft(draft, counts["draft_forwards"] - packets)      # on the CPU while the target checks the draft
         emitted, accepted = verify(verifier, draft, branches, eos, remaining, counts)
         sync()
         verified = perf_counter()
+        extra = engine.join(counts) if select else {}
         common = longest_prefix(draft, emitted)
         commit(emitted, common)
         if handoff is not None:
@@ -218,7 +237,7 @@ def run(q, p, prompt, engine, eos, limit, handoff=None):
         counts.update(rounds=1, accepted=accepted, main_accepted=common, draft_tokens=len(draft), verifier_branch_nodes=len(branches),
                       p_branch_wins=accepted > common, draft_ms=(drafted - tick) * 1000, verify_ms=(verified - drafted) * 1000)
         rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted, main_accepted=common,
-                           q_packets=counts["draft_forwards"] - packets))
+                           q_packets=counts["draft_forwards"] - packets, **extra))
         tick = perf_counter()
         counts["maintenance_ms"] += (tick - verified) * 1000
     sync()

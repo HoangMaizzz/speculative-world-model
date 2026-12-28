@@ -537,7 +537,9 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
             if handoff is not None:
                 for n, (row_ids, row_lps) in enumerate(zip(ids, logprobs, strict=True), 1):
                     handoff.add_token(Handoff.features_of(draft[start + n - 1], row_ids, row_lps))
-                    if handoff.mode == "token" and n < len(used) and not handoff.keep_drafting():
+                    if handoff.mode == "reference":
+                        handoff.follow(draft[start + n - 1])
+                    if handoff.mode in ("token", "reference") and n < len(used) and not handoff.keep_drafting():
                         drop = len(used) - n            # tokens after the stop leave no trace: draft, KV rows, hedge, memory
                         draft, used, keep, main = draft[:-drop], used[:n], keep[:-drop], main[:-drop]
                         ids, probs, logprobs = ids[:n], probs[:n], logprobs[:n]

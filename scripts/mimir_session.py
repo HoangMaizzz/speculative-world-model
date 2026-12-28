@@ -23,6 +23,7 @@ LIMIT = 256
 NEAR_TIE = .125
 TARGET = "target_ar"
 RECYCLING = "token_recycling"
+LEARNERS = ("mimir", "select")      # kinds whose weights are saved and must move
 
 
 def workload():
@@ -117,7 +118,7 @@ def check(name, rows, configs, initial, fatal=None):
     for arm, cfg in configs.items():
         if max(c[1] for r in rows for c in r["runs"][arm]["calls"]) > cfg.width:
             problems.append(f"{arm}: more than {cfg.width} tree nodes")
-        if cfg.kind.startswith("mimir"):
+        if cfg.kind.startswith(LEARNERS):
             moved = rows[-1]["weights"][arm] != initial[arm]
             if moved != (cfg.lr > 0):
                 problems.append(f"{arm}: weights {'moved' if moved else 'did not move'}")
@@ -130,11 +131,12 @@ def check(name, rows, configs, initial, fatal=None):
 
 
 def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=None, check_after=4,
-          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False, public=None, same_drafts=()):
+          base_arm="fixed_0", fatal=None, archive=ARCHIVE, recycling=False, public=None, same_drafts=(), rule=None):
     """Run one JSON per prompt. `targets`: the target's outputs by prompt, or None to run the target as an arm.
     With `targets`, drafts are compared with those of `base_arm`. `fatal`: whether a failed check stops the run.
     `recycling`: add Token Recycling, its matrix kept across requests as in its paper.
     `public`: published baselines beside the target (mimir_session5.Public), with the state they keep across requests.
+    `rule`: makes the stop-rule state of an arm from its configuration (default: Handoff with the arm's mode).
     `same_drafts`: arms whose drafts must be the same after the same text; they are compared with the first one.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
@@ -158,7 +160,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         return rows
     engines = {arm: build(cfg) for arm, cfg in configs.items()}
     initial = {arm: e.weights() for arm, e in engines.items()}
-    states = {arm: Handoff(mode=cfg.stop) if cfg.stop else None for arm, cfg in configs.items()}
+    states = {arm: (rule(cfg) if rule else Handoff(mode=cfg.stop)) if cfg.stop else None for arm, cfg in configs.items()}
     for (pid, _, prompt), row in zip(prompts, rows):        # bring every arm back to where the earlier session stopped
         assert row["id"] == pid and set(row["runs"]) == set(arms)
         for arm, e in engines.items():
@@ -188,7 +190,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
         outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else same_drafts[0] if same_drafts else None, q, p, same_drafts)
         row = dict(id=pid, dataset=dataset, clock=[began, round(time(), 1)], order=order, runs=runs, outputs=outputs, drafts=drafts,
-                   weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind.startswith("mimir")},
+                   weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind.startswith(LEARNERS)},
                    handoff={arm: s.state() for arm, s in states.items() if s})
         if recycling:
             save_recycling(out, name, i + 1, shared.recycling.adj)

@@ -20,7 +20,6 @@ import gzip
 import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import subprocess
 import sys
@@ -28,6 +27,7 @@ from time import perf_counter, strftime
 
 import mimir_gb10 as G
 from dflash_baseline import ARM as DFLASH, REPO as DFLASH_REPO
+from machine_info import machine
 from mimir_session import LIMIT, NEAR_TIE, TARGET, gaps, pack, phase
 from mimir_session5 import Public, configs, public_arms, seeds, workload as from_archives
 
@@ -76,21 +76,6 @@ def spread(prompts, count=TRIAL):
         n = min(count // len(groups) + (k < count % len(groups)), len(places))
         picked += [places[(2 * j + 1) * len(places) // (2 * n)] for j in range(n)]
     return [prompts[i] for i in sorted(picked)]
-
-
-def machine():
-    """What the timing depends on besides the code"""
-    def first(command):
-        try:
-            return subprocess.run(command, capture_output=True, text=True, timeout=20).stdout.strip().splitlines()[0]
-        except (OSError, IndexError, subprocess.SubprocessError):
-            return None
-    try:
-        cpu = sorted({x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines() if x.startswith(("model name", "CPU part"))})
-    except OSError:
-        cpu = []
-    return dict(gpu=first(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"]), driver=first(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]),
-                cpu=cpu, cores=os.cpu_count(), machine=platform.machine(), system=platform.release(), python=sys.version.split()[0])
 
 
 def check(out, parts):

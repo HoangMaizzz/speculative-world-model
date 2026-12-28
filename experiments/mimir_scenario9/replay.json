@@ -1,0 +1,88 @@
+{
+ "rounds": 8751,
+ "session9_calls": {
+  "fixed": 23825,
+  "bucket": 22877,
+  "tuned": 21762,
+  "mimir": 21705,
+  "mimirx": 21388
+ },
+ "select64": {
+  "calls": {
+   "fixed": 23836,
+   "bucket": 22866,
+   "tuned": 21762,
+   "mimir": 21701,
+   "mimirx": 21402
+  },
+  "best": "mimirx",
+  "drawn": 21421,
+  "expected": 21421.8,
+  "above_best_pct": {
+   "drawn": 0.089,
+   "expected": 0.093
+  },
+  "bound": 99.8,
+  "bound_pct": 0.466,
+  "last_p": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "replay_ms": {
+   "mean": 1.352,
+   "p99": 4.039,
+   "max": 10.572
+  }
+ },
+ "select64_noise4": {
+  "calls": {
+   "fixed+": 29313,
+   "bucket+": 25992,
+   "tuned+": 25414,
+   "mimir+": 21978,
+   "mimirx+": 21754,
+   "fixed": 23836,
+   "bucket": 22866,
+   "tuned": 21762,
+   "mimir": 21701,
+   "mimirx": 21402
+  },
+  "best": "mimirx",
+  "drawn": 21417,
+  "expected": 21438.9,
+  "above_best_pct": {
+   "drawn": 0.07,
+   "expected": 0.172
+  },
+  "bound": 219.2,
+  "bound_pct": 1.024,
+  "last_p": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.001,
+   0.0,
+   0.0,
+   0.001,
+   0.002,
+   0.997
+  ],
+  "replay_ms": {
+   "mean": 6.434,
+   "p99": 19.572,
+   "max": 48.164
+  }
+ },
+ "useless_sources_add_pct": {
+  "selection": 0.08,
+  "fixed": 22.98,
+  "bucket": 13.67,
+  "tuned": 16.78,
+  "mimir": 1.28,
+  "mimirx": 1.64
+ }
+}

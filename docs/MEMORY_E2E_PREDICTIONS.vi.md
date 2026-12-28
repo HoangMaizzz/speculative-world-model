@@ -1763,3 +1763,41 @@ Tổng sổ: đăng ký 167 mục (P1–P168, không có P72).
 **Đọc kết quả.** Báo cáo nguyên kết quả kể cả khi DFlash nhanh hơn. DFlash cần huấn luyện một drafter cho từng target; bài phải ghi khác biệt đó cạnh con số, không dùng nó để loại DFlash khỏi so sánh.
 
 Tổng sổ: đăng ký 176 mục (P1–P177, không có P72).
+
+## Kịch bản 9: selection và reference rule, phiên Kaggle 12 (P178–P189, ghi 28/12/2026 trước khi chạy)
+
+**Phương pháp chính đổi.** Theo kịch bản tối 28/12, MimirDraft là bộ giải mã chọn giữa nhiều chính sách xếp hạng bằng cách phát lại bản nháp; chính sách học trực tuyến trước đây gọi là MimirDraft 64 nay là MimirDraft-L. Phiên này thay phiên 11; P165–P168 chỉ được chấm nếu phiên 11 vẫn chạy.
+
+**Thiết lập.** Qwen 1.5B → 7B, 300 câu holdout, W = 64, T4 ×2, 10 cấu hình trong một phiên: cột kho thường (target, SuffixDecoding + cùng kho, cùng drafter không bộ nhớ, π0 = cố định tinh chỉnh một mình, MimirDraft-L một mình, selection) và cột thêm 4 nguồn vô ích (SuffixDecoding, π0, MimirDraft-L, selection).
+
+**Cách cài** (`scripts/mimir_selection.py`, `mimir_select.hpp`, `mimir_scenario9.py`):
+
+- *Selection.* 5 chính sách: cố định 64 viết tay, bảng đếm, cố định tinh chỉnh, MimirDraft-L, MimirDraft-L + điểm cố định; 10 khi có nguồn vô ích. Rút theo exp(−γC), γ = 2√(ln K/((H−1)²+D)), H = 16, công thức ghi ở kịch bản 7. Người viết kịch bản xác nhận kịch bản 7 và 9 dùng cùng thuật toán, chỉ khác thiết lập. Tổng đặt lại ở đầu phiên, không đặt lại giữa các câu.
+- *Reference rule.* π0 luôn là bản cố định tinh chỉnh không dùng nguồn vô ích. Luật chi phí chỉ xét ở chỗ một lượt của π0 kết thúc trong bản phát lại; token phía sau bị bỏ trước khi vào bất kỳ bộ nhớ nào.
+- *Chi phí đóng băng.* π0 với luật chi phí cũ giải mã 20 câu ngoài holdout (5 câu mỗi bộ); 4 câu đầu bỏ, 16 câu sau cho ms mỗi lượt drafter và token mỗi ms. Mọi cấu hình của ta dùng chung hai số này.
+- *Hedge.* Đọc từ logits của drafter trên bản nháp, tối đa 8 token, không chiếm chỗ trong cây.
+- *Phát lại* chạy trên một luồng CPU trong lúc target kiểm tra; thời gian chờ tính vào thời gian của selection.
+- *Chỗ lệch so với kịch bản.* SuffixDecoding nhận một phần tư số cặp (ngữ cảnh ≤ 8 token, token sai) của 4 nguồn vô ích, vì nhận đủ cần trên 20 GB RAM. Việc này có lợi cho baseline.
+
+**Cận dùng để kiểm.** Ta chưa có phát biểu định lý trong bài. Cận dùng ở đây tự suy ra cho công thức trên: Σ⟨p, V⟩ − min ΣV ≤ √(ln K·((H−1)²+D)), đúng với mọi dãy. Cần đối chiếu với định lý của bài trước khi viết.
+
+**Phát lại trên CPU** với bản nháp của phiên 9 (`experiments/mimir_scenario9`, 300 câu): selection hơn chính sách tốt nhất 0,09% số lượt (cận 0,47%); thêm 4 nguồn vô ích, selection tăng 0,08%, cố định tinh chỉnh tăng 16,8%, MimirDraft-L tăng 1,3%. Phát lại tốn trung bình 1,4 ms mỗi vòng (6,4 ms với 10 chính sách), so với khoảng 78 ms một lượt target trên T4.
+
+| # | Dự đoán (300 câu) | Hỏng nếu |
+|---|---|---|
+| P178 | Kho thường: selection so với π0 một mình, tỉ số tốc độ 0,97–1,01 (ước lượng điểm) | Ngoài khoảng |
+| P179 | Cả hai cột: trung bình theo phép rút nằm trong cận, và số lượt thật hơn chính sách tốt nhất ≤ 1% | Một cột vi phạm |
+| P180 | Sau cùng văn bản, ít nhất 98% số vòng của selection (cả hai cột) có bản nháp giống π0; chỗ khác token có chênh logit ≤ 0,125 | Dưới 98%, hoặc một chênh lớn hơn |
+| P181 | 4 nguồn vô ích: lượt drafter mỗi token của selection tăng ≤ 1,5%, của π0 tăng ≥ 6% | Một vế sai |
+| P182 | Có 4 nguồn vô ích: selection nhanh hơn cố định tinh chỉnh, cận dưới CI 95% > 1,03 | Cận dưới ≤ 1,03 |
+| P183 | Kho thường: selection nhanh hơn SuffixDecoding + cùng kho, cận dưới > 1,45 | Cận dưới ≤ 1,45 |
+| P184 | Selection nhanh hơn cùng drafter không bộ nhớ 1,5–2,2 lần (ước lượng điểm) | Ngoài khoảng |
+| P185 | MimirDraft-L so với π0, mỗi bản tự dừng, tỉ số tốc độ 0,98–1,03 | Ngoài khoảng |
+| P186 | Mọi chỗ lệch output đầu tiên so với target có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+| P187 | 4 nguồn vô ích: lượt drafter mỗi token của MimirDraft-L tăng ≤ 4% | Tăng hơn 4% |
+| P188 | Phát lại π0 trong selection cho số lượt lệch < 0,5% so với π0 chạy một mình | Lệch ≥ 0,5% |
+| P189 | Kho thường: target phải chờ phát lại trung bình < 1 ms mỗi vòng | ≥ 1 ms |
+
+**Đọc kết quả.** P178 đứng thì selection không tốn thêm đáng kể so với bản tốt nhất đã tinh chỉnh; cùng P181 và P182, đó là lý do dùng nó. Bài không được viết rằng selection nhanh hơn bản tinh chỉnh ở kho thường. P178 hỏng ở phía chậm thì xem thời gian chờ và chi phí phát lại π0 lúc nháp trước. Kết quả nào cũng báo.
+
+Tổng sổ: đăng ký 188 mục (P1–P189, không có P72).
