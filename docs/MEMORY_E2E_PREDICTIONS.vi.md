@@ -1737,3 +1737,29 @@ Tổng sổ: 123/136 đứng. Còn P97–P99, P114, P132–P135 (GB10), P145 và
 **Đọc kết quả.** P161 và P165 đứng thì bảng chính dùng luật cũ, và bài viết rằng MimirDraft 64 đạt mức của bản cố định tinh chỉnh mà không cần tinh chỉnh. Cận dưới của một trong hai lớn hơn 1,015 thì học trực tuyến có lợi riêng khi bản nháp thích ứng theo bộ nhớ, và cần tách nguyên nhân trước khi viết. Bản tinh chỉnh nhanh hơn thì báo cáo nguyên như vậy.
 
 Tổng sổ: đăng ký 167 mục (P1–P168, không có P72).
+
+## GB10: phép so chính trên GPU đời mới (P169–P177, ghi 28/12/2026 trước khi chạy)
+
+**Lý do.** Kịch bản cập nhật 28/12 (mục 2) đặt ngưỡng nộp bài: trên GPU đời mới, MimirDraft 64 nhanh hơn phương pháp công khai mạnh nhất ít nhất 5%, tính theo cận dưới CI 95%; bản cố định tinh chỉnh được đo nhưng không dùng để tính ngưỡng. Kịch bản ghi bản chính thức chạy trên H100. Nhóm chọn chạy trên GB10, nên việc GB10 có được tính cho ngưỡng hay không do người đặt ngưỡng quyết định.
+
+- **Phần A:** Qwen 1.5B → 7B, 300 câu holdout: target, SuffixDecoding + cùng kho, `tuned64_cost`, `mimir64_cost`.
+- **Phần B:** Llama 1B → 8B, 200 câu toán của phiên 10: bốn cấu hình như trên, Token Recycling và DFlash (`z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat`, khối 10 token).
+- **DFlash** chạy trong cùng tiến trình, cùng target FP16 và cùng cách đo giờ. Bản cài (`scripts/dflash_baseline.py`) theo mã chính thức và khớp từng token với mã đó trên model nhỏ (`tests/test_dflash.py`). Drafter chạy BF16 như bản công bố.
+
+| # | Dự đoán | Hỏng nếu |
+|---|---|---|
+| P169 | A: `mimir64_cost` nhanh hơn SuffixDecoding + cùng kho, cận dưới ≥ 1,05 (ngưỡng của kịch bản) | Cận dưới < 1,05 |
+| P170 | A: tỉ số đó nằm trong 1,9–2,5 (ước lượng điểm; T4 đo 1,643) | Ngoài khoảng |
+| P171 | A: CI của `mimir64_cost` so với `tuned64_cost` nằm trong (0,985; 1,015) | CI vượt ra ngoài |
+| P172 | B: như P171 | CI vượt ra ngoài |
+| P173 | B: nhanh hơn SuffixDecoding + cùng kho và Token Recycling, cận dưới > 1,5 | Một cận dưới ≤ 1,5 |
+| P174 | B: so với DFlash, tỉ số nằm trong 1,05–1,45 (ước lượng điểm) | Ngoài khoảng |
+| P175 | B: so với DFlash, cận dưới ≥ 1,05 | Cận dưới < 1,05 |
+| P176 | Cả hai phần: mọi chỗ lệch output đầu tiên so với target có chênh logit ≤ 0,125 | Một chỗ lớn hơn |
+| P177 | B: DFlash sinh 3,4–5,4 token mỗi lượt target trên GSM8K (bài gốc 4,32) | Ngoài khoảng: DFlash có thể chưa chạy đúng, chưa dùng số của nó |
+
+**Cơ sở của dự báo.** P170: 1,643 (T4) nhân mức tăng của tỉ số so với SuffixDecoding từ T4 sang GB10 ở lần chạy 22/12 (1,37 toán, 1,33 code) cho khoảng 2,2. P174: trên GB10 method cũ nhanh hơn target 4,27× và MimirDraft hơn nó khoảng 4–5% trên Llama; DFlash với 4,3 token mỗi lượt và drafter 5 lớp được ước lượng khoảng 3,5×, nên tỉ số khoảng 1,25. Đây là dự báo kém chắc nhất trong bảng. Số công bố của DFlash (2,4× trên GSM8K) đo bằng SGLang trên B200, không so thẳng được.
+
+**Đọc kết quả.** Báo cáo nguyên kết quả kể cả khi DFlash nhanh hơn. DFlash cần huấn luyện một drafter cho từng target; bài phải ghi khác biệt đó cạnh con số, không dùng nó để loại DFlash khỏi so sánh.
+
+Tổng sổ: đăng ký 176 mục (P1–P177, không có P72).

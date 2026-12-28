@@ -174,6 +174,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             public.load(out, name, prompts, rows)
         print(f"{name}: resumed after {len(rows)} prompts", flush=True)
     infer = make_infer(q, p, eos, limit, shared, measure=False, rest_mem=public.rest if public else None)
+    others = getattr(public, "others", {})       # arms with a decoding loop of their own: name -> function of the prompt
     slowest = 0.
     for i, (pid, dataset, prompt) in enumerate(prompts):
         if i < len(rows):
@@ -182,7 +183,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             return None
         stamp, began = perf_counter(), round(time(), 1)
         order = arm_order(i, arms, balanced=True)
-        runs = {arm: infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
+        runs = {arm: others[arm](prompt) if arm in others else infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
         outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else same_drafts[0] if same_drafts else None, q, p, same_drafts)

@@ -26,6 +26,8 @@ Sessions 9 (holdout6) and 10 (llama6): scenario 6 of the script of 27/12, evenin
 Session 11 (holdout_cost): the 300 holdout prompts, the four OLD_RULE arms, the target and the strongest public baseline: whether
   MimirDraft and the tuned fixed policy differ under the stop rule of the speed table. Predictions P152-P168, scoring mimir_score6.py.
 
+Settings holdout_gb10 and llama_gb10 belong to mimir_gb10_main.py (one GB10; llama_gb10 also has DFlash).
+
 Decoding, checks, resume and files are those of mimir_session.py. --setting access only checks that Llama can be downloaded.
 Predictions: docs/MEMORY_E2E_PREDICTIONS.vi.md, P145 and P147-P151. Scoring: mimir_score5.py.
 Exit code 3: paused at the time budget; run again with --resume."""
@@ -40,7 +42,7 @@ from mimir_session import LIMIT, RECYCLING, TARGET, load_recycling, pack, phase,
 
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = dict(math=5, code=6, llama=7, holdout=8, holdout6=9, llama6=10, holdout_cost=11)
-SCENARIO6 = dict(holdout6="holdout", llama6="llama", holdout_cost="holdout")      # setting: the prompts it runs
+SCENARIO6 = dict(holdout6="holdout", llama6="llama", holdout_cost="holdout", holdout_gb10="holdout", llama_gb10="llama")      # setting: the prompts it runs
 OURS, OLD, COST = "mimir64", "fixed32", "mimir64_cost"
 SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS = "suffix_decoding", "suffix_decoding+mem_all", "rest+mem_all", "ouro4_hist"
 PUBLIC = ("hf_pld", "hf_assisted", RECYCLING, SUFFIX, SUFFIX_STORE, REST_STORE, OUROBOROS)
@@ -49,8 +51,10 @@ EAGLE_TREE = (16, 4, 6)     # the best of seven trees on T4 (sweep of 18/12 on 4
 
 
 def public_arms(setting):
-    if setting == "holdout_cost":
+    if setting in ("holdout_cost", "holdout_gb10"):
         return (SUFFIX_STORE,)
+    if setting == "llama_gb10":
+        return (SUFFIX_STORE, RECYCLING)
     if setting == "holdout6":
         return ("hf_pld", REST_STORE, RECYCLING, SUFFIX, SUFFIX_STORE, OUROBOROS)
     return tuple(a for a in PUBLIC if setting not in ("llama", "llama6") or a != OUROBOROS)
@@ -120,7 +124,8 @@ def workload(setting):
 def configs(setting):
     from mimir_engine import OLD_RULE, SPEED, SCENARIO6 as ARMS
     if setting in SCENARIO6:
-        return dict(holdout6=ARMS, llama6={OLD: SPEED[OLD]} | ARMS | OLD_RULE, holdout_cost=OLD_RULE)[setting]
+        return dict(holdout6=ARMS, llama6={OLD: SPEED[OLD]} | ARMS | OLD_RULE, holdout_cost=OLD_RULE,
+                    **dict.fromkeys(("holdout_gb10", "llama_gb10"), {a: OLD_RULE[a] for a in ("tuned64_cost", COST)}))[setting]
     return {a: SPEED[a] for a in (OLD, OURS)}
 
 

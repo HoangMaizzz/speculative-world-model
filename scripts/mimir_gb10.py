@@ -129,11 +129,11 @@ def load_target(path, prompts, load):
     raise SystemExit("The target gives unusable logits in FP16 and in BF16. Send back the results folder.")
 
 
-def cached(name):
+def cached(name, revisions=REVISIONS):
     """Local folder of a completely downloaded model, or None"""
     from huggingface_hub import snapshot_download
     try:
-        path = Path(snapshot_download(name, revision=REVISIONS[name], allow_patterns=FILES, local_files_only=True))
+        path = Path(snapshot_download(name, revision=revisions[name], allow_patterns=FILES, local_files_only=True))
     except Exception:       # noqa: BLE001  not in the cache
         return None
     index = path/"model.safetensors.index.json"
@@ -220,19 +220,19 @@ def check(out):
     return 1 if problems else 0
 
 
-def download():
+def download(revisions=REVISIONS):
     """Each attempt is a new process, so a stuck connection or a changed transfer setting never outlives it."""
     code = ("import sys; from huggingface_hub import snapshot_download; "
             "snapshot_download(sys.argv[1], revision=sys.argv[2], allow_patterns=sys.argv[3].split(','), max_workers=4)")
-    for name, revision in REVISIONS.items():
+    for name, revision in revisions.items():
         for attempt in range(1, 31):
-            if cached(name):
+            if cached(name, revisions):
                 break
             print(f"{strftime('%H:%M:%S')} Tải {name}, lần {attempt}", flush=True)
             env = dict(os.environ, HF_HUB_DOWNLOAD_TIMEOUT="60", **({"HF_HUB_DISABLE_XET": "1"} if attempt % 2 == 0 else {}))
             if subprocess.run([sys.executable, "-c", code, name, revision, ",".join(FILES)], env=env).returncode:
                 sleep(min(20 * attempt, 120))
-        if not cached(name):
+        if not cached(name, revisions):
             print(f"Chưa tải xong {name}. Kiểm tra mạng tới huggingface.co rồi chạy lại cùng lệnh; phần đã tải được giữ lại.")
             return 1
         print(f"Đã có đủ {name}", flush=True)
