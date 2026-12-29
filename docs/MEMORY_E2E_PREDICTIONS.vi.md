@@ -1826,3 +1826,47 @@ Dữ liệu và bảng đầy đủ: `experiments/mimir_session10/`. Chấm lạ
 **Hệ quả.** Lợi của cây 64 nút so với 32 nút trên Llama phải viết là 1,02–1,05 lần tùy phiên, không viết một số. Luật dừng theo token có giá cao hơn trên Llama (11%) so với Qwen (7%).
 
 Tổng sổ: đăng ký 188 mục, đã chấm 148, 133 đứng.
+
+## Kết quả phiên 12, kịch bản 9 (Qwen, 300 câu holdout, T4 ×2, commit `1c5269f`, chấm 29/12/2026)
+
+Dữ liệu và bảng đầy đủ: `experiments/mimir_session12/`. Chấm lại từ dữ liệu thô cho cùng kết quả với Kaggle. **10/12 đứng.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P178 | đứng | Kho thường, selection so với π0 một mình: 0,997 [0,996; 0,998] |
+| P179 | đứng | Hơn chính sách tốt nhất 0,05% (5 chính sách, cận 0,53%) và 0,18% (10 chính sách, cận 1,16%); trung bình theo phép rút 0,08% và 0,15% |
+| P180 | **hỏng** | Bản nháp giống π0: 99,06% số vòng ở kho thường, 97,84% khi có nguồn vô ích (ngưỡng 98%). Chênh logit lớn nhất 0,031 |
+| P181 | đứng | 4 nguồn vô ích: lượt drafter của selection +0,1% [−0,1; 0,3], của π0 +13,0% [12,0; 14,0] |
+| P182 | đứng | Có nguồn vô ích, selection so với cố định tinh chỉnh: 1,104 [1,098; 1,111] |
+| P183 | đứng | Kho thường, so với SuffixDecoding + cùng kho: 1,591 [1,572; 1,610] |
+| P184 | **hỏng** | So với cùng drafter không bộ nhớ: 2,656 [2,610; 2,705], dự đoán 1,5–2,2 |
+| P185 | đứng | MimirDraft-L so với π0: 1,002 [0,998; 1,006] |
+| P186 | đứng | Chênh logit lớn nhất ở chỗ lệch output: 0,063 (222 chỗ) |
+| P187 | đứng | 4 nguồn vô ích: lượt drafter của MimirDraft-L +1,2% [0,8; 1,7] |
+| P188 | đứng | Phát lại π0: 20.594 lượt, chạy một mình 20.595 (−0,005%) |
+| P189 | đứng | Target chờ phát lại 0,007 ms mỗi vòng, lâu nhất 0,05 ms |
+
+**Vì sao P180 hỏng.** 178 vòng lệch ở cột nhiễu: 164 vòng cùng token nhưng cắt ở chỗ khác, 14 vòng khác token. Mọi chênh logit đo được không quá 0,031. Không vòng nào vi phạm phép rút hay cận. Tỉ lệ lệch gần như không phụ thuộc chính sách được rút (20/832 vòng khi rút chính sách khác π0, 158/7.402 khi rút π0). Kiểu lệch là số học FP16 ở sát ngưỡng dừng; ngưỡng 98% đặt hơi chặt cho cột này.
+
+**Vì sao P184 hỏng: mốc “không bộ nhớ” chưa công bằng.** Luật chi phí dùng hằng số đo từ π0: một lượt drafter đáng giá 2,07 token. Không có bộ nhớ thì mỗi lượt chỉ cho 1 token, nên luật luôn dừng sau đúng một token (36.852 lượt trong 36.843 vòng). Cấu hình này chỉ nhanh hơn target 1,18 lần, kém HF assisted ở phiên 8 (cùng drafter, không bộ nhớ: 1,31 lần). **Không được viết 2,66 là phần lợi của bộ nhớ.** Cần đo lại với hằng số đo từ chính cấu hình đó. Theo số đo trong phiên, một lượt của nó chỉ đáng giá 0,66 token, nên với hằng số riêng nó sẽ nháp dài hơn. Kịch bản ghi cấu hình này dùng “chi phí, đóng băng” nhưng không nói đo từ đâu.
+
+### Phân tích thêm, không đăng ký trước
+
+**Reference rule thiên vị chính sách tham chiếu** (`reference_bias.py`, phát lại CPU trên bản nháp của phiên này). Bản nháp luôn kết thúc đúng chỗ một lượt của chính sách đặt luật dừng, nên chính sách đó không phí phần nào của lượt cuối.
+
+| Ai quyết định chỗ dừng | cố định tinh chỉnh | MimirDraft-L | MimirDraft-L + điểm cố định |
+|---|---|---|---|
+| Cố định tinh chỉnh | **20.595** | 21.286 | 20.761 |
+| MimirDraft-L | 21.350 | **20.527** | 20.632 |
+| Cố định tinh chỉnh có 4 nguồn vô ích (cả ba cột: bản không dùng nguồn đó) | 20.574 | 20.727 | **20.345** |
+
+- Đổi người đặt luật dừng thì thứ hạng đảo: MimirDraft-L hơn π0 3,4% [2,9; 3,8] lượt trên bản nháp của π0, π0 hơn MimirDraft-L 4,0% [3,6; 4,5] trên bản nháp của MimirDraft-L. Chạy riêng thì hai bản ngang nhau (27,90 và 27,98 lượt trên 100 token).
+- Trên bản nháp không do ai trong ba bản quyết định (hàng ba, và phiên 9 với luật theo token), bản có điểm cố định cần ít lượt nhất, ít hơn cố định tinh chỉnh 1,1–1,7%. Trong phiên này selection rút π0 ở 97% số vòng. Vậy “selection chọn π0” không chứng minh π0 là chính sách tốt nhất.
+- Định lý không sai: cận đúng với mọi dãy bản nháp. Nhưng “chính sách tốt nhất” trong định lý là tốt nhất trên bản nháp do π0 cắt, và bài phải ghi rõ điều này.
+- Phát lại selection trên bản nháp do π0 *dính nhiễu* cắt: 20.383 lượt, so với 23.276 của chính π0 đó, và xác suất cuối dồn 99% vào bản có điểm cố định không dùng nguồn vô ích. Vậy selection vẫn tránh được nguồn vô ích khi tham chiếu xấu. Bản nháp thì vẫn do tham chiếu xấu cắt nên số lượt target không đỡ; chưa đo tốc độ.
+
+**Trong cột nhiễu, selection được biết trước một bản sạch.** Tập mười chính sách có sẵn bản không dùng nguồn vô ích, còn hai cấu hình chạy một mình thì không. Lợi 1,104 là lợi của việc *có cả hai bản và tự chọn được*. So với MimirDraft-L một mình, lợi chỉ là 1,013 [1,009; 1,018].
+
+**Giá của chi phí đóng băng.** So với SuffixDecoding + cùng kho, luật chi phí cũ cho 1,625 (phiên 8) và 1,643 (phiên 9), phiên này 1,591: chậm hơn khoảng 2–3%, so khác phiên. MimirDraft-L với chi phí đóng băng cũng chậm như vậy (1,599), nên giá đến từ việc đóng băng, không từ selection. Lượt target tăng từ 10,8 lên 11,4 trên 100 token. 16 câu đo hằng số chạy nhanh hơn tập holdout: 55,3 token mỗi giây so với 51,5 đo trong phiên, nên luật dừng sớm hơn mức cần. Đo trên nhiều câu hơn có thể lấy lại một phần.
+
+Tổng sổ: đăng ký 188 mục, đã chấm 160, 143 đứng.
