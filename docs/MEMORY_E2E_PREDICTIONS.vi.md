@@ -1963,6 +1963,6 @@ Dữ liệu và bảng đầy đủ: `experiments/mimir_session13/`. Chấm lạ
 
 Hedge kiểu cũ dùng chỗ trong lượt của drafter nên phụ thuộc chính sách được rút, vì thế không dùng được với reference rule. Phần này là giá phải trả để bản nháp độc lập với chính sách.
 
-**Điểm cố định có ích:** `mimirx64_cost` nhanh hơn bản cố định tinh chỉnh 0,8%, CI không chứa 1. Đây là cấu hình nhanh nhất của phiên (52,0 token mỗi giây) và là lần đầu một bản học trực tuyến hơn bản tinh chỉnh có ý nghĩa thống kê. Mức lợi nhỏ, và trên Llama (phiên 10) là 1,004 [0,999; 1,010].
+**Điểm cố định có ích:** `mimirx64_cost` nhanh hơn bản cố định tinh chỉnh 0,8%, CI không chứa 1. Đây là cấu hình nhanh nhất của phiên (52,0 token mỗi giây). Mức lợi lặp lại phiên 9 (1,009 [1,006; 1,011], luật dừng theo token). Lợi nhỏ, và trên Llama (phiên 10) là 1,004 [0,999; 1,010].
 
 Tổng sổ: đăng ký 196 mục, đã chấm 181, 162 đứng.
