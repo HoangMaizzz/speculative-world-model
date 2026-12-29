@@ -45,13 +45,14 @@ void rng_free(void* g) { delete (mt19937_64*)g; }
 void rng_next(void* g, const int* t, int n, int* out) { for (int i = 0; i < n; i++) out[i] = t[(*(mt19937_64*)g)() % n]; }
 
 // ---- scenario 9: K policies on one shared memory. kinds: comma separated
-void* ms_new(const char* kinds, int width, double store, int fakes, double noise_prior, double bucket_drafts, double lr, int vocab, const int* eos, int neos, int guide, int seed) {
+void* ms_new(const char* kinds, int width, double store, int fakes, double noise_prior, double bucket_drafts, double lr, int vocab, const int* eos, int neos, int guide, int seed, int extras) {
     vector<string> names; stringstream in(kinds); for (string x; getline(in, x, ',');) names.push_back(x);
-    return new Select(names, width, store, fakes, noise_prior, bucket_drafts, lr, vocab, seq(eos, neos), guide, seed);
+    return new Select(names, width, store, fakes, noise_prior, bucket_drafts, lr, vocab, seq(eos, neos), guide, seed, extras);
 }
 void ms_free(void* h) { delete (Select*)h; }
 void ms_add(void* h, const int* t, int n) { ((Select*)h)->add(seq(t, n)); }
 void ms_add_noise(void* h, const int* t, int n) { ((Select*)h)->add_noise(seq(t, n)); }
+void ms_add_extra(void* h, int k, const int* t, int n) { ((Select*)h)->add_extra(k, seq(t, n)); }
 void ms_start(void* h, const int* t, int n) { ((Select*)h)->start(seq(t, n)); }
 int ms_build(void* h, int k, const int* ctx, int n, int depth, int* out, int* len) {
     const auto& nodes = ((Select*)h)->build(k, seq(ctx, n), depth).nodes; int i = 0;
@@ -61,10 +62,11 @@ int ms_build(void* h, int k, const int* ctx, int n, int depth, int* out, int* le
 void ms_learn(void* h, int k, const int* g, int n) { ((Select*)h)->learn(k, g, n); }
 void ms_begin(void* h, int who, int horizon) { ((Select*)h)->begin(who, horizon); }
 int ms_follow(void* h, int token) { return ((Select*)h)->follow(token); }
-// replays the draft with every policy that has calls[k] < 0 and writes its number of drafter calls; returns the time in ms
-double ms_replay(void* h, const int* d, int n, int horizon, int* calls) {
+int ms_guide_empty(void* h) { return ((Select*)h)->guide_empty; }
+// replays the draft with every policy that has calls[k] < 0; writes its number of drafter calls and how many had no tree; returns the time in ms
+double ms_replay(void* h, const int* d, int n, int horizon, int* calls, int* empty) {
     auto& s = *(Select*)h; auto t = Clock::now(); Seq draft = seq(d, n);
-    for (size_t k = 0; k < s.members.size(); k++) if (calls[k] < 0) calls[k] = s.replay(k, draft, horizon);
+    for (size_t k = 0; k < s.members.size(); k++) if (calls[k] < 0) calls[k] = s.replay(k, draft, horizon, empty[k]);
     return ms_since(t);
 }
 void ms_observe(void* h, const int* d, int nd, int accepted, const int* em, int ne) { ((Select*)h)->observe(seq(d, nd), accepted, seq(em, ne)); }
@@ -72,5 +74,24 @@ void ms_observe(void* h, const int* d, int nd, int accepted, const int* em, int 
 int ms_weights(void* h, double* out) {
     int n = 0; for (auto& m : ((Select*)h)->members) if (m.rec) { if (out) copy(m.rec->w.begin(), m.rec->w.end(), out + n); n += m.rec->P; }
     return n;
+}
+
+// ---- package B: up to `budget` nodes for the target beside the draft. Root i: probability value[i], draft position at[i], known[i] tokens in `tokens`
+// (known[i] == 0: the whole draft). Writes the paths, lengths into len; every parent is a draft prefix or another path. Returns their number.
+static vector<Root> roots_of(int n, const double* value, const int* at, const int* known, const int* tokens) {
+    vector<Root> r; for (int i = 0; i < n; i++) { r.push_back({value[i], at[i], seq(tokens, known[i])}); tokens += known[i]; }
+    return r;
+}
+static int write_paths(const vector<Seq>& paths, int* out, int* len) { int i = 0; for (auto& p : paths) { len[i++] = p.size(); out = copy(p.begin(), p.end(), out); } return i; }
+int ms_target(void* h, const int* d, int nd, int n, const double* value, const int* at, const int* known, const int* tokens, double decay, int budget, int room, int* out, int* len) {
+    return write_paths(((Select*)h)->target_nodes(seq(d, nd), roots_of(n, value, at, known, tokens), decay, budget, room), out, len);
+}
+int me_target(void* h, const int* d, int nd, int n, const double* value, const int* at, const int* known, const int* tokens, double decay, int budget, int room, int* out, int* len) {
+    auto& e = ((Handle*)h)->e; Seq draft = seq(d, nd); Result r; int width = e.pol->width; e.pol->width = min(width, budget);
+    auto paths = grow_target(draft, roots_of(n, value, at, known, tokens), decay, budget, room, e.eos, [&](const Seq& path, int depth) -> const Result& {
+        Seq c(e.full.end() - min<size_t>(8, e.full.size()), e.full.end()); c.insert(c.end(), path.begin(), path.end()); if (c.size() > 8) c.erase(c.begin(), c.end() - 8);
+        e.pol->build(c, e.src, depth, r); return r;
+    });
+    e.pol->width = width; return write_paths(paths, out, len);
 }
 }

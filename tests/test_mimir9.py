@@ -54,7 +54,7 @@ def test_every_member_is_its_own_engine(setting, noise):  # noqa: F811
             draft = (gold[pid][len(out):len(out) + 4] + rng.integers(0, 48, size=12).tolist())[:int(rng.integers(1, 17))]
             draft = draft[:next((i + 1 for i, t in enumerate(draft) if t in EOS), len(draft))]
             calls = (C.c_int * s.K)(*[-1] * s.K)
-            s.lib.ms_replay(s.h, M.ints(draft), len(draft), 16, calls)
+            s.lib.ms_replay(s.h, M.ints(draft), len(draft), 16, calls, (C.c_int * s.K)())
             expected = [solo_calls(e, text, draft, 16) for e in own]
             assert list(calls) == expected
             seen.add(tuple(expected))

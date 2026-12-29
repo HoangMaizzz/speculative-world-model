@@ -36,6 +36,7 @@ class Config:
     stop: str = "cost"          # "token": looks at every token of the greedy chain, same drafts for every policy; "": every draft runs to the horizon
     stores: int = 1             # separate stores, each with weight `store` when fixed; finished outputs join all of them
     freeze: int = 0             # mimir only: learn on this many requests, then keep the weights (0: always learn)
+    target_nodes: int = 0       # nodes the target checks beside the draft, grown from the guide's memory (0: the 8 hedge nodes of `routing`)
 
 
 FIXED, BUCKET, MIMIR = Config(), Config("bucket"), Config("mimir")
@@ -93,18 +94,35 @@ def library():
             ("me_start", None, [h, INT, C.c_int]), ("me_build", C.c_int, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("me_learn", None, [h, INT, C.c_int]), ("me_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]),
             ("rng_new", h, [C.c_int, C.c_int]), ("rng_free", None, [h]), ("rng_next", None, [h, INT, C.c_int, INT]),
-            ("ms_new", h, [C.c_char_p, C.c_int, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double, C.c_int, INT, C.c_int, C.c_int, C.c_int]),
-            ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_start", None, [h, INT, C.c_int]),
+            ("ms_new", h, [C.c_char_p, C.c_int, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double, C.c_int, INT, C.c_int, C.c_int, C.c_int, C.c_int]),
+            ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_add_extra", None, [h, C.c_int, INT, C.c_int]), ("ms_guide_empty", C.c_int, [h]), ("ms_start", None, [h, INT, C.c_int]),
             ("ms_build", C.c_int, [h, C.c_int, INT, C.c_int, C.c_int, INT, INT]), ("ms_learn", None, [h, C.c_int, INT, C.c_int]),
-            ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT]),
+            ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("ms_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]), ("ms_weights", C.c_int, [h, DOUBLE]),
-            ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE]), ("me_freeze", None, [h])):
+            ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE]), ("me_freeze", None, [h]),
+            *((f"{x}_target", C.c_int, [h, INT, C.c_int, C.c_int, DOUBLE, INT, INT, INT, C.c_double, C.c_int, C.c_int, INT, INT]) for x in ("me", "ms"))):
         getattr(lib, name).restype, getattr(lib, name).argtypes = result, args
     return lib
 
 
 def ints(tokens):
     return (C.c_int * len(tokens))(*tokens)
+
+
+def target_nodes(function, handle, draft, roots, budget, room):
+    """Paths (from the start of the draft) that the target checks beside it: runner-up tokens, their continuations and those of the whole
+    draft, the likeliest `budget` of them. `roots`: from draft_round. Continuations come from the memory behind `handle`; no drafter call."""
+    from frontier_e2e_core import DECAY
+    roots = sorted(roots, key=lambda r: -r[0])[:budget + 1]
+    known = [t for _, _, tokens in roots for t in tokens]
+    out, lengths = (C.c_int * (budget * 48))(), (C.c_int * budget)()
+    n = function(handle, ints(draft), len(draft), len(roots), (C.c_double * len(roots))(*[r[0] for r in roots]), ints([r[1] for r in roots]), ints([len(r[2]) for r in roots]),
+                 ints(known), DECAY, budget, room, out, lengths)
+    paths, at = set(), 0
+    for m in lengths[:n]:
+        paths.add(tuple(out[at:at + m]))
+        at += m
+    return paths
 
 
 class Engine:
@@ -155,6 +173,9 @@ class Engine:
 
     def observe(self, draft, accepted, emitted):
         self.lib.me_observe(self.h, ints(draft), len(draft), accepted, ints(emitted), len(emitted))
+
+    def target_nodes(self, draft, roots, room):
+        return target_nodes(self.lib.me_target, self.h, draft, roots, self.cfg.target_nodes, room)
 
     def finish(self, output):
         for store in range(self.cfg.stores):
@@ -217,8 +238,13 @@ def run(q, p, prompt, engine, eos, limit, handoff=None):
         packets = counts["draft_forwards"]
         if select:
             engine.draw(min(DRAFT, remaining), handoff)
+        roots = [] if cfg.target_nodes else None
         draft, branches, _, commit = draft_round(q, cache, prefix, min(DRAFT, remaining), eos, None, "", cfg.routing, engine,
-                                                 counts, handoff, None, None, False, cfg.width)
+                                                 counts, handoff, None, None, False, cfg.width, roots)
+        if roots is not None:
+            stamp = perf_counter()
+            branches = engine.target_nodes(draft, roots, remaining)
+            counts["target_build_ms"] += (perf_counter() - stamp) * 1000
         sync()
         drafted = perf_counter()
         if select:

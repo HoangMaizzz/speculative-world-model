@@ -411,7 +411,9 @@ def reuse_branches(draft, alternatives, known, horizon, eos):
 
 
 def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy, counts,
-                handoff=None, lane_policy=None, states=None, lane_within_width=False, width=WIDTH):
+                handoff=None, lane_policy=None, states=None, lane_within_width=False, width=WIDTH, roots=None):
+    """`roots`: optional list that receives what mimir_engine.target_nodes grows from: (probability, draft position, tokens known to follow)
+    of every runner-up token, then of the whole draft."""
     base = cache.get_seq_length()
     trunk = prefix[base:]
     assert trunk
@@ -585,6 +587,9 @@ def draft_round(q, cache, prefix, horizon, eos, sources, feedback, mode, policy,
                     for _, j, token, d in shortlist(alternatives, continuations, eos)}
     assert len(branches) <= EXTRA
     assert all(path[:-1] in branches or path[:-1] == draft[:len(path)-1] for path in branches)
+
+    if roots is not None:
+        roots += [(value, j, continuations[j, token]) for value, j, token in alternatives] + [(survival, len(draft), ())]
 
     def commit(emitted, common):
         need = len(prefix) + len(emitted) - 1

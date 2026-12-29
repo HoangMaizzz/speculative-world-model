@@ -38,7 +38,7 @@ def main():
                 horizon = min(16, 256 - r["offset"])
                 s.draw(horizon, Rule)
                 calls = (C.c_int * s.K)(*[-1] * s.K)
-                ms.append(s.lib.ms_replay(s.h, M.ints(r["draft"]), len(r["draft"]), horizon, calls))
+                ms.append(s.lib.ms_replay(s.h, M.ints(r["draft"]), len(r["draft"]), horizon, calls, (C.c_int * s.K)()))
                 V = list(calls)
                 drawn, mean = drawn + V[s.k], mean + float(np.dot(s.p, V))
                 s.settle(V)

@@ -30,7 +30,7 @@ def main():
             s.start(prompt)
             for r in run["rounds"]:
                 calls = (C.c_int * s.K)(*[-1] * s.K)
-                s.lib.ms_replay(s.h, M.ints(r["draft"]), len(r["draft"]), min(16, 256 - r["offset"]), calls)
+                s.lib.ms_replay(s.h, M.ints(r["draft"]), len(r["draft"]), min(16, 256 - r["offset"]), calls, (C.c_int * s.K)())
                 V = list(calls)
                 mean, total = mean + float(np.dot(L.probabilities(s.totals, s.spread), V)), total + V
                 s.settle(V)

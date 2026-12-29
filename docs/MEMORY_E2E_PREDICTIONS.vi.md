@@ -1966,3 +1966,63 @@ Hedge kiểu cũ dùng chỗ trong lượt của drafter nên phụ thuộc chí
 **Điểm cố định có ích:** `mimirx64_cost` nhanh hơn bản cố định tinh chỉnh 0,8%, CI không chứa 1. Đây là cấu hình nhanh nhất của phiên (52,0 token mỗi giây). Mức lợi lặp lại phiên 9 (1,009 [1,006; 1,011], luật dừng theo token). Lợi nhỏ, và trên Llama (phiên 10) là 1,004 [0,999; 1,010].
 
 Tổng sổ: đăng ký 196 mục, đã chấm 181, 162 đứng.
+
+## Phiên Kaggle 14 và 15: kịch bản 11 và phần B của kịch bản 10 (P198–P230, ghi 29/12/2026 trước khi chạy)
+
+Theo kịch bản bản 7 (29/12/2026). Chương trình `scripts/mimir_packs.py`, chấm `scripts/mimir_score11.py`. Tỉ số tốc độ là tổng ms mỗi token, CI 95% bootstrap ghép cặp theo câu; "khoảng" là khoảng của ước lượng điểm. Chỉ so các cấu hình trong cùng một gói.
+
+- **Phiên 14, gói A** (Qwen 1.5B → 7B, 300 câu holdout, reference rule): thêm bộ nhớ vào bộ giải mã đang thiếu nó, A1–A10.
+- **Phiên 14, gói L** (kịch bản 10 phần B trên T4; Llama 1B → 8B, 200 câu toán): 9 cấu hình. Không có DFlash, phần đó chỉ chạy trên GB10.
+- **Phiên 15, gói B** (300 câu holdout): giá của reference rule, B1–B9, cộng B10 và B11 là MimirDraft dùng luật của B6 và B7.
+- **Phiên 15, gói C** (300 câu holdout): bộ nhớ có hại, C1–C8, cộng C0 làm mốc (tinh chỉnh tay với kho thường).
+
+**Lựa chọn khi cài đặt, để đọc kết quả cho đúng:**
+
+- *A2 và A7 là cùng một cấu hình* (bộ nhớ đủ, chạy một mình, hằng số đo trên chính nó). Giữ cả hai: chênh giữa chúng cho biết nhiễu của phép đo.
+- *"4 nguồn vô ích"* trong A4 và A5 thay cho mọi bộ nhớ khác, kể cả output các câu trước. Các nguồn này giữ đúng ngữ cảnh nhưng token kế tiếp lấy ngẫu nhiên trong cùng văn bản, nên thỉnh thoảng vẫn đúng.
+- *Hằng số:* A1, A3, A5 dùng bộ `nomem` của phiên 13. A6, A8, A10 dùng chung bộ đo trên A6. Các bản khác đo trên chính nó, 20 câu ngoài holdout, bỏ 4 câu đầu. Llama không còn câu nào ngoài tập đo, nên dùng 20 câu hỏi của kho và bỏ lời giải của chúng khỏi kho khi đo.
+- *Target không chạy lại* trong các gói Qwen. Output của target ở phiên 12 và 13 giống nhau trên cả 300 câu và được dùng làm chuẩn để kiểm lossless.
+- *Số nút thêm ở target* chọn giữa 8, 16, 32 trên 60 câu ngoài holdout, trước khi holdout chạy. Giữ 16 trừ khi mức khác nhanh hơn ít nhất 0,5%.
+- *Ba nguồn có thật* (`configs/mimir_sources.json.gz`, 3.000 văn bản mỗi nguồn, dựng bằng `scripts/mimir_sources.py`, không gọi model): lời giải của Llama-3.1-8B cho các câu toán của kho; mã của kho với tên hàm đổi và cú pháp Python 2; lời giải toán của kho viết lại thành văn bản thường, không LaTeX, không Markdown.
+
+| # | Dự đoán | Hỏng khi |
+|---|---|---|
+| P198 | A3 nhanh hơn A1 1,65–1,82 lần (phát lại trên bản nháp phiên 13: 1,75), cận dưới > 1 | Ngoài khoảng |
+| P199 | A5 so với A1: 1,04–1,13 (phát lại: 1,09), cận dưới > 0,99 | Ngoài khoảng |
+| P200 | A2 nhanh hơn A1 1,90–2,08 lần, và nhanh hơn A3 hơn 5% (cận dưới). A3 giữ bản nháp của bộ không có bộ nhớ, nên không dài thêm được khi có bộ nhớ | Ngoài khoảng |
+| P201 | A4 so với A1: 0,98–1,10 | Ngoài khoảng |
+| P202 | A7 so với A6: 1,06–1,18, cận dưới > 1 | Ngoài khoảng |
+| P203 | A8 so với A6: 1,06–1,18, cận dưới > 1 | Ngoài khoảng |
+| P204 | A9 so với A6: 0,90–1,00 | Ngoài khoảng |
+| P205 | A10 so với A6: 0,985–1,05, cận dưới > 0,99 | Ngoài khoảng |
+| P206 | Số lượt target mỗi token của A3, A5 so với A1 và của A8, A10 so với A6 lệch không quá 0,5%; ít nhất 97% số vòng có bản nháp giống hệt | Một cặp lệch hơn |
+| P207 | A7 so với A2: 0,99–1,01 | Ngoài khoảng |
+| P208 | Bốn bản selection của gói A: phép rút đúng công thức, nằm trong cận, chi phí thật hơn chính sách tốt nhất ≤ 1,5% | Một bản vi phạm |
+| P209 | Gói A: mọi chỗ lệch output và bản nháp là hòa điểm (chênh logit ≤ 0,125) | Một chỗ vượt |
+| P210 | Llama: selection nhanh hơn Token Recycling 1,62–1,88 lần, và cận dưới so với cả hai baseline công khai ≥ 1,05 | Ngoài khoảng |
+| P211 | Llama: selection nhanh hơn cùng drafter không bộ nhớ 1,40–1,80 lần | Ngoài khoảng |
+| P212 | Llama, bỏ kho và output các câu trước: vẫn nhanh hơn Token Recycling 1,42–1,78 lần, cận dưới ≥ 1,05 | Ngoài khoảng |
+| P213 | Llama: selection so với bản cố định dùng luật chi phí 0,95–1,00 | Ngoài khoảng |
+| P214 | Llama, thêm 4 nguồn vô ích: selection nhanh hơn bản cố định, cận dưới > 1,03 | Cận dưới ≤ 1,03 |
+| P215 | Gói L: lossless tới hòa điểm, phép rút đúng công thức và nằm trong cận | Vi phạm |
+| P216 | B5 so với B1: 0,955–0,985 (phiên 12 và 13: selection 0,971) | Ngoài khoảng |
+| P217 | B3 so với B1: 0,965–1,000, và B4 so với B1: 0,965–1,005 | Một tỉ số ngoài khoảng |
+| P218 | B6 so với B5 (κ theo văn bản): 0,99–1,01 | Ngoài khoảng |
+| P219 | B7 so với B6 (thêm bộ nhớ ở target): 1,005–1,040 | Ngoài khoảng |
+| P220 | B2 so với B1: 1,000–1,035 | Ngoài khoảng |
+| P221 | B10 so với B6 và B11 so với B7: 0,985–1,01; bản nháp giống hệt ở ít nhất 97% số vòng | Một điều sai |
+| P222 | B8 so với B1: 0,95–1,005 | Ngoài khoảng |
+| P223 | B9 so với B5 (điểm cố định, luật mới): 1,00–1,02 | Ngoài khoảng |
+| P224 | Gói B: lossless tới hòa điểm, phép rút đúng công thức và nằm trong cận | Vi phạm |
+| P225 | C1 so với C0: 0,87–0,93 (phiên 12: 0,90) | Ngoài khoảng |
+| P226 | C2 nhanh hơn C1 1,04–1,12 lần, dù C1 chính là tham chiếu của nó | Ngoài khoảng |
+| P227 | C6, C7, C8 so với C0: đều ≥ 0,985 | Một bản thấp hơn |
+| P228 | C3, C4, C5 so với C0: 0,970–1,000. Phát lại trên bản nháp phiên 13: mỗi nguồn có thật chỉ thêm 2,2–2,7% lượt drafter cho bản cố định, trong khi 4 nguồn vô ích thêm khoảng 12% | Một bản ngoài khoảng |
+| P229 | Gói C: phép rút đúng công thức và nằm trong cận; cùng tham chiếu thì ít nhất 97% số vòng có bản nháp giống hệt | Vi phạm |
+| P230 | Gói C: lossless tới hòa điểm | Một chỗ vượt |
+
+**Ngưỡng của kịch bản, đọc riêng với dự đoán:** cận dưới của A3/A1 và A8/A6 > 1; A5 không chậm hơn A1 quá 1% và A10 không chậm hơn A6 quá 1%; Llama: selection so với baseline công khai mạnh nhất có cận dưới ≥ 1,05; bản khắc phục của gói B chỉ được nhận nếu nhanh hơn B5 ít nhất 1%. Báo cả mười cấu hình của gói A dù kết quả thế nào.
+
+**Bộ nhớ máy chủ, đo trước trên CPU:** một bộ MimirDraft với kho giữ 0,57 GiB; thêm 4 nguồn vô ích là 3,1 GiB (kịch bản ước 0,7 và 3,1). Phiên 14 đo lại trên Kaggle và ghi vào `memory.json`.
+
+Tổng sổ: đăng ký 229 mục (P1–P230, không có P72).

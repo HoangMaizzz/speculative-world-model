@@ -8,6 +8,10 @@ Every round
 The sums start at zero when a session starts and are kept across prompts. The policy that drafted has V_k = its own calls, the guide (pi_0)
 has the calls counted by the rule, so K - 2 policies are replayed after the draft (K - 1 when the guide drafts).
 
+Scenario 11 (script of 29/12/2026): any list of policies (names of mimir_select.hpp: "kind:sources"), any of them as the guide, one policy
+that is its own guide, and with `call_ms` a draw on time instead of calls: C_k sums c0 * (calls without a tree) + c1 * (calls with one),
+and H - 1 becomes c1 * H - c0, the widest gap one draft can have.
+
 Reference rule: the guide, the tuned fixed policy, is replayed on the tokens as they are drafted. Where one of its calls ends, the cost rule
 is evaluated with frozen costs and the running mean of tokens per call of that replay. If it says stop, later tokens of the packet are
 dropped before any memory sees them. Hence the drafts are those of the guide alone, whichever policy is drawn."""
@@ -21,7 +25,7 @@ from time import perf_counter
 import numpy as np
 
 from frontier_e2e_core import DRAFT, Handoff
-from mimir_engine import DOUBLE, ints, library
+from mimir_engine import DOUBLE, ints, library, target_nodes
 
 KINDS = ("fixed", "bucket", "tuned", "mimir", "mimirx")       # tuned: the guide
 GUIDE = KINDS.index("tuned")
@@ -29,18 +33,36 @@ STORE, NOISE_WEIGHT, OLD_DRAFTS = .75, .75, .25              # fixed and bucket:
 
 
 class Frozen(Handoff):
-    """The cost rule at the end of the arm's own drafter calls, with q_ms and rate fixed in advance"""
+    """The cost rule at the end of the arm's own drafter calls, with q_ms and rate fixed in advance.
+    With `call_ms` = (C_Q, C_P) the rate follows the text instead: after every round 0.95 rate + 0.05 tokens / (C_Q * calls of the guide + C_P),
+    from the prior of the running rule. No clock enters it, so it is the same whichever policy drafts."""
 
-    def __init__(self, q_ms, rate):
+    def __init__(self, q_ms, rate=None, call_ms=None):
         super().__init__(mode="fixedcost")
-        self.q_ms, self.rate = q_ms, rate
+        self.q_ms, self.call_ms, self.packets = q_ms, call_ms, 0
+        if rate is not None:
+            self.rate = rate
+        assert (rate is None) == (call_ms is not None)
+
+    def start_round(self):
+        super().start_round()
+        self.packets = 0
+
+    def observe_packet(self, ms, produced):
+        super().observe_packet(ms, produced)
+        self.packets += 1
+
+    def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
+        super().observe_round(common, drafted, emitted, round_ms, verify_ms)
+        if self.call_ms:
+            self.rate = .95 * self.rate + .05 * emitted / (self.call_ms[0] * self.packets + self.call_ms[1])
 
 
 class Reference(Frozen):
     """The same rule evaluated at the ends of the guide's calls; `engine`: the Selection that replays the guide"""
 
-    def __init__(self, q_ms, rate):
-        super().__init__(q_ms, rate)
+    def __init__(self, q_ms, rate=None, call_ms=None):
+        super().__init__(q_ms, rate, call_ms)
         self.mode, self.engine, self.stopped = "reference", None, False
 
     def start_round(self):
@@ -50,6 +72,7 @@ class Reference(Frozen):
     def follow(self, token):
         produced = self.engine.follow(token)
         if produced:
+            self.packets += 1
             self.ybar = .97 * self.ybar + .03 * produced
             self.stopped = self.survival * self.ybar < self.rate * self.q_ms
 
@@ -65,36 +88,55 @@ class Reference(Frozen):
         self.mode = "reference"
 
 
-def rate_of(K, spread):
-    return 2 * math.sqrt(math.log(K) / ((DRAFT - 1) ** 2 + spread))
+def widest(call_ms=None):
+    """largest gap between two policies on one draft: H - 1 calls, or in ms when calls without and with a tree take call_ms"""
+    return call_ms[1] * DRAFT - call_ms[0] if call_ms else DRAFT - 1
 
 
-def probabilities(totals, spread):
-    gamma, low = rate_of(len(totals), spread), min(totals)
+def rate_of(K, spread, reach=DRAFT - 1):
+    return 2 * math.sqrt(math.log(K) / (reach ** 2 + spread))
+
+
+def probabilities(totals, spread, reach=DRAFT - 1):
+    gamma, low = rate_of(len(totals), spread, reach), min(totals)
     w = [math.exp(-gamma * (c - low)) for c in totals]
     return [x / sum(w) for x in w]
 
 
-def bound(K, spread):
+def bound(K, spread, reach=DRAFT - 1):
     """Most by which sum_t <p_t, V_t> can exceed the calls of the best policy: sqrt(ln K ((H-1)^2 + D)). Derivation: exponential weights with
     a falling rate lose at most ln K / gamma_T + sum gamma_t s_t^2 / 8, s_t the spread of round t; both halves are at most half the root."""
-    return math.sqrt(math.log(K) * ((DRAFT - 1) ** 2 + spread))
+    return math.sqrt(math.log(K) * (reach ** 2 + spread))
+
+
+def losses(V, E, call_ms=()):
+    """what the draw adds up per policy: its calls, or their time when calls without a tree (E of the V) take call_ms[0] and the others call_ms[1]"""
+    return [call_ms[0] * e + call_ms[1] * (v - e) for v, e in zip(V, E, strict=True)] if call_ms else list(V)
 
 
 class Selection:
     """Memory, K policies and the state of the draw; `build` and `learn` are the policy interface of draft_round (the drawn policy)."""
 
-    def __init__(self, cfg, eos, vocab, documents, seed=1):
+    def __init__(self, cfg, eos, vocab, documents, seed=1, extras=()):
+        """`extras`: more sources, one list of texts each, read by the policies whose name holds the digit of its place"""
         self.lib, self.cfg, self.seed = library(), cfg, seed
-        self.names = KINDS if not cfg.noise else tuple(k + "+" for k in KINDS) + KINDS
-        self.K, self.guide = len(self.names), self.names.index("tuned")
-        self.h = self.lib.ms_new(",".join(self.names).encode(), cfg.width, STORE, cfg.noise, NOISE_WEIGHT, OLD_DRAFTS, cfg.lr, vocab, ints(sorted(eos)), len(eos), self.guide, seed)
+        self.names = getattr(cfg, "policies", ()) or (KINDS if not cfg.noise else tuple(k + "+" for k in KINDS) + KINDS)
+        self.K, self.guide = len(self.names), self.names.index(getattr(cfg, "guide", "") or "tuned")
+        self.call_ms = getattr(cfg, "call_ms", ())
+        self.reach = widest(self.call_ms)
+        self.h = self.lib.ms_new(",".join(self.names).encode(), cfg.width, STORE, cfg.noise, NOISE_WEIGHT, OLD_DRAFTS, cfg.lr, vocab, ints(sorted(eos)), len(eos), self.guide, seed, len(extras))
         self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
+        reads = [n.split(":")[1] if ":" in n else "" if n == "none" else "hsrdn" if n[-1] == "+" else "hsrd" for n in self.names]
+        self.store = any("s" in r for r in reads)       # else neither the store nor finished outputs are kept
         for doc in documents:
             buffer = ints(doc)
-            self.lib.ms_add(self.h, buffer, len(doc))
+            if self.store:
+                self.lib.ms_add(self.h, buffer, len(doc))
             if cfg.noise:
                 self.lib.ms_add_noise(self.h, buffer, len(doc))
+        for k, texts in enumerate(extras):
+            for doc in texts if any(str(k) in r for r in reads) else ():
+                self.lib.ms_add_extra(self.h, k, ints(doc), len(doc))
         self.totals, self.spread, self.round = [0] * self.K, 0, 0
         self.pool, self.job, self.log = ThreadPoolExecutor(1), None, []
 
@@ -110,7 +152,7 @@ class Selection:
         self.lib.ms_start(self.h, ints(prompt), len(prompt))
 
     def draw(self, horizon, handoff):
-        self.p = probabilities(self.totals, self.spread)
+        self.p, self.first_call = probabilities(self.totals, self.spread, self.reach), len(self.log)
         u, self.k = Random(f"{self.seed}:{self.round}").random(), 0         # one number per round: a resumed session draws the same
         for self.k, x in enumerate(self.p):
             u -= x
@@ -140,30 +182,39 @@ class Selection:
         self.log.append([len(greedy), self.nodes, 0., 0, []])
 
     def replay_draft(self, draft, packets):
-        calls = (C.c_int * self.K)(*[-1] * self.K)
-        calls[self.guide], calls[self.k] = self.guide_calls, packets
-        self.job = self.pool.submit(self.lib.ms_replay, self.h, ints(draft), len(draft), self.horizon, calls), calls
+        calls, empty = (C.c_int * self.K)(*[-1] * self.K), (C.c_int * self.K)()
+        calls[self.guide], empty[self.guide] = self.guide_calls, self.lib.ms_guide_empty(self.h)
+        calls[self.k], empty[self.k] = packets, sum(not c[1] for c in self.log[self.first_call:])
+        if self.K > 1:
+            self.job = self.pool.submit(self.lib.ms_replay, self.h, ints(draft), len(draft), self.horizon, calls, empty).result, calls, empty
+        else:
+            self.job = (lambda: 0.), calls, empty       # nothing left to replay
 
     def join(self, counts):
         begun = perf_counter()
-        job, calls = self.job
-        spent, waited = job.result(), 1000 * (perf_counter() - begun)
-        V = list(calls)
-        row = dict(policy=self.k, p=[round(x, 6) for x in self.p], V=V, replay_ms=round(spent, 4), wait_ms=round(waited, 4))
-        self.settle(V)
+        job, calls, empty = self.job
+        spent, waited = job(), 1000 * (perf_counter() - begun)
+        V, E = list(calls), list(empty)
+        row = dict(policy=self.k, p=[round(x, 6) for x in self.p], V=V, replay_ms=round(spent, 4), wait_ms=round(waited, 4)) | (dict(E=E) if self.call_ms else {})
+        self.settle(V, E)
         counts.update(select_replay_ms=spent, select_wait_ms=waited)
         return row
 
-    def settle(self, V):
-        self.totals = [c + v for c, v in zip(self.totals, V, strict=True)]
-        self.spread += (max(V) - min(V)) ** 2
+    def settle(self, V, E):
+        loss = losses(V, E, self.call_ms)
+        self.totals = [c + v for c, v in zip(self.totals, loss, strict=True)]
+        self.spread += (max(loss) - min(loss)) ** 2
         self.round += 1
 
     def observe(self, draft, accepted, emitted):
         self.lib.ms_observe(self.h, ints(draft), len(draft), accepted, ints(emitted), len(emitted))
 
+    def target_nodes(self, draft, roots, room):
+        return target_nodes(self.lib.ms_target, self.h, draft, roots, self.cfg.target_nodes, room)
+
     def finish(self, output):
-        self.lib.ms_add(self.h, ints(output), len(output))
+        if self.store:
+            self.lib.ms_add(self.h, ints(output), len(output))
 
     # ---- logs and resume
     def weights(self):
@@ -178,10 +229,10 @@ class Selection:
         """Bring the decoder to its state after a finished run: every policy replays every draft and must need the logged calls."""
         self.start(prompt)
         for r in run["rounds"]:
-            draft, calls = r["draft"], (C.c_int * self.K)(*[-1] * self.K)
-            self.lib.ms_replay(self.h, ints(draft), len(draft), min(horizon, limit - r["offset"]), calls)
-            assert list(calls) == list(r["V"]), "the replayed calls differ from the logged ones"
-            self.settle(list(calls))
+            draft, calls, empty = r["draft"], (C.c_int * self.K)(*[-1] * self.K), (C.c_int * self.K)()
+            self.lib.ms_replay(self.h, ints(draft), len(draft), min(horizon, limit - r["offset"]), calls, empty)
+            assert list(calls) == list(r["V"]) and (not self.call_ms or list(empty) == list(r["E"])), "the replayed calls differ from the logged ones"
+            self.settle(list(calls), list(empty))
             self.observe(draft, r["main_accepted"], r["emitted"])
         self.finish(run["tokens"])
 

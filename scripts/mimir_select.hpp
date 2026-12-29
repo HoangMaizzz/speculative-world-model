@@ -3,16 +3,23 @@
 // a call yields its first token plus the part of the draft that lies in the tree built for it.
 // All policies read one shared memory: keys of up to 8 tokens for tuned, mimir and mimirx, of up to 4 for fixed and bucket, the same tables
 // that each of them has as a separate Engine (tests/test_mimir9.py: every member stays equal to its own Engine).
+//
+// Scenario 11 (script of 29/12/2026): a policy names the sources it may read, "kind:letters", and any policy can be the guide.
+//   h  the request so far      s  the store and earlier outputs      r  rejected suffixes      d  old drafts (fixed never reads them)
+//   n  the useless sources     0 1 2 ...  an extra source given with add_extra, weighted like a useless one
+// "kind" alone is kind:hsrd, "kind+" is kind:hsrdn. "none" has no sources: its tree is empty and every call yields one token.
 #pragma once
 #include "mimir_tree.hpp"
 
 struct Memory {
-    bool wide; int maxn; Table bank, all_drafts, hist, rejected; vector<Table> fake, tails;
-    explicit Memory(bool w, int fakes) : wide(w), maxn(w ? 8 : 4), bank(maxn, w, 1 << 20), all_drafts(maxn, w, 1 << 16), hist(maxn, w), rejected(maxn, w) {
-        for (int k = 0; k < fakes; k++) fake.emplace_back(maxn, w, 1 << 20);
+    bool wide, used; int maxn; Table bank, all_drafts, hist, rejected; vector<Table> fake, extra, tails;      // used: some policy reads these tables
+    Memory(bool w, bool u, int fakes, int extras) : wide(w), used(u), maxn(w ? 8 : 4), bank(maxn, w, u ? 1 << 20 : 16), all_drafts(maxn, w, u ? 1 << 16 : 16), hist(maxn, w), rejected(maxn, w) {
+        for (int k = 0; k < fakes; k++) fake.emplace_back(maxn, w, u ? 1 << 20 : 16);
+        for (int k = 0; k < extras; k++) extra.emplace_back(maxn, w, u ? 1 << 20 : 16);
     }
-    void start(const Seq& prompt) { hist = Table(maxn, wide); rejected = Table(maxn, wide); tails.clear(); hist.append(prompt); }
+    void start(const Seq& prompt) { if (!used) return; hist = Table(maxn, wide); rejected = Table(maxn, wide); tails.clear(); hist.append(prompt); }
     void observe(const Seq& full, const Seq& d, int accepted, const Seq& emitted, const vector<char>& eos) {      // as Engine::observe
+        if (!used) return;
         Seq before(full.end() - min<size_t>(maxn, full.size()), full.end()); size_t a = accepted;
         if (a < min(d.size(), emitted.size()) && a + 1 < d.size()) {
             size_t e = a + 1; while (e < d.size() && !eos[d[e]]) e++;
@@ -29,49 +36,101 @@ struct Memory {
     }
 };
 
-struct Member { string kind; bool noisy; double old; Policy* pol; Mimir* rec; vector<Source> src; Result last; Seq ctx; };
+struct None : Policy { None() : Policy(0) {} void build(const Seq&, const vector<Source>&, int, Result& r) override { r.nodes.clear(); r.mass = 0; } };
+
+struct Member {
+    string kind, reads; Policy* pol; Mimir* rec; vector<Source> src; Result last; Seq ctx;
+    bool has(char c) const { return reads.find(c) != string::npos; }
+    bool narrow() const { return kind == "fixed" || kind == "bucket"; }
+};
+static pair<string, string> policy_name(string name) {      // kind, letters
+    size_t at = name.find(':'); if (at != string::npos) return {name.substr(0, at), name.substr(at + 1)};
+    if (name == "none") return {name, ""};
+    if (name.back() == '+') { name.pop_back(); return {name, "hsrdn"}; }
+    return {name, "hsrd"};
+}
+static bool reads_tables(const vector<string>& names, bool narrow) {
+    for (auto& n : names) { string kind = policy_name(n).first; if (kind != "none" && (kind == "fixed" || kind == "bucket") == narrow) return true; }
+    return false;
+}
+
+// Nodes for the target beside the draft (package B): runner-up tokens, what follows them and what follows the whole draft, the likeliest first.
+// A root is a draft prefix plus the tokens known to follow it; its last known token has probability `value`. The guide's memory continues it.
+struct Root { double value; int at; Seq known; };
+template <class Grow> static vector<Seq> grow_target(const Seq& draft, vector<Root> roots, double decay, int budget, int room, const vector<char>& eos, Grow grow) {
+    struct Node { double v; Seq path; }; vector<Node> all;
+    auto later = [](const Node& a, const Node& b) { return a.v != b.v ? a.v > b.v : a.path.size() != b.path.size() ? a.path.size() < b.path.size() : a.path < b.path; };
+    for (auto& r : roots) {         // the tokens already known
+        Seq path(draft.begin(), draft.begin() + r.at); double v = r.value;
+        for (size_t i = 0; i < r.known.size() && !eos[r.known[i]] && (int)path.size() < room; i++, v *= decay) { path.push_back(r.known[i]); all.push_back({v, path}); }
+    }
+    auto trim = [&] { sort(all.begin(), all.end(), later); if ((int)all.size() > budget) all.resize(budget); };
+    trim();
+    for (auto& r : roots) r.value *= pow(decay, max<int>(r.known.size(), 1) - 1);       // now the value of the last known token
+    sort(roots.begin(), roots.end(), [](const Root& a, const Root& b) { return a.value > b.value; });
+    for (auto& r : roots) {
+        if ((int)all.size() == budget && r.value <= all.back().v) break;        // no continuation is likelier than its root
+        Seq path(draft.begin(), draft.begin() + r.at); path.insert(path.end(), r.known.begin(), r.known.end());
+        if ((int)path.size() >= room || any_of(path.begin(), path.end(), [&](int t) { return eos[t]; })) continue;
+        for (auto& p : grow(path, min(MAXD, room - (int)path.size())).nodes) {
+            if (any_of(p.tok, p.tok + p.len, [&](int t) { return eos[t]; })) continue;
+            Seq q = path; q.insert(q.end(), p.tok, p.tok + p.len);
+            all.push_back({r.value * min(1., -p.neg), q});
+        }
+        trim();
+    }
+    vector<Seq> out; for (auto& n : all) out.push_back(n.path);
+    return out;
+}
 
 struct Select {
-    vector<char> eos; Memory narrow, wide; vector<Member> members; vector<mt19937_64> rng; Seq full, tail; int guide; double store, noise_prior;
+    vector<char> eos; Memory narrow, wide; vector<Member> members; vector<mt19937_64> rng; Seq full; int guide; double store, noise_prior, bucket_drafts;
     // the guide's replay inside the draft being written: where its current call began, its place in that call's tree
-    Seq draft; int room = 0, begun = -1, active = -1; vector<int> alive;
+    Seq draft; int room = 0, begun = -1, active = -1, guide_empty = 0; vector<int> alive;     // guide_empty: its calls without a tree in this draft
     vector<double> losses;
 
-    // kinds: "tuned", "bucket", ...; a trailing "+" gives the policy the useless sources too
-    Select(const vector<string>& kinds, int width, double store_prior, int fakes, double np, double bucket_drafts, double lr, int vocab, const Seq& ends, int g, int seed)
-        : eos(1 << 18, 0), narrow(false, fakes), wide(true, fakes), guide(g), store(store_prior), noise_prior(np) {
+    Select(const vector<string>& names, int width, double store_prior, int fakes, double np, double drafts_prior, double lr, int vocab, const Seq& ends, int g, int seed, int extras)
+        : eos(1 << 18, 0), narrow(false, reads_tables(names, true), fakes, extras), wide(true, reads_tables(names, false), fakes, extras), guide(g), store(store_prior), noise_prior(np), bucket_drafts(drafts_prior) {
         for (int e : ends) eos[e] = 1;
         for (int k = 0; k < fakes; k++) rng.emplace_back((uint64_t)seed * 1000 + k);
-        for (string kind : kinds) {
-            bool noisy = kind.back() == '+'; if (noisy) kind.pop_back();
-            Member m{kind, noisy, kind == "bucket" ? bucket_drafts : 0., nullptr, nullptr, {}, {}, {}}; int S = 1 + 1 + (noisy ? fakes : 0) + 1 + 1;
-            if (kind == "mimir" || kind == "mimirx") m.pol = m.rec = new Mimir(width, S, lr, vocab, kind == "mimirx");
+        for (auto& name : names) {
+            auto [kind, reads] = policy_name(name); Member m{kind, reads, nullptr, nullptr, {}, {}, {}}; int S = 0;
+            for (char c : reads) S += c == 'n' ? fakes : 1;
+            if (kind == "none") m.pol = new None();
+            else if (kind == "mimir" || kind == "mimirx") m.pol = m.rec = new Mimir(width, S, lr, vocab, kind == "mimirx");
             else if (kind == "tuned") m.pol = new Fixed(width, TUNED); else if (kind == "bucket") m.pol = new Bucket(width); else m.pol = new Fixed(width);
             members.push_back(m);
         }
     }
     Select(const Select&) = delete;
     ~Select() { for (auto& m : members) delete m.pol; }
-    void add(const Seq& doc) { narrow.bank.append(doc); wide.bank.append(doc); }
+    void add(const Seq& doc) { for (Memory* m : {&narrow, &wide}) if (m->used) m->bank.append(doc); }
+    void add_extra(int k, const Seq& doc) { for (Memory* m : {&narrow, &wide}) if (m->used) m->extra[k].append(doc); }
     void add_noise(const Seq& doc) {
-        for (size_t k = 0; k < rng.size(); k++) { Seq next(doc.size()); for (int& x : next) x = doc[rng[k]() % doc.size()]; narrow.fake[k].append(doc, 0, &next); wide.fake[k].append(doc, 0, &next); }
+        for (size_t k = 0; k < rng.size(); k++) { Seq next(doc.size()); for (int& x : next) x = doc[rng[k]() % doc.size()]; for (Memory* m : {&narrow, &wide}) if (m->used) m->fake[k].append(doc, 0, &next); }
     }
     void start(const Seq& prompt) { full = prompt; narrow.start(prompt); wide.start(prompt); link(); }
-    static void weighted(vector<Source>& to, Memory& m, bool noisy, double store, double noise, double old, double x) {
-        to.clear(); to.push_back({&m.hist, 1., 1}); to.push_back({&m.bank, store, 2});
-        if (noisy) for (auto& f : m.fake) to.push_back({&f, noise, 2});
-        if (old > 0) to.push_back({&m.all_drafts, old, 8});
-        for (int k = (int)m.tails.size() - 1; k >= 0; k--, x *= .75) to.push_back({&m.tails[k], x, 4});
+    // sources with fixed weights: store, useless and extra ones, old drafts (0: left out), latest rejected suffix
+    static void weighted(vector<Source>& to, const Member& p, Memory& m, double store, double noise, double old, double x) {
+        to.clear();
+        if (p.has('h')) to.push_back({&m.hist, 1., 1});
+        if (p.has('s')) to.push_back({&m.bank, store, 2});
+        if (p.has('n')) for (auto& f : m.fake) to.push_back({&f, noise, 2});
+        for (size_t k = 0; k < m.extra.size(); k++) if (p.has('0' + k)) to.push_back({&m.extra[k], noise, 2});
+        if (p.has('d') && old > 0) to.push_back({&m.all_drafts, old, 8});
+        if (p.has('r')) for (int k = (int)m.tails.size() - 1; k >= 0; k--, x *= .75) to.push_back({&m.tails[k], x, 4});
     }
     void link() {
         for (auto& m : members) {
+            if (m.kind == "none") continue;
             if (m.rec) {
-                m.src.clear(); m.src.push_back({&wide.hist, 0, 1}); m.src.push_back({&wide.bank, 0, 2});
-                if (m.noisy) for (auto& f : wide.fake) m.src.push_back({&f, 0, 2});
-                m.src.push_back({&wide.rejected, 0, 4}); m.src.push_back({&wide.all_drafts, 0, 8});
-                if (m.rec->extra) weighted(m.rec->tuned, wide, m.noisy, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
-            } else if (m.kind == "tuned") weighted(m.src, wide, m.noisy, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
-            else weighted(m.src, narrow, m.noisy, store, noise_prior, m.old, 1.5);
+                m.src.clear(); if (m.has('h')) m.src.push_back({&wide.hist, 0, 1}); if (m.has('s')) m.src.push_back({&wide.bank, 0, 2});
+                if (m.has('n')) for (auto& f : wide.fake) m.src.push_back({&f, 0, 2});
+                for (size_t k = 0; k < wide.extra.size(); k++) if (m.has('0' + k)) m.src.push_back({&wide.extra[k], 0, 2});
+                if (m.has('r')) m.src.push_back({&wide.rejected, 0, 4}); if (m.has('d')) m.src.push_back({&wide.all_drafts, 0, 8});
+                if (m.rec->extra) weighted(m.rec->tuned, m, wide, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
+            } else if (m.kind == "tuned") weighted(m.src, m, wide, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
+            else weighted(m.src, m, narrow, store, noise_prior, m.kind == "bucket" ? bucket_drafts : 0., 1.5);
         }
     }
     const Result& build(int k, const Seq& context, int depth) { auto& m = members[k]; m.ctx = context; m.pol->build(context, m.src, min(depth, MAXD), m.last); return m.last; }
@@ -81,23 +140,24 @@ struct Select {
         if (c.size() > 8) c.erase(c.begin(), c.end() - 8);
         return c;
     }
-    // drafter calls that policy k needs for this draft; the policy learns as if it had written the draft
-    int replay(int k, const Seq& d, int horizon) {
-        int calls = 0, D = d.size();
+    // drafter calls that policy k needs for this draft, and how many of them have no tree; the policy learns as if it had written the draft
+    int replay(int k, const Seq& d, int horizon, int& empty) {
+        int calls = 0, D = d.size(); empty = 0;
         for (int i = 0; i < D; calls++) {
-            int deep = 0; for (auto& p : build(k, context(d, i), horizon - i - 1).nodes) if (p.len > deep && p.len <= D - i && equal(p.tok, p.tok + p.len, d.begin() + i)) deep = p.len;
+            const auto& nodes = build(k, context(d, i), horizon - i - 1).nodes; empty += nodes.empty();
+            int deep = 0; for (auto& p : nodes) if (p.len > deep && p.len <= D - i && equal(p.tok, p.tok + p.len, d.begin() + i)) deep = p.len;
             int n = min(1 + deep, D - i); learn(k, d.data() + i, n); i += n;
         }
         return calls;
     }
     // ---- the guide while a draft is being written by policy `who`
-    void begin(int who, int horizon) { active = who; room = horizon; draft.clear(); begun = -1; }
+    void begin(int who, int horizon) { active = who; room = horizon; draft.clear(); begun = -1; guide_empty = 0; }
     // the next token of the draft; returns the number of tokens of the guide's call when that call ends here, else 0
     int follow(int token) {
         int i = draft.size(); draft.push_back(token);
         if (begun < 0) {        // when the guide itself drafts, its tree for this call is the one the drafter has just run
             begun = i; if (active != guide) build(guide, context(draft, i), room - i - 1);
-            alive.clear(); const auto& nodes = members[guide].last.nodes; for (size_t a = 0; a < nodes.size(); a++) alive.push_back(a);
+            alive.clear(); const auto& nodes = members[guide].last.nodes; guide_empty += nodes.empty(); for (size_t a = 0; a < nodes.size(); a++) alive.push_back(a);
         }
         int at = i - begun; bool in = false; vector<int> keep; const auto& nodes = members[guide].last.nodes;
         for (int a : alive) if (nodes[a].len > at && nodes[a].tok[at] == token) { keep.push_back(a); in |= nodes[a].len == at + 1; }
@@ -105,6 +165,11 @@ struct Select {
         if (in && !eos[token] && i + 1 < room) return 0;
         int n = at + 1; if (active != guide) learn(guide, draft.data() + begun, n);
         begun = -1; return n;
+    }
+    vector<Seq> target_nodes(const Seq& d, const vector<Root>& roots, double decay, int budget, int target_room) {
+        auto& m = members[guide]; Result r; int width = m.pol->width; m.pol->width = min(width, budget);
+        auto out = grow_target(d, roots, decay, budget, target_room, eos, [&](const Seq& path, int depth) -> const Result& { m.pol->build(context(path, path.size()), m.src, depth, r); return r; });
+        m.pol->width = width; return out;
     }
     void observe(const Seq& d, int accepted, const Seq& emitted) {
         narrow.observe(full, d, accepted, emitted, eos); wide.observe(full, d, accepted, emitted, eos);

@@ -83,12 +83,12 @@ def draft_difference(a, b):
     return None
 
 
-def compare(prompt, runs, target, base_arm, q, p, among=None):
+def compare(prompt, runs, target, base_arm, q, p, among=None, output=True):
     """Output against the target's; with `base_arm` also the drafts of the arms `among` (default: all) against its own. Untimed."""
     from benchmark_full_eval import p_choice
     from benchmark_retrieval_tree_100 import first_difference
     outputs, drafts = {}, {}
-    for arm, run in runs.items():
+    for arm, run in runs.items() if output else ():
         at = first_difference(target, run["tokens"])
         if arm != TARGET and at is not None:
             inside = at < min(len(target), len(run["tokens"]))
@@ -137,7 +137,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
     `recycling`: add Token Recycling, its matrix kept across requests as in its paper.
     `public`: published baselines beside the target (mimir_session5.Public), with the state they keep across requests.
     `rule`: makes the stop-rule state of an arm from its configuration (default: Handoff with the arm's mode).
-    `same_drafts`: arms whose drafts must be the same after the same text; they are compared with the first one.
+    `same_drafts`: arms whose drafts must be the same after the same text; they are compared with the first one. Or a tuple of such groups.
     Returns the rows, or None when the time budget ends first."""
     from benchmark_full_eval import RunState, arm_order, make_infer
     from benchmark_online_corpus import atomic
@@ -188,7 +188,10 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
         runs = {arm: others[arm](prompt) if arm in others else infer(prompt, None, arm) if arm in target_only else run(q, p, prompt, engines[arm], eos, limit, states[arm])
                 for arm in order}
         target = runs[TARGET]["tokens"] if targets is None else targets[pid]
-        outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None else same_drafts[0] if same_drafts else None, q, p, same_drafts)
+        groups = same_drafts if not same_drafts or isinstance(same_drafts[0], tuple) else (same_drafts,)
+        outputs, drafts = compare(prompt, runs, target, base_arm if targets is not None and not groups else None, q, p, same_drafts)
+        for group in groups:
+            drafts |= compare(prompt, {a: runs[a] for a in group}, target, group[0], q, p, output=False)[1]
         row = dict(id=pid, dataset=dataset, clock=[began, round(time(), 1)], order=order, runs=runs, outputs=outputs, drafts=drafts,
                    weights={arm: e.weights() for arm, e in engines.items() if configs[arm].kind.startswith(LEARNERS)},
                    handoff={arm: s.state() for arm, s in states.items() if s})
