@@ -1870,3 +1870,35 @@ Dữ liệu và bảng đầy đủ: `experiments/mimir_session12/`. Chấm lạ
 **Giá của chi phí đóng băng.** So với SuffixDecoding + cùng kho, luật chi phí cũ cho 1,625 (phiên 8) và 1,643 (phiên 9), phiên này 1,591: chậm hơn khoảng 2–3%, so khác phiên. MimirDraft-L với chi phí đóng băng cũng chậm như vậy (1,599), nên giá đến từ việc đóng băng, không từ selection. Lượt target tăng từ 10,8 lên 11,4 trên 100 token. 16 câu đo hằng số chạy nhanh hơn tập holdout: 55,3 token mỗi giây so với 51,5 đo trong phiên, nên luật dừng sớm hơn mức cần. Đo trên nhiều câu hơn có thể lấy lại một phần.
 
 Tổng sổ: đăng ký 188 mục, đã chấm 160, 143 đứng.
+
+## Phiên Kaggle 13: phần còn lại của kịch bản 9 (P190–P197 và P165–P168, ghi 29/12/2026 trước khi chạy)
+
+**Lý do.** Phiên 12 để lại ba việc: mốc “không bộ nhớ” chưa công bằng; chưa chạy selection với kho đã bỏ 7 văn bản trùng (kịch bản 9 ghi là chạy nếu đủ giờ); giá của reference rule so với luật chi phí mới chỉ so được giữa hai phiên khác nhau.
+
+**Thiết lập.** Như phiên 12: Qwen 1.5B → 7B, 300 câu holdout, W = 64, T4 ×2. Chín cấu hình trong một phiên:
+
+- target và SuffixDecoding + cùng kho, để nối với các phiên trước;
+- `nomem_own`: cùng drafter, không bộ nhớ, hằng số chi phí đo từ chính nó (20 câu ngoài holdout, bỏ 4 câu đầu);
+- `select64`: đúng cấu hình phiên 12, hằng số đo lại trên cùng 20 câu;
+- `select64_cal80`: hằng số đo trên 80 câu ngoài holdout (20 câu trên và 60 câu nữa). Ở phiên 12, 20 câu cho 55,3 token mỗi giây, còn holdout chạy 51,5;
+- `select64_dedup`: kho bỏ 7 văn bản có đề giống đề holdout, Jaccard 8-gram token trên 0,2 sau khi bỏ mẫu chat (`experiments/cpu_2026_12_22/near_duplicates.csv`, đúng 7 văn bản);
+- `tuned64_cost`, `mimir64_cost`, `mimirx64_cost`: luật chi phí cũ.
+
+**P165–P168** thuộc phiên 11, phiên đã được phiên 12 thay. Phiên 13 có đủ các cấu hình mà bốn mục đó cần (chỉ thiếu `fixed64_cost`, không mục nào dùng), cùng câu và cùng kho, nên chấm ở đây. Ngưỡng giữ nguyên.
+
+**Phát lại trên CPU** với bản nháp của `select64` ở phiên 12: bỏ 7 văn bản làm selection cần thêm 0,21% số lượt (20.609 → 20.653).
+
+| # | Dự đoán (300 câu) | Hỏng nếu |
+|---|---|---|
+| P190 | `nomem_own` nhanh hơn target 1,20–1,50 lần (ước lượng điểm; phiên 12 với hằng số sai: 1,18; HF assisted ở phiên 8: 1,31) | Ngoài khoảng |
+| P191 | Selection nhanh hơn `nomem_own` 2,0–2,6 lần (ước lượng điểm). Đây là số được dùng cho phần lợi của bộ nhớ | Ngoài khoảng |
+| P192 | Bỏ 7 văn bản trùng: lượt drafter mỗi token của selection đổi không quá 1% | Đổi hơn 1% |
+| P193 | Selection so với `tuned64_cost`, tỉ số tốc độ 0,955–1,000 (ước lượng điểm). Kịch bản dự kiến chậm hơn 0–2,4%, tức 0,976–1,000 | Ngoài khoảng |
+| P194 | `select64_cal80` so với `select64`: 0,995–1,025 (ước lượng điểm) | Ngoài khoảng |
+| P195 | Selection so với SuffixDecoding + cùng kho lặp lại phiên 12 (1,591): 1,56–1,62 (ước lượng điểm) | Ngoài khoảng |
+| P196 | `select64_dedup` so với `select64`: 0,99–1,01 (ước lượng điểm) | Ngoài khoảng |
+| P197 | Cả ba bản selection: trung bình theo phép rút nằm trong cận, và số lượt thật hơn chính sách tốt nhất ≤ 1% | Một bản vi phạm |
+
+**Đọc kết quả.** P191 cho số “phần lợi của bộ nhớ” của bài, dù đứng hay hỏng. P193 cho giá thật của reference rule; nếu nằm dưới 0,976 thì ghi là vượt mức kịch bản dự kiến. P194 đứng ở phía trên 1 thì các lần chạy sau nên đo hằng số trên 80 câu.
+
+Tổng sổ: đăng ký 196 mục (P1–P197, không có P72).

@@ -64,22 +64,24 @@ def useless_pairs(documents, share=SHARE, seed=1):
 
 
 class Published:
-    """SuffixDecoding with the store, without and with the useless sources; the form of mimir_session5.Public"""
+    """SuffixDecoding with the store, without and (`noisy`) with the useless sources; the form of mimir_session5.Public"""
     rest = None
 
-    def __init__(self, documents, p, eos, limit, suffix_build, share=SHARE):
+    def __init__(self, documents, p, eos, limit, suffix_build, share=SHARE, noisy=True):
         from benchmark_full_eval import RunState
         from build_suffix_decoding import load
         from related_baselines import SuffixProposer, target_only
         cache = load(suffix_build)
-        plain, noisy = (SuffixProposer(cache, seed_documents=documents) for _ in range(2))
-        for i, pair in enumerate(useless_pairs(documents, share)):
-            noisy.cache.start_request(f"useless{i}", [])
-            noisy.cache.add_active_response(f"useless{i}", pair)
-            noisy.cache.stop_request(f"useless{i}")
-        self.arms, self.proposers = (SUFFIX, SUFFIX_NOISE), {SUFFIX: plain, SUFFIX_NOISE: noisy}
-        self.state = RunState(suffix_mem=plain)
-        self.others = {SUFFIX_NOISE: lambda prompt: target_only(p, prompt, eos, limit, noisy)}
+        plain = SuffixProposer(cache, seed_documents=documents)
+        self.arms, self.proposers, self.state, self.others = (SUFFIX,), {SUFFIX: plain}, RunState(suffix_mem=plain), {}
+        if noisy:
+            tree = SuffixProposer(cache, seed_documents=documents)
+            for i, pair in enumerate(useless_pairs(documents, share)):
+                tree.cache.start_request(f"useless{i}", [])
+                tree.cache.add_active_response(f"useless{i}", pair)
+                tree.cache.stop_request(f"useless{i}")
+            self.arms, self.proposers[SUFFIX_NOISE] = (SUFFIX, SUFFIX_NOISE), tree
+            self.others[SUFFIX_NOISE] = lambda prompt: target_only(p, prompt, eos, limit, tree)
 
     def save(self, out, name, count):
         pass                # both trees follow from the logged outputs

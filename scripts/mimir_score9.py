@@ -47,7 +47,7 @@ def same_drafts(rows, base, arm):
 
 def selection(rows, arm):
     """the draw of one selection arm, recomputed from its log"""
-    names = KINDS if arm == MIMIR else tuple(k + "+" for k in KINDS) + KINDS
+    names = KINDS if len(rows[0]["runs"][arm]["rounds"][0]["V"]) == len(KINDS) else tuple(k + "+" for k in KINDS) + KINDS
     totals, spread, mean, made, drawn, ms = [0] * len(names), 0, 0., 0, [0] * len(names), [0., 0., 0.]
     wrong = 0
     for r in rows:
@@ -152,10 +152,14 @@ def markdown(s, manifest):
     return "\n".join(lines) + "\n"
 
 
-def write_rounds(rows, out):
+def sources(arm):
+    return "store+4 useless" if arm.endswith(NOISE) else "none" if arm in (TARGET, "nomem") else "store"
+
+
+def write_rounds(rows, out, arms=(MIMIR, MIMIR + NOISE), sources=sources):
     with (out/"per_round.jsonl").open("w") as f:
         for r in rows:
-            for arm in (MIMIR, MIMIR + NOISE):
+            for arm in arms:
                 for i, x in enumerate(r["runs"][arm]["rounds"]):
                     f.write(json.dumps(dict(prompt=r["id"], arm=arm, round=i) | {k: x[k] for k in ("offset", "draft", "main_accepted", "q_packets", "policy", "p", "V", "replay_ms", "wait_ms")}) + "\n")
     with (out/"per_prompt.csv").open(newline="") as f:
@@ -163,7 +167,7 @@ def write_rounds(rows, out):
     with (out/"per_prompt.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, [*lines[0], "sources"])
         w.writeheader()
-        w.writerows(x | dict(sources="store+4 useless" if x["arm"].endswith(NOISE) else "none" if x["arm"] in (TARGET, "nomem") else "store") for x in lines)
+        w.writerows(x | dict(sources=sources(x["arm"])) for x in lines)
 
 
 def main():

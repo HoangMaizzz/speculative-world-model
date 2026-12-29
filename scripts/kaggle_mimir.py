@@ -3,7 +3,8 @@ Session 1: mimir_session.py. Session 2: mimir_session2.py, one process per model
 Session 3: mimir_session3.py. Session 4: its second half of Spec-Bench, scored together with the first.
 Sessions 5-8: mimir_session5.py, published baselines on math, code, Llama and the 300 holdout prompts; session 7 needs HF_TOKEN and ends with EAGLE-3.
 Sessions 9 and 10: scenario 6, the same driver on the holdout prompts and on Llama (HF_TOKEN, EAGLE-3). Session 11: the holdout prompts,
-MimirDraft and the fixed policies with the earlier stop rule. Session 12: scenario 9, mimir_scenario9.py."""
+MimirDraft and the fixed policies with the earlier stop rule. Session 12: scenario 9, mimir_scenario9.py.
+Session 13: what session 12 left open, mimir_scenario9b.py."""
 
 import argparse
 from pathlib import Path
@@ -27,7 +28,8 @@ SESSIONS = {1: ("mimir_session1.zip", "mimir_s1", "mimir_session.py", ([],), "mi
                for n, name in ((5, "math"), (6, "code"), (7, "llama"), (8, "holdout"))},
             **{n: (f"mimir_session{n}.zip", f"mimir_s{n}", "mimir_session5.py", (["--setting", name],), "mimir_score6.py", (name,))
                for n, name in ((9, "holdout6"), (10, "llama6"), (11, "holdout_cost"))},
-            12: ("mimir_session12.zip", "mimir_s12", "mimir_scenario9.py", ([],), "mimir_score9.py", ("scenario9",))}
+            12: ("mimir_session12.zip", "mimir_s12", "mimir_scenario9.py", ([],), "mimir_score9.py", ("scenario9",)),
+            13: ("mimir_session13.zip", "mimir_s13", "mimir_scenario9b.py", ([],), "mimir_score9b.py", ("scenario9b",))}
 ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"], 10: ["--setting", "access"]}     # check the gated models before any GPU work
 SUFFIX_TOOLS = ("nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4")
 
