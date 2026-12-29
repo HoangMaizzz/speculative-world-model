@@ -1902,3 +1902,33 @@ Tổng sổ: đăng ký 188 mục, đã chấm 160, 143 đứng.
 **Đọc kết quả.** P191 cho số “phần lợi của bộ nhớ” của bài, dù đứng hay hỏng. P193 cho giá thật của reference rule; nếu nằm dưới 0,976 thì ghi là vượt mức kịch bản dự kiến. P194 đứng ở phía trên 1 thì các lần chạy sau nên đo hằng số trên 80 câu.
 
 Tổng sổ: đăng ký 196 mục (P1–P197, không có P72).
+
+## Kết quả GB10, phép so chính (commit `eeedb17`, chạy 28/12, chấm 29/12/2026)
+
+Dữ liệu: `experiments/gb10_main/` (trong `monitor.csv`, đường dẫn chương trình của người dùng khác trên máy đã được che). Chấm lại từ dữ liệu thô cho cùng kết quả với bản chấm trên máy. **9/9 đứng.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P169 | đứng | A: so với SuffixDecoding + cùng kho 2,073 [2,045; 2,101] |
+| P170 | đứng | như trên, trong 1,9–2,5 |
+| P171 | đứng | A: so với cố định tinh chỉnh 1,004 [1,000; 1,007] |
+| P172 | đứng | B: so với cố định tinh chỉnh 1,004 [0,999; 1,009] |
+| P173 | đứng | B: SuffixDecoding + cùng kho 2,384 [2,333; 2,434]; Token Recycling 1,885 [1,849; 1,921] |
+| P174 | đứng | B: DFlash 1,429 [1,400; 1,457] |
+| P175 | đứng | cận dưới so với DFlash 1,400 |
+| P176 | đứng | Chênh logit lớn nhất 0,031 (83 chỗ lệch ở A, 94 ở B) |
+| P177 | đứng | DFlash 4,22 token mỗi lượt target trên GSM8K (bài gốc 4,32); MATH-500 3,70 |
+
+**Ngưỡng nộp bài 28/12** (cận dưới ≥ 1,05 so với phương pháp công khai mạnh nhất, trên GPU đời mới): đạt ở cả hai phần, 2,045 và 1,400, với MimirDraft-L (tên cũ MimirDraft 64) và luật chi phí cũ. Chưa đo MimirDraft có selection. Kịch bản ghi chạy chính thức trên H100; GB10 có được tính hay không do người đặt ngưỡng quyết định.
+
+**Vì sao tỉ số lớn hơn T4.** Cùng câu, số lượt gọi gần như cũ (A: 29,2 lượt drafter và 10,3 lượt target trên 100 token; T4 là 28,2 và 10,8). Một lượt drafter nhanh hơn 1,5 lần (35,6 → 23,4 ms), còn một lượt target gần như không đổi (80,0 → 75,8 ms). SuffixDecoding chỉ gọi target nên không được lợi (31,9 → 31,4 ms mỗi token).
+
+**Độ sạch của phép đo.** Phần A bị dừng ba lần rồi chạy tiếp (sau câu 111, 124 và 129; lần cuối cách 5,6 giờ) vì có người khác dùng GPU. Hai lần máy ghi nhận chương trình lạ đều nằm trong lúc đã dừng, không trùng câu nào được tính. Thời gian mỗi token của target theo từng khối 50 câu lệch dưới 1% suốt phiên. Phần B chạy liền, không có chương trình lạ.
+
+**Lưu ý khi dùng số.**
+
+- *So với target (A: 5,19 lần):* trên GB10, một lượt target chỉ có một token mất 78,4 ms, trong khi lượt của SuffixDecoding, nhiều token hơn, chỉ mất 68,1 ms. Trên T4 thì ngược lại (62,1 và 69,2). Nhiều khả năng đường chạy một token của FP16 trên máy này chậm bất thường; chưa kiểm. Nếu tính lượt một token bằng 67–68 ms thì tỉ số còn khoảng 4,5. Phần B không có chênh này (73,7 và 73,6). Tỉ số so với các baseline không bị ảnh hưởng.
+- *So với DFlash:* MimirDraft có kho văn bản toán, DFlash không có cách dùng kho. Ở method cũ trên GB10, kho đáng giá khoảng 7%, nên lợi thế không đến chủ yếu từ kho; chưa đo riêng ở phép so này. DFlash cần một drafter huấn luyện riêng cho từng target.
+- *So với cố định tinh chỉnh:* ngang nhau, như trên T4.
+
+Tổng sổ: đăng ký 196 mục, đã chấm 169, 152 đứng.
