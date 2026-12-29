@@ -1932,3 +1932,37 @@ Dữ liệu: `experiments/gb10_main/` (trong `monitor.csv`, đường dẫn chư
 - *So với cố định tinh chỉnh:* ngang nhau, như trên T4.
 
 Tổng sổ: đăng ký 196 mục, đã chấm 169, 152 đứng.
+
+## Kết quả phiên 13 (Qwen, 300 câu holdout, T4 ×2, commit `4587c0b`, chấm 29/12/2026)
+
+Dữ liệu và bảng đầy đủ: `experiments/mimir_session13/`. Chấm lại từ dữ liệu thô cho cùng kết quả với Kaggle. **10/12 đứng.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P165 | đứng | `mimir64_cost` so với `tuned64_cost`: 1,002 [0,998; 1,006] |
+| P166 | đứng | `mimirx64_cost` so với `tuned64_cost`: 1,008 [1,005; 1,012] |
+| P167 | đứng | `mimir64_cost` so với SuffixDecoding + cùng kho: 1,649 [1,629; 1,668] |
+| P168 | đứng | Chênh logit lớn nhất ở chỗ lệch output: 0,063 (193 chỗ) |
+| P190 | **hỏng** | `nomem_own` so với target: 1,578 [1,569; 1,588], dự đoán 1,20–1,50 |
+| P191 | **hỏng** | Selection so với `nomem_own`: 1,990 [1,961; 2,019], dự đoán 2,0–2,6 |
+| P192 | đứng | Bỏ 7 văn bản trùng: lượt drafter mỗi token −0,06% [−0,29; 0,18] |
+| P193 | đứng | Selection so với `tuned64_cost`: 0,971 [0,966; 0,975] |
+| P194 | đứng | Hằng số đo trên 80 câu so với 20 câu: 0,999 [0,996; 1,002] |
+| P195 | đứng | Selection so với SuffixDecoding + cùng kho: 1,597 [1,578; 1,616] (phiên 12: 1,591) |
+| P196 | đứng | Bỏ 7 văn bản trùng, tốc độ: 1,000 [0,998; 1,002] |
+| P197 | đứng | Cả ba bản selection nằm trong cận; hơn chính sách tốt nhất 0,02–0,09% |
+
+**P190 và P191 hỏng cùng một lý do:** bộ giải mã không bộ nhớ, khi dừng đúng lúc, mạnh hơn tôi nghĩ. Nó nháp trung bình 6,0 token, và nút hedge cứu được 97% số vòng có token sai. **Phần lợi của bộ nhớ để dùng trong bài là 1,99 lần [1,96; 2,02]**, thay cho 2,66 của phiên 12. Bộ nhớ bớt 68% số lượt drafter (89,4 → 28,2 trên 100 token) và 24% số lượt target (14,8 → 11,3).
+
+**Giá của reference rule là 2,9% [2,5; 3,4],** vượt mức 0–2,4% mà kịch bản dự kiến. P194 bác giả thuyết ghi ở phiên 12 rằng nguyên nhân là hằng số đo trên quá ít câu: đo trên 80 câu làm bản nháp dài hơn (9,49 → 9,72 token) nhưng không nhanh hơn.
+
+**Phân tích thêm, không đăng ký trước.** Selection và `tuned64_cost` cần số lượt drafter gần bằng nhau (28,2 và 28,4 trên 100 token). Phần chậm nằm ở lượt target: mỗi vòng chỉ được 8,82 token, luật cũ được 9,32.
+
+- 0,32 token đến từ bản nháp ngắn hơn (9,49 so với 10,03 token).
+- 0,19 token đến từ nút hedge yếu hơn. Hedge đọc từ logits chỉ thêm được 0,45 token mỗi vòng; hedge nuôi trong các lượt drafter của luật cũ thêm được 0,64.
+
+Hedge kiểu cũ dùng chỗ trong lượt của drafter nên phụ thuộc chính sách được rút, vì thế không dùng được với reference rule. Phần này là giá phải trả để bản nháp độc lập với chính sách.
+
+**Điểm cố định có ích:** `mimirx64_cost` nhanh hơn bản cố định tinh chỉnh 0,8%, CI không chứa 1. Đây là cấu hình nhanh nhất của phiên (52,0 token mỗi giây) và là lần đầu một bản học trực tuyến hơn bản tinh chỉnh có ý nghĩa thống kê. Mức lợi nhỏ, và trên Llama (phiên 10) là 1,004 [0,999; 1,010].
+
+Tổng sổ: đăng ký 196 mục, đã chấm 181, 162 đứng.

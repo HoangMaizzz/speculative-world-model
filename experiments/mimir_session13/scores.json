@@ -1,0 +1,632 @@
+{
+ "result": {
+  "prompts": 300,
+  "table": {
+   "target_ar": {
+    "ms_per_token": 62.741,
+    "tokens_per_second": 15.94,
+    "drafter_calls_per_100": 0.0,
+    "target_calls_per_100": 100.0,
+    "drafter_time_share": 0.0,
+    "ms_per_drafter_call": 0.0,
+    "build_ms_per_call": 0.0,
+    "learn_ms_per_call": 0.0,
+    "tokens_per_round": 1.0,
+    "same_output_as_target": 300
+   },
+   "mimir64_cost": {
+    "ms_per_token": 19.355,
+    "tokens_per_second": 51.67,
+    "drafter_calls_per_100": 28.25,
+    "target_calls_per_100": 10.75,
+    "drafter_time_share": 0.511,
+    "ms_per_drafter_call": 35.01,
+    "build_ms_per_call": 0.458,
+    "learn_ms_per_call": 0.039,
+    "tokens_per_round": 9.302,
+    "same_output_as_target": 275
+   },
+   "mimirx64_cost": {
+    "ms_per_token": 19.232,
+    "tokens_per_second": 52.0,
+    "drafter_calls_per_100": 27.83,
+    "target_calls_per_100": 10.72,
+    "drafter_time_share": 0.51,
+    "ms_per_drafter_call": 35.22,
+    "build_ms_per_call": 0.586,
+    "learn_ms_per_call": 0.05,
+    "tokens_per_round": 9.327,
+    "same_output_as_target": 275
+   },
+   "nomem_own": {
+    "ms_per_token": 39.755,
+    "tokens_per_second": 25.15,
+    "drafter_calls_per_100": 89.42,
+    "target_calls_per_100": 14.82,
+    "drafter_time_share": 0.692,
+    "ms_per_drafter_call": 30.74,
+    "build_ms_per_call": 0.03,
+    "learn_ms_per_call": 0.003,
+    "tokens_per_round": 6.745,
+    "same_output_as_target": 275
+   },
+   "select64": {
+    "ms_per_token": 19.982,
+    "tokens_per_second": 50.04,
+    "drafter_calls_per_100": 28.21,
+    "target_calls_per_100": 11.34,
+    "drafter_time_share": 0.512,
+    "ms_per_drafter_call": 36.29,
+    "build_ms_per_call": 0.433,
+    "learn_ms_per_call": 0.016,
+    "tokens_per_round": 8.822,
+    "same_output_as_target": 276
+   },
+   "select64_cal80": {
+    "ms_per_token": 20.01,
+    "tokens_per_second": 49.97,
+    "drafter_calls_per_100": 28.48,
+    "target_calls_per_100": 11.18,
+    "drafter_time_share": 0.516,
+    "ms_per_drafter_call": 36.28,
+    "build_ms_per_call": 0.43,
+    "learn_ms_per_call": 0.016,
+    "tokens_per_round": 8.944,
+    "same_output_as_target": 277
+   },
+   "select64_dedup": {
+    "ms_per_token": 19.987,
+    "tokens_per_second": 50.03,
+    "drafter_calls_per_100": 28.19,
+    "target_calls_per_100": 11.36,
+    "drafter_time_share": 0.511,
+    "ms_per_drafter_call": 36.24,
+    "build_ms_per_call": 0.431,
+    "learn_ms_per_call": 0.015,
+    "tokens_per_round": 8.805,
+    "same_output_as_target": 276
+   },
+   "suffix_decoding+mem_all": {
+    "ms_per_token": 31.914,
+    "tokens_per_second": 31.33,
+    "drafter_calls_per_100": 0.0,
+    "target_calls_per_100": 45.32,
+    "drafter_time_share": 0.002,
+    "ms_per_drafter_call": 3822.04,
+    "build_ms_per_call": 0.0,
+    "learn_ms_per_call": 0.0,
+    "tokens_per_round": 2.207,
+    "same_output_as_target": 278
+   },
+   "tuned64_cost": {
+    "ms_per_token": 19.397,
+    "tokens_per_second": 51.56,
+    "drafter_calls_per_100": 28.38,
+    "target_calls_per_100": 10.73,
+    "drafter_time_share": 0.513,
+    "ms_per_drafter_call": 35.05,
+    "build_ms_per_call": 0.473,
+    "learn_ms_per_call": 0.019,
+    "tokens_per_round": 9.322,
+    "same_output_as_target": 275
+   }
+  },
+  "ratios": {
+   "all": {
+    "select64 / target_ar": [
+     3.1398,
+     3.082,
+     3.1984
+    ],
+    "select64 / suffix_decoding+mem_all": [
+     1.5971,
+     1.5779,
+     1.6161
+    ],
+    "select64 / nomem_own": [
+     1.9895,
+     1.9609,
+     2.0188
+    ],
+    "nomem_own / target_ar": [
+     1.5782,
+     1.5688,
+     1.5877
+    ],
+    "select64 / tuned64_cost": [
+     0.9707,
+     0.9661,
+     0.9752
+    ],
+    "select64 / mimir64_cost": [
+     0.9686,
+     0.9634,
+     0.9737
+    ],
+    "select64 / mimirx64_cost": [
+     0.9625,
+     0.9577,
+     0.9672
+    ],
+    "select64_cal80 / select64": [
+     0.9986,
+     0.9958,
+     1.0015
+    ],
+    "select64_dedup / select64": [
+     0.9998,
+     0.9975,
+     1.002
+    ],
+    "select64_cal80 / tuned64_cost": [
+     0.9693,
+     0.9647,
+     0.974
+    ],
+    "mimir64_cost / tuned64_cost": [
+     1.0022,
+     0.9981,
+     1.0064
+    ],
+    "mimirx64_cost / tuned64_cost": [
+     1.0085,
+     1.005,
+     1.0121
+    ],
+    "mimir64_cost / suffix_decoding+mem_all": [
+     1.6489,
+     1.6295,
+     1.6679
+    ]
+   },
+   "math500": {
+    "select64 / target_ar": [
+     3.1588,
+     3.0374,
+     3.2844
+    ],
+    "select64 / suffix_decoding+mem_all": [
+     1.7471,
+     1.7046,
+     1.7888
+    ],
+    "select64 / nomem_own": [
+     1.9591,
+     1.9032,
+     2.0175
+    ],
+    "nomem_own / target_ar": [
+     1.6124,
+     1.5914,
+     1.6325
+    ],
+    "select64 / tuned64_cost": [
+     0.9647,
+     0.9547,
+     0.9746
+    ],
+    "select64 / mimir64_cost": [
+     0.9563,
+     0.9443,
+     0.9672
+    ],
+    "select64 / mimirx64_cost": [
+     0.9556,
+     0.9436,
+     0.9669
+    ],
+    "select64_cal80 / select64": [
+     1.0006,
+     0.9944,
+     1.0081
+    ],
+    "select64_dedup / select64": [
+     1.0001,
+     0.9962,
+     1.0041
+    ],
+    "select64_cal80 / tuned64_cost": [
+     0.9652,
+     0.9545,
+     0.9762
+    ],
+    "mimir64_cost / tuned64_cost": [
+     1.0088,
+     1.0009,
+     1.0173
+    ],
+    "mimirx64_cost / tuned64_cost": [
+     1.0095,
+     1.0037,
+     1.0158
+    ],
+    "mimir64_cost / suffix_decoding+mem_all": [
+     1.827,
+     1.7861,
+     1.8678
+    ]
+   },
+   "mbpp": {
+    "select64 / target_ar": [
+     3.0718,
+     2.9702,
+     3.1807
+    ],
+    "select64 / suffix_decoding+mem_all": [
+     1.4717,
+     1.44,
+     1.5026
+    ],
+    "select64 / nomem_own": [
+     1.9899,
+     1.9358,
+     2.0462
+    ],
+    "nomem_own / target_ar": [
+     1.5437,
+     1.5279,
+     1.5601
+    ],
+    "select64 / tuned64_cost": [
+     0.9689,
+     0.9607,
+     0.9774
+    ],
+    "select64 / mimir64_cost": [
+     0.9641,
+     0.9551,
+     0.9733
+    ],
+    "select64 / mimirx64_cost": [
+     0.9568,
+     0.9496,
+     0.9642
+    ],
+    "select64_cal80 / select64": [
+     1.0022,
+     0.9971,
+     1.0071
+    ],
+    "select64_dedup / select64": [
+     1.0017,
+     0.9973,
+     1.0056
+    ],
+    "select64_cal80 / tuned64_cost": [
+     0.9711,
+     0.9635,
+     0.9787
+    ],
+    "mimir64_cost / tuned64_cost": [
+     1.005,
+     0.9974,
+     1.0128
+    ],
+    "mimirx64_cost / tuned64_cost": [
+     1.0127,
+     1.0061,
+     1.0192
+    ],
+    "mimir64_cost / suffix_decoding+mem_all": [
+     1.5265,
+     1.4944,
+     1.5586
+    ]
+   },
+   "gsm8k": {
+    "select64 / target_ar": [
+     3.066,
+     2.972,
+     3.1605
+    ],
+    "select64 / suffix_decoding+mem_all": [
+     1.759,
+     1.7206,
+     1.7969
+    ],
+    "select64 / nomem_own": [
+     1.9308,
+     1.8865,
+     1.9748
+    ],
+    "nomem_own / target_ar": [
+     1.588,
+     1.568,
+     1.6078
+    ],
+    "select64 / tuned64_cost": [
+     0.9779,
+     0.97,
+     0.9856
+    ],
+    "select64 / mimir64_cost": [
+     0.9866,
+     0.9772,
+     0.9959
+    ],
+    "select64 / mimirx64_cost": [
+     0.9742,
+     0.9657,
+     0.9824
+    ],
+    "select64_cal80 / select64": [
+     0.9923,
+     0.9872,
+     0.9972
+    ],
+    "select64_dedup / select64": [
+     0.9951,
+     0.9908,
+     0.9992
+    ],
+    "select64_cal80 / tuned64_cost": [
+     0.9704,
+     0.9612,
+     0.9795
+    ],
+    "mimir64_cost / tuned64_cost": [
+     0.9912,
+     0.9837,
+     0.9988
+    ],
+    "mimirx64_cost / tuned64_cost": [
+     1.0038,
+     0.9969,
+     1.0109
+    ],
+    "mimir64_cost / suffix_decoding+mem_all": [
+     1.7829,
+     1.7405,
+     1.8228
+    ]
+   },
+   "humaneval": {
+    "select64 / target_ar": [
+     3.3671,
+     3.2187,
+     3.5236
+    ],
+    "select64 / suffix_decoding+mem_all": [
+     1.3934,
+     1.3337,
+     1.4531
+    ],
+    "select64 / nomem_own": [
+     2.1235,
+     2.0463,
+     2.2052
+    ],
+    "nomem_own / target_ar": [
+     1.5856,
+     1.5638,
+     1.6072
+    ],
+    "select64 / tuned64_cost": [
+     0.9731,
+     0.964,
+     0.9823
+    ],
+    "select64 / mimir64_cost": [
+     0.9708,
+     0.9611,
+     0.9811
+    ],
+    "select64 / mimirx64_cost": [
+     0.968,
+     0.9562,
+     0.9797
+    ],
+    "select64_cal80 / select64": [
+     0.9972,
+     0.9931,
+     1.0014
+    ],
+    "select64_dedup / select64": [
+     1.0021,
+     0.9966,
+     1.0075
+    ],
+    "select64_cal80 / tuned64_cost": [
+     0.9704,
+     0.961,
+     0.9794
+    ],
+    "mimir64_cost / tuned64_cost": [
+     1.0023,
+     0.993,
+     1.0113
+    ],
+    "mimirx64_cost / tuned64_cost": [
+     1.0053,
+     0.9966,
+     1.0138
+    ],
+    "mimir64_cost / suffix_decoding+mem_all": [
+     1.4353,
+     1.3757,
+     1.4945
+    ]
+   }
+  },
+  "calls_saved_pct": {
+   "select64 / nomem_own": [
+    68.4553,
+    67.832,
+    69.0876
+   ],
+   "select64 / tuned64_cost": [
+    0.6208,
+    -0.0121,
+    1.2602
+   ],
+   "select64 / mimir64_cost": [
+    0.157,
+    -0.6101,
+    0.899
+   ],
+   "select64 / mimirx64_cost": [
+    -1.3626,
+    -2.1266,
+    -0.6076
+   ],
+   "select64_cal80 / select64": [
+    -0.9466,
+    -1.2448,
+    -0.6226
+   ],
+   "select64_dedup / select64": [
+    0.0579,
+    -0.18,
+    0.2866
+   ],
+   "select64_cal80 / tuned64_cost": [
+    -0.3199,
+    -0.9647,
+    0.3413
+   ],
+   "mimir64_cost / tuned64_cost": [
+    0.4646,
+    -0.0702,
+    0.9972
+   ],
+   "mimirx64_cost / tuned64_cost": [
+    1.9568,
+    1.5088,
+    2.412
+   ]
+  },
+  "dedup_calls_pct": [
+   -0.0579,
+   -0.2866,
+   0.18
+  ],
+  "tokens_per_draft": {
+   "nomem_own": 6.032,
+   "select64": 9.488,
+   "select64_cal80": 9.723,
+   "select64_dedup": 9.452,
+   "tuned64_cost": 10.03,
+   "mimir64_cost": 9.998,
+   "mimirx64_cost": 10.072
+  },
+  "selection": {
+   "select64": {
+    "policies": 5,
+    "rounds": 8345,
+    "calls": {
+     "fixed": 23883,
+     "bucket": 22648,
+     "tuned": 20748,
+     "mimir": 21441,
+     "mimirx": 20895
+    },
+    "best": "tuned",
+    "made": 20766,
+    "expected": 20764.8,
+    "above_best_pct": {
+     "made": 0.087,
+     "expected": 0.081
+    },
+    "bound": 108.8,
+    "bound_pct": 0.524,
+    "within_bound": true,
+    "probabilities_differ": 0,
+    "drawn_share": {
+     "fixed": 0.0018,
+     "bucket": 0.0011,
+     "tuned": 0.9575,
+     "mimir": 0.0034,
+     "mimirx": 0.0363
+    },
+    "replay_ms": 2.149,
+    "wait_ms": 0.0056,
+    "longest_wait_ms": 0.05
+   },
+   "select64_cal80": {
+    "policies": 5,
+    "rounds": 8231,
+    "calls": {
+     "fixed": 24073,
+     "bucket": 22827,
+     "tuned": 20958,
+     "mimir": 21598,
+     "mimirx": 21077
+    },
+    "best": "tuned",
+    "made": 20962,
+    "expected": 20975.6,
+    "above_best_pct": {
+     "made": 0.019,
+     "expected": 0.084
+    },
+    "bound": 108.3,
+    "bound_pct": 0.517,
+    "within_bound": true,
+    "probabilities_differ": 0,
+    "drawn_share": {
+     "fixed": 0.0015,
+     "bucket": 0.0007,
+     "tuned": 0.943,
+     "mimir": 0.0034,
+     "mimirx": 0.0514
+    },
+    "replay_ms": 2.179,
+    "wait_ms": 0.0056,
+    "longest_wait_ms": 0.04
+   },
+   "select64_dedup": {
+    "policies": 5,
+    "rounds": 8360,
+    "calls": {
+     "fixed": 23895,
+     "bucket": 22672,
+     "tuned": 20743,
+     "mimir": 21431,
+     "mimirx": 20905
+    },
+    "best": "tuned",
+    "made": 20752,
+    "expected": 20759.2,
+    "above_best_pct": {
+     "made": 0.043,
+     "expected": 0.078
+    },
+    "bound": 108.5,
+    "bound_pct": 0.523,
+    "within_bound": true,
+    "probabilities_differ": 0,
+    "drawn_share": {
+     "fixed": 0.002,
+     "bucket": 0.0012,
+     "tuned": 0.9669,
+     "mimir": 0.0039,
+     "mimirx": 0.026
+    },
+    "replay_ms": 2.185,
+    "wait_ms": 0.0055,
+    "longest_wait_ms": 0.04
+   }
+  },
+  "output_differences": {
+   "differences": 193,
+   "without_gap": 0,
+   "largest": 0.0625,
+   "above": []
+  }
+ },
+ "verdicts": {
+  "P165": true,
+  "P166": true,
+  "P167": true,
+  "P168": true,
+  "P190": false,
+  "P191": false,
+  "P192": true,
+  "P193": true,
+  "P194": true,
+  "P195": true,
+  "P196": true,
+  "P197": true
+ },
+ "next": "Không đạt: P190, P191."
+}
