@@ -2071,3 +2071,54 @@ Theo kịch bản bản 9 (30/12/2026). Cùng chương trình `scripts/mimir_pac
 **Đo trước trên CPU, một luồng:** lập chỉ mục kho mất khoảng 2,7 giây, 4 nguồn vô ích 24,5 giây, 4 nguồn thật 0,13 giây. Bộ nhớ một bộ MimirDraft: 0,57 GiB (kho), 3,1 GiB (thêm 4 nguồn vô ích), 0,76 GiB (thêm 4 nguồn thật).
 
 Tổng sổ: đăng ký 247 mục (P1–P248, không có P72).
+
+## Kết quả phiên 14 và 15 (T4 ×2, commit `fc56d60`, chấm 30/12/2026)
+
+Dữ liệu và bảng đầy đủ: `experiments/mimir_session14/`, `experiments/mimir_session15/`. Cả hai phiên chạy đủ câu trong một lần. Chấm lại từ dữ liệu thô cho cùng kết quả với Kaggle. **29/33 đứng; hỏng P205, P206, P219, P220.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P198 | đứng | A3 so với A1: 1,797 [1,770; 1,824] |
+| P199 | đứng | A5 so với A1: 1,115 [1,109; 1,120] |
+| P200 | đứng | A2 so với A1: 2,004 [1,976; 2,032]; so với A3: 1,115 [1,107; 1,123] |
+| P201 | đứng | A4 so với A1: 1,093 [1,087; 1,098] |
+| P202 | đứng | A7 so với A6: 1,126 [1,117; 1,136] |
+| P203 | đứng | A8 so với A6: 1,092 [1,084; 1,100] |
+| P204 | đứng | A9 so với A6: 0,905 [0,900; 0,911] |
+| P205 | **hỏng** | A10 so với A6: 0,983 [0,980; 0,987], dự đoán 0,985–1,05. **Cũng là ngưỡng của kịch bản (không chậm quá 1%): không đạt** |
+| P206 | **hỏng** | Lượt target lệch ≤ 0,13% ở cả bốn cặp (đứng), nhưng bản nháp giống hệt chỉ 94,7–94,9% ở A8 và A10 (dự đoán ≥ 97%); mọi chỗ lệch là hòa điểm, chênh logit ≤ 0,031 |
+| P207 | đứng | A7 so với A2 (cùng cấu hình): 1,001 [1,000; 1,003] |
+| P208 | đứng | Hơn chính sách tốt nhất 0,05–0,69%, đều trong cận |
+| P209 | đứng | 235 chỗ lệch output, chênh logit lớn nhất 0,063 |
+| P210 | đứng | Llama, selection so với Token Recycling 1,760 [1,726; 1,793]; so với SuffixDecoding + kho 2,028 [1,988; 2,067] |
+| P211 | đứng | So với drafter không bộ nhớ: 1,671 [1,646; 1,695] |
+| P212 | đứng | Bỏ kho, so với Token Recycling: 1,639 [1,609; 1,669] |
+| P213 | đứng | So với cố định tinh chỉnh, luật chi phí: 0,971 [0,965; 0,979] |
+| P214 | đứng | Thêm 4 nguồn vô ích, so với cố định: 1,066 [1,059; 1,074] |
+| P215 | đứng | Lossless tới hòa điểm; phép rút đúng và trong cận |
+| P216 | đứng | B5 so với B1: 0,978 [0,973; 0,983] |
+| P217 | đứng | B3 so với B1: 0,981 [0,977; 0,985]; B4 so với B1: 1,000 [0,996; 1,004] |
+| P218 | đứng | B6 so với B5: 1,001 [0,997; 1,005] |
+| P219 | **hỏng** | B7 so với B6: 1,113 [1,106; 1,121], dự đoán 1,005–1,040 |
+| P220 | **hỏng** | B2 so với B1: 1,104 [1,096; 1,112], dự đoán 1,000–1,035 |
+| P221 | đứng | B10 so với B6 0,994; B11 so với B7 0,995; bản nháp giống hệt 98,4% và 98,0% |
+| P222 | đứng | B8 so với B1: 0,987 [0,983; 0,992] |
+| P223 | đứng | B9 so với B5: 1,010 [1,006; 1,014] |
+| P224 | đứng | 306 chỗ lệch output, chênh logit lớn nhất 0,063 |
+| P225 | đứng | C1 so với C0: 0,902 [0,896; 0,907] |
+| P226 | đứng | C2 so với C1: 1,074 [1,069; 1,080] |
+| P227 | đứng | C6, C7, C8 so với C0: 0,995; 0,996; 0,997 |
+| P228 | đứng | C3, C4, C5 so với C0: 0,997; 0,996; 0,994 |
+| P229, P230 | đứng | Trong cận; bản nháp giống hệt ≥ 97,9%; 202 chỗ lệch output, chênh logit lớn nhất 0,063 |
+
+**Bộ nhớ ở target (P219, P220) lợi gấp nhiều lần dự đoán.** Số nút được chọn trên câu ngoài holdout là 32 (18,66; 18,43; 17,99 ms mỗi token với 8, 16, 32 nút), tức mức lớn nhất đã thử, nên mức tốt nhất có thể còn cao hơn. Với luật của B7, một lượt target đắt thêm 9 ms (81,4 → 90,4) nhưng mỗi vòng được 10,38 token thay cho 9,10. Thời gian dựng cây (0,93 ms mỗi vòng) đã tính vào. MimirDraft đủ hai phần (B11) đạt 54,3 token/giây: nhanh hơn B5 1,108 [1,100; 1,117], nhanh hơn B1 1,084 [1,076; 1,091]. Đối thủ công bằng của nó là B2, cũng có bộ nhớ ở target nhưng không có bảo đảm: 0,982 [0,978; 0,986]. Phần lợi 11% vì vậy không phải của selection.
+
+**Giá của bảo đảm nằm ở hedge, không ở hằng số.** Đổi sang hằng số: 1,000. Đọc hedge từ chuỗi: 0,981. Cả hai: 0,978. κ theo văn bản không lấy lại được phần này (1,001) nhưng bỏ được bước đo κ.
+
+**Vì sao A10 chậm hơn A6 (phân tích thêm, không đăng ký trước).** Số lượt gần như bằng nhau (drafter 35,28 và 35,11 trên 100 token; target bằng nhau). Chậm vì mỗi lượt drafter đắt hơn: 37,67 so với 36,86 ms. Dựng cây có nguồn vô ích lâu hơn (0,72 so với 0,33 ms mỗi lượt), và ít lượt không có cây hơn (4,9% so với 9,2%; lượt không cây rẻ hơn khoảng 6 ms). Phép rút theo số lượt không thấy phần này; rút theo thời gian c·V như A3 và A5 thì thấy một phần.
+
+**Bốn nguồn "vô ích" vẫn có ích khi chưa có gì:** A4 nhanh hơn A1 9%.
+
+**Ba nguồn thật ở gói C gần như vô hại** (chậm 0,3–0,6%), nên chúng không cho thấy khác biệt giữa bản cố định và MimirDraft.
+
+Tổng sổ: đăng ký 247 mục, đã chấm 214, 191 đứng.
