@@ -171,6 +171,21 @@ struct Select {
         auto out = grow_target(d, roots, decay, budget, target_room, eos, [&](const Seq& path, int depth) -> const Result& { m.pol->build(context(path, path.size()), m.src, depth, r); return r; });
         m.pol->width = width; return out;
     }
+    // what drafting and replaying change, set aside and put back: a test may write one draft several times from the same state
+    struct Learned { vector<double> w, G; unordered_map<int, pair<int, int>> table[4]; }; vector<Learned> kept;
+    void save() {
+        kept.assign(members.size(), {});
+        for (size_t k = 0; k < members.size(); k++) {
+            if (auto r = members[k].rec) { kept[k].w = r->w; kept[k].G = r->G; }
+            else if (auto b = dynamic_cast<Bucket*>(members[k].pol)) copy(b->table, b->table + 4, kept[k].table);
+        }
+    }
+    void restore() {
+        for (size_t k = 0; k < members.size(); k++) {
+            if (auto r = members[k].rec) { r->w = kept[k].w; r->G = kept[k].G; }
+            else if (auto b = dynamic_cast<Bucket*>(members[k].pol)) copy(kept[k].table, kept[k].table + 4, b->table);
+        }
+    }
     void observe(const Seq& d, int accepted, const Seq& emitted) {
         narrow.observe(full, d, accepted, emitted, eos); wide.observe(full, d, accepted, emitted, eos);
         full.insert(full.end(), emitted.begin(), emitted.end()); link();

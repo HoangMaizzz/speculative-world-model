@@ -1,9 +1,10 @@
-"""Score Kaggle sessions 14 and 15 (mimir_packs.py).  usage: mimir_score11.py RESULTS --out DIR
+"""Score Kaggle sessions 14 to 16 (mimir_packs.py).  usage: mimir_score11.py RESULTS --out DIR
 
 RESULTS: the zip or folder of a session; every package in it is scored by itself, and arms are compared only within a package.
 Speed ratio a / b = total ms per output token of b over that of a, everything included; 95% intervals: paired bootstrap over prompts,
 stratified by dataset, 10,000 draws. Files: scores.json, report.md, per_prompt.csv, per_round.jsonl (arms with selection: draft, policy drawn,
-p, V, and E = calls without a tree where the draw is on time).
+p, V, and E = calls without a tree where the draw is on time). Package D adds quality.csv and divergence.csv (mimir_quality.py): the
+programs that the models wrote run here, each in a process of its own.
 
 Checks before any speed is read: the draw follows its formula and what it adds up stays within the bound of the best policy; arms with one
 guide write the same drafts and need the same target calls; output equal to the target's up to near ties. Verdicts need every prompt."""
@@ -13,18 +14,25 @@ import csv
 import json
 from pathlib import Path
 import sys
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"src"))
 
-from mimir_packs import ARMS, PUBLIC, SAME, SUFFIX, known_targets
+import numpy as np
+
+import mimir_packs
+from mimir_packs import LIMITS, ORDERS, PUBLIC, REPEATED, SUFFIX, known_targets
 from mimir_score import TARGET, export, interval, largest_gap, load, table
 from mimir_score3 import Units, ci
 from mimir_score9 import same_drafts
 from mimir_selection import bound, losses, probabilities, widest
 from mimir_session import RECYCLING
 
-FULL = dict(A=300, L=200, B=300, C=300)
-TITLES = dict(A="Gói A: thêm bộ nhớ vào bộ giải mã đang thiếu nó", L="Kịch bản 10 trên T4: Llama, 200 câu toán", B="Gói B: giá của bảo đảm", C="Gói C: bộ nhớ có hại")
+ARMS = {k: v for k, v in mimir_packs.ARMS.items() if k != "R"} | dict.fromkeys(ORDERS, mimir_packs.ARMS["R"])
+SAME = {k: v for k, v in mimir_packs.SAME.items() if k != "R"} | dict.fromkeys(ORDERS, mimir_packs.SAME["R"])
+FULL = dict(A=300, L=200, B=300, C=300, M=300, D=300) | dict.fromkeys(ORDERS, REPEATED)
+TITLES = dict(A="Gói A: thêm bộ nhớ vào bộ giải mã đang thiếu nó", L="Kịch bản 10 trên T4: Llama, 200 câu toán", B="Gói B: giá của bảo đảm", C="Gói C: bộ nhớ có hại", M="Gói A2: kho tốt đến cùng nguồn xấu", D="Gói D: output tới 1.024 token",
+              **{o: f"M5 lặp lại, thứ tự câu {k + 1}" for k, o in enumerate(ORDERS)})
 REAL = ("output của model khác", "mã cũ", "định dạng khác")
 NAMES = dict(
     A={"A1": "Drafter không bộ nhớ", "A2": "+ bộ nhớ hữu ích, tinh chỉnh tay chạy một mình", "A3": "+ bộ nhớ hữu ích, **MimirDraft**",
@@ -36,13 +44,20 @@ NAMES = dict(
        "B5": "Hằng số, hedge đọc từ chuỗi", "B6": "κ theo văn bản, hedge đọc từ chuỗi", "B7": "Như B6, thêm bộ nhớ ở target", "B8": "Learned weights + 4 nguồn vô ích, luật như B1",
        "B9": "Learned weights + điểm cố định, luật như B5", "B10": "**MimirDraft**, luật như B6", "B11": "**MimirDraft**, luật như B7"},
     C={"C0": "Tinh chỉnh tay, kho thường", "C1": "Tinh chỉnh tay + 4 nguồn vô ích", "C2": "**MimirDraft**, tham chiếu là C1",
-       **{f"C{3+k}": f"Tinh chỉnh tay + {x}" for k, x in enumerate(REAL)}, **{f"C{6+k}": f"**MimirDraft** + {x}" for k, x in enumerate(REAL)}})
+       **{f"C{3+k}": f"Tinh chỉnh tay + {x}" for k, x in enumerate(REAL)}, **{f"C{6+k}": f"**MimirDraft** + {x}" for k, x in enumerate(REAL)}},
+    M={"M1": "Tinh chỉnh tay, bỏ kho", "M2": "+ kho và 4 nguồn nhiễu, tinh chỉnh tay dùng hết", "M3": "+ kho và 4 nguồn nhiễu, bật/tắt", "M4": "+ kho và 4 nguồn nhiễu, learned weights + điểm cố định",
+       "M5": "+ kho và 4 nguồn nhiễu, **MimirDraft**", "M6": "+ kho và 4 nguồn thật không liên quan, bật/tắt", "M7": "+ kho và 4 nguồn thật không liên quan, **MimirDraft**", "M8": "không nguồn mới, **MimirDraft**"},
+    D={TARGET: "Target một mình", "select": "**MimirDraft** (cấu hình phiên 12)"},
+    **dict.fromkeys(ORDERS, {f"S{k}": f"M5, seed {k}" for k in (1, 2, 3)}))
 PAIRS = dict(
     A=(("A2", "A1"), ("A3", "A1"), ("A4", "A1"), ("A5", "A1"), ("A7", "A6"), ("A8", "A6"), ("A9", "A6"), ("A10", "A6"), ("A2", "A3"), ("A5", "A4"), ("A10", "A9"), ("A7", "A2")),
     L=(("select", TARGET), ("select", SUFFIX), ("select", RECYCLING), ("select", "nomem"), ("select", "tuned_cost"), ("select", "select_bare"), ("select_bare", SUFFIX), ("select_bare", RECYCLING),
        ("select_noisy", "tuned_noisy"), ("select_noisy", "select"), ("nomem", TARGET)),
     B=(("B2", "B1"), ("B3", "B1"), ("B4", "B1"), ("B5", "B1"), ("B6", "B5"), ("B7", "B5"), ("B7", "B6"), ("B7", "B2"), ("B8", "B1"), ("B9", "B5"), ("B10", "B6"), ("B11", "B7"), ("B11", "B10"), ("B11", "B5"), ("B11", "B1")),
-    C=(("C1", "C0"), ("C2", "C1"), ("C2", "C0"), *((f"C{3+k}", "C0") for k in range(3)), *((f"C{6+k}", f"C{3+k}") for k in range(3)), *((f"C{6+k}", "C0") for k in range(3))))
+    C=(("C1", "C0"), ("C2", "C1"), ("C2", "C0"), *((f"C{3+k}", "C0") for k in range(3)), *((f"C{6+k}", f"C{3+k}") for k in range(3)), *((f"C{6+k}", "C0") for k in range(3))),
+    M=(*((f"M{k}", "M1") for k in range(2, 9)), ("M5", "M2"), ("M5", "M3"), ("M5", "M4"), ("M7", "M6"), ("M7", "M5")),
+    D=(("select", TARGET),),
+    **dict.fromkeys(ORDERS, (("S2", "S1"), ("S3", "S1"))))
 
 
 def key(a, b):
@@ -67,6 +82,20 @@ def draw(rows, arm, cfg):
                 replay_ms=round(ms[0] / n, 3), wait_ms=round(ms[1] / n, 4), longest_wait_ms=round(ms[2], 2))
 
 
+def spread(values):
+    return [round(float(v), 3) for v in np.percentile(values, [50, 95])] if len(values) else None
+
+
+def latency(rows):
+    """median and 95th percentile: ms per token over prompts; ms of replay and of waiting for it over rounds"""
+    out = {}
+    for a in rows[0]["runs"]:
+        rounds = [x for r in rows for x in r["runs"][a].get("rounds", ()) if "replay_ms" in x]
+        out[a] = dict(ms_per_token=spread([r["runs"][a]["counts"]["wall_ms"] / len(r["runs"][a]["tokens"]) for r in rows]),
+                      replay_ms=spread([x["replay_ms"] for x in rounds]), wait_ms=spread([x["wait_ms"] for x in rounds]))
+    return out
+
+
 def summary(name, rows, gold):
     units = Units(rows, name)
     parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
@@ -81,7 +110,7 @@ def summary(name, rows, gold):
         for a in others:
             r1, t1 = per_token(a, "rounds")
             calls[key(a, guide)] = interval(lambda v, r1=r1, t1=t1, r0=r0, t0=t0: 100 * ((v @ r1) / (v @ t1) / ((v @ r0) / (v @ t0)) - 1), units.w)
-    return dict(prompts=len(rows), table=table(rows, gold), ratios={g: {k: v[0] for k, v in x.items()} for g, x in pairs.items()}, calls_saved_pct={k: v[1] for k, v in pairs["all"].items() if v[1]},
+    return dict(prompts=len(rows), table=table(rows, gold), latency=latency(rows), tokens=sum(len(t) for i, t in gold.items() if i in {r["id"] for r in rows}), ratios={g: {k: v[0] for k, v in x.items()} for g, x in pairs.items()}, calls_saved_pct={k: v[1] for k, v in pairs["all"].items() if v[1]},
                 tokens_per_draft={a: round(sum(len(x["draft"]) for r in rows for x in r["runs"][a]["rounds"]) / sum(len(r["runs"][a]["rounds"]) for r in rows), 3) for a in ours},
                 target_build_ms={a: round(sum(r["runs"][a]["counts"].get("target_build_ms", 0.) for r in rows) / sum(r["runs"][a]["counts"]["rounds"] for r in rows), 3) for a in ours if ARMS[name][a].target_nodes},
                 same_drafts={key(a, g[0]): same_drafts(rows, g[0], a) for g in SAME[name] for a in g[1:]}, target_calls_pct=calls,
@@ -112,6 +141,15 @@ def verdicts(name, x):
         return {"P216": inside("B5", "B1", .955, .985), "P217": inside("B3", "B1", .965, 1.) and inside("B4", "B1", .965, 1.005), "P218": inside("B6", "B5", .99, 1.01), "P219": inside("B7", "B6", 1.005, 1.04),
                 "P220": inside("B2", "B1", 1., 1.035), "P221": min(r[key("B10", "B6")][0], r[key("B11", "B7")][0]) >= .985 and max(r[key("B10", "B6")][0], r[key("B11", "B7")][0]) <= 1.01 and min(v["share"] for v in same.values()) >= .97,
                 "P222": inside("B8", "B1", .95, 1.005), "P223": inside("B9", "B5", 1., 1.02), "P224": fine and drawn}
+    if name == "M":
+        return {"P231": inside("M2", "M1", .95, 1.06), "P232": inside("M3", "M1", .98, 1.04), "P233": inside("M4", "M1", 1.07, 1.18), "P234": inside("M5", "M1", 1.07, 1.16) and lower("M5", "M1") > 1,
+                "P235": lower("M5", "M2") > 1 and lower("M5", "M3") > 1, "P236": inside("M5", "M4", .97, 1.02), "P237": inside("M6", "M1", 1.05, 1.15) and inside("M7", "M1", 1.06, 1.17),
+                "P238": inside("M7", "M6", .995, 1.04), "P239": inside("M8", "M1", .985, 1.01),
+                "P240": drawn and all(abs(v[0]) <= .5 for v in x["target_calls_pct"].values()) and min(v["share"] for v in same.values()) >= .97, "P241": fine}
+    if name == "D":
+        return {"P244": inside("select", TARGET, 3., 3.9), "P245": fine and drawn}
+    if name in ORDERS:
+        return {}
     return {"P225": inside("C1", "C0", .87, .93), "P226": inside("C2", "C1", 1.04, 1.12), "P227": all(r[key(f"C{k}", "C0")][0] >= .985 for k in (6, 7, 8)),
             "P228": all(.97 <= r[key(f"C{k}", "C0")][0] <= 1. for k in (3, 4, 5)), "P229": drawn and min(v["share"] for v in same.values()) >= .97, "P230": fine}
 
@@ -126,9 +164,70 @@ def score(name, rows, gold):
     return out
 
 
+def quality(rows, source, gold, out):
+    """package D: quality.csv and divergence.csv, and what they add up to"""
+    from mimir_quality import gold as answers, grade
+    files = load_files(source, ("texts_D.json", "divergence_D.json"))
+    if "texts_D.json" not in files or len(rows) != FULL["D"]:
+        return {}
+    texts, truth, eos, right, lines = files["texts_D.json"], answers(), mimir_packs.workload("D")[5], {}, []
+    for r in rows:
+        for a in ARMS["D"] | {TARGET: None}:
+            tokens = r["runs"][a]["tokens"]
+            found, ok = grade(r["dataset"], texts[r["id"]][a], truth[r["id"]])
+            cut = len(tokens) >= LIMITS["D"] and tokens[-1] not in eos
+            right[r["id"], a] = ok
+            lines.append(dict(id=r["id"], dataset=r["dataset"], config=a, output=texts[r["id"]][a], extracted=found or "", correct=int(ok), truncated=int(cut), tokens=len(tokens)))
+    with (out/"quality.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, [*lines[0]])
+        w.writeheader()
+        w.writerows(lines)
+    table = {}
+    for d in (*dict.fromkeys(r["dataset"] for r in rows), "all"):
+        ids = [r["id"] for r in rows if d in (r["dataset"], "all")]
+        mine = {a: [x for x in lines if x["config"] == a and x["id"] in set(ids)] for a in (TARGET, "select")}
+        table[d] = dict(prompts=len(ids), correct={a: sum(x["correct"] for x in v) for a, v in mine.items()}, truncated={a: sum(x["truncated"] for x in v) for a, v in mine.items()},
+                        only_target=[i for i in ids if right[i, TARGET] and not right[i, "select"]], only_select=[i for i in ids if right[i, "select"] and not right[i, TARGET]],
+                        tokens_per_output={a: round(sum(x["tokens"] for x in v) / len(v), 1) for a, v in mine.items()})
+    result = dict(quality=table)
+    places = files.get("divergence_D.json")
+    if places is not None:
+        fields = ["id", "arm", "position", "reference_token", "other_token", "reference_fp16", "other_fp16", "reference_fp32", "other_fp32", "fp16_choice", "fp32_choice"]
+        with (out/"divergence.csv").open("w", newline="") as f:
+            w = csv.DictWriter(f, fields)
+            w.writeheader()
+            w.writerows(places)
+        side = [("target" if x["fp32_choice"] == x["reference_token"] else "MimirDraft" if x["fp32_choice"] == x["other_token"] else "neither") for x in places]
+        gaps = [[abs(x["reference_fp16"] - x["other_fp16"]), abs(x["reference_fp32"] - x["other_fp32"])] for x in places]
+        result["divergence"] = dict(places=len(places), fp32_sides_with={k: side.count(k) for k in ("target", "MimirDraft", "neither")},
+                                    gap_fp16=spread([g[0] for g in gaps]), gap_fp32=spread([g[1] for g in gaps]))
+    return result
+
+
+def replays(source):
+    """how far the replayed calls V are from the calls of a real draft by the same policy from the same state"""
+    x = load_files(source, ("probes_R.json",)).get("probes_R.json")
+    if not x or not x["rounds"]:
+        return {}
+    rows, names, out = x["rounds"], x["policies"], {}
+    for k, n in enumerate(names):
+        gap = [r["calls"][k] - r["V"][k] for r in rows]
+        real = sum(r["calls"][k] for r in rows)
+        out[n if n not in out else n + " (2)"] = dict(calls=real, V=sum(r["V"][k] for r in rows), differ=sum(g != 0 for g in gap), largest=max(map(abs, gap)), sum_of_gaps_pct=round(100 * sum(map(abs, gap)) / real, 3), same_draft=sum(r["same_draft"][k] for r in rows))
+    return dict(rounds=len(rows), policies=out, drawn_policy_equal=all(r["calls"][r["policy"]] == r["V"][r["policy"]] for r in rows if r["same_draft"][r["policy"]]))
+
+
+def load_files(source, names):
+    source = Path(source)
+    if source.is_dir():
+        return {n: json.loads((source/n).read_bytes()) for n in names if (source/n).is_file()}
+    with ZipFile(source) as z:
+        return {n: json.loads(z.read(n)) for n in names if n in z.namelist()}
+
+
 def label(name, arm):
     text = NAMES[name].get(arm, arm)
-    return f"{arm}. {text}" if arm[0] in "ABC" and arm[1:].isdigit() else text
+    return f"{arm}. {text}" if arm[0] in "ABCMS" and arm[1:].isdigit() else text
 
 
 def markdown(name, s, manifest):
@@ -145,6 +244,8 @@ def markdown(name, s, manifest):
         if v:
             q = v["drafter_calls_per_100"] > 0
             lines.append(f"| {label(name, a)} | " + " | ".join(map(str, [v["tokens_per_second"], v["drafter_calls_per_100"] if q else "–", v["target_calls_per_100"], x["tokens_per_draft"].get(a, "–"), v["drafter_time_share"] if q else "–", v["same_output_as_target"]])) + " |")
+    lines += ["", "Trung vị và phân vị 95%:", "", "| Cấu hình | ms mỗi token, theo câu | phát lại, ms/vòng | target chờ, ms/vòng |", "|---|---|---|---|"]
+    lines += [f"| {label(name, a)} | " + " | ".join("–" if v is None else f"{v[0]}; {v[1]}" for v in x["latency"][a].values()) + " |" for a in NAMES[name] if a in x["latency"]]
     groups = list(x["ratios"])
     lines += ["", "Tỉ số tốc độ, CI 95%:", "", "| A nhanh hơn B | " + " | ".join(groups) + " |", "|---" * (len(groups) + 1) + "|"]
     lines += [f"| {a} / {b} | " + " | ".join(ci(x["ratios"][g][key(a, b)]) for g in groups) + " |" for a, b in PAIRS[name]]
@@ -159,6 +260,12 @@ def markdown(name, s, manifest):
     if x["target_build_ms"]:
         lines += ["", f"Dựng cây ở target, ms mỗi vòng (đã tính vào thời gian): {x['target_build_ms']}."]
     lines += ["", f"Lệch output so với target: {x['output_differences']['differences']} chỗ, chênh logit lớn nhất {x['output_differences']['largest']}. Lệch bản nháp: chênh logit lớn nhất {x['draft_differences']['largest']}.", ""]
+    if s.get("quality"):
+        lines += ["| Bộ | số câu | target đúng | MimirDraft đúng | chỉ target đúng | chỉ MimirDraft đúng | bị cắt (target, MimirDraft) | token mỗi output |", "|---|---|---|---|---|---|---|---|"]
+        lines += [f"| {d} | {v['prompts']} | {v['correct'][TARGET]} | {v['correct']['select']} | {len(v['only_target'])} | {len(v['only_select'])} | {v['truncated'][TARGET]}, {v['truncated']['select']} | {v['tokens_per_output'][TARGET]} |" for d, v in s["quality"].items()] + [""]
+    if s.get("divergence"):
+        v = s["divergence"]
+        lines += [f"FP32 ở {v['places']} chỗ output lệch target: chọn token của target {v['fp32_sides_with']['target']} lần, của MimirDraft {v['fp32_sides_with']['MimirDraft']} lần, token khác {v['fp32_sides_with']['neither']} lần. Chênh logit (trung vị; phân vị 95%): FP16 {v['gap_fp16']}, FP32 {v['gap_fp32']}.", ""]
     if s["verdicts"]:
         lines += ["| Dự đoán | Kết quả |", "|---|---|"] + [f"| {k} | {'đứng' if v else 'hỏng'} |" for k, v in s["verdicts"].items()]
     return "\n".join(lines) + "\n"
@@ -192,12 +299,32 @@ def main():
     scores, report, gold = {}, [], {}
     for name, rows in phases.items():
         own = {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in rows if TARGET in r["runs"]} or known_targets()
-        gold |= own
+        if TARGET not in rows[0]["runs"]:       # package D has longer outputs of the same prompts
+            gold |= own
         scores[name] = score(name, rows, own)
-        report.append(markdown(name, scores[name], manifest["packs"].get(name, {})))
+        if name == "D":
+            more = quality(rows, args.results, own, args.out)
+            scores[name] |= more
+            if more:
+                whole = more["quality"]["all"]
+                scores[name]["verdicts"] |= {"P242": 330 <= whole["tokens_per_output"][TARGET] <= 600 and whole["truncated"][TARGET] <= 30, "P243": abs(whole["correct"][TARGET] - whole["correct"]["select"]) <= 6}
+                if more.get("divergence", {}).get("places"):
+                    v = more["divergence"]
+                    scores[name]["verdicts"]["P246"] = v["fp32_sides_with"]["neither"] <= .05 * v["places"] and .3 <= v["fp32_sides_with"]["target"] / v["places"] <= .7
+        report.append(markdown(name, scores[name], manifest["packs"].get("R" if name in ORDERS else name, {})))
+    if found := replays(args.results):
+        scores["replay"] = found | dict(verdicts={"P247": sum(v["differ"] for v in found["policies"].values()) <= .03 * found["rounds"] * len(found["policies"]) and found["drawn_policy_equal"]})
+        report.append("\n".join(["# Sai số của phát lại", "", f"{found['rounds']} vòng rút ngẫu nhiên; mỗi chính sách nháp thật từ cùng một trạng thái.", "", "| Chính sách | lượt thật | lượt phát lại | số vòng lệch | lệch lớn nhất | tổng độ lệch (%) | bản nháp giống hệt |", "|---|---|---|---|---|---|---|",
+                                *(f"| {n} | {v['calls']} | {v['V']} | {v['differ']} | {v['largest']} | {v['sum_of_gaps_pct']} | {v['same_draft']} |" for n, v in found["policies"].items()), "", f"P247: {'đứng' if scores['replay']['verdicts']['P247'] else 'hỏng'}", ""]))
+    if all(len(phases.get(o, ())) == REPEATED for o in ORDERS):
+        runs = {f"{o} {a}": scores[o]["result"]["table"][a] for o in ORDERS for a in ARMS[o]}
+        calls, speed = [v["drafter_calls_per_100"] for v in runs.values()], [v["tokens_per_second"] for v in runs.values()]
+        scores["repeats"] = dict(drafter_calls_per_100=calls, tokens_per_second=speed, calls_range_pct=round(100 * (max(calls) / min(calls) - 1), 2), speed_range_pct=round(100 * (max(speed) / min(speed) - 1), 2))
+        scores["repeats"]["verdicts"] = {"P248": bool(scores["repeats"]["calls_range_pct"] <= 2.5)}
+        report.append(f"# M5 lặp lại: 3 thứ tự câu × 3 seed\n\nLượt drafter /100: {calls}, chênh {scores['repeats']['calls_range_pct']}%. Token/giây: {speed}, chênh {scores['repeats']['speed_range_pct']}%. P248: {'đứng' if scores['repeats']['verdicts']['P248'] else 'hỏng'}\n")
     (args.out/"scores.json").write_text(json.dumps(scores, indent=1, ensure_ascii=False) + "\n")
     (args.out/"report.md").write_text("\n".join(report))
-    export(phases, args.out, gold)
+    export(phases, args.out, gold or {"": []})
     write_rounds(phases, args.out)
     print("\n".join(report))
 

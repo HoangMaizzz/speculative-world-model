@@ -70,6 +70,8 @@ double ms_replay(void* h, const int* d, int n, int horizon, int* calls, int* emp
     return ms_since(t);
 }
 void ms_observe(void* h, const int* d, int nd, int accepted, const int* em, int ne) { ((Select*)h)->observe(seq(d, nd), accepted, seq(em, ne)); }
+void ms_save(void* h) { ((Select*)h)->save(); }
+void ms_restore(void* h) { ((Select*)h)->restore(); }
 // the learned weights of all policies, back to back
 int ms_weights(void* h, double* out) {
     int n = 0; for (auto& m : ((Select*)h)->members) if (m.rec) { if (out) copy(m.rec->w.begin(), m.rec->w.end(), out + n); n += m.rec->P; }

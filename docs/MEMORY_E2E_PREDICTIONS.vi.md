@@ -2026,3 +2026,48 @@ Theo kịch bản bản 7 (29/12/2026). Chương trình `scripts/mimir_packs.py`
 **Bộ nhớ máy chủ, đo trước trên CPU:** một bộ MimirDraft với kho giữ 0,57 GiB; thêm 4 nguồn vô ích là 3,1 GiB (kịch bản ước 0,7 và 3,1). Phiên 14 đo lại trên Kaggle và ghi vào `memory.json`.
 
 Tổng sổ: đăng ký 229 mục (P1–P230, không có P72).
+
+## Phiên Kaggle 16: gói A2, gói D và phần "nếu còn giờ" (P231–P248, ghi 30/12/2026 trước khi chạy)
+
+Theo kịch bản bản 9 (30/12/2026). Cùng chương trình `scripts/mimir_packs.py` và bộ chấm `scripts/mimir_score11.py` với phiên 14 và 15. Qwen 1.5B → 7B, T4 ×2, 300 câu holdout, thứ tự chạy M → D → R để nếu hết giờ thì chỉ mất phần không bắt buộc.
+
+- **Gói M** (A2 của kịch bản, M1–M8): kho tốt đến cùng nguồn xấu.
+- **Gói D**: target và MimirDraft của phiên 12, tối đa 1.024 token; chấm đúng/sai; tính lại logit bằng FP32 ở chỗ output lệch.
+- **Gói R** (100 câu holdout đầu): 200 vòng của M5, mỗi chính sách nháp thật từ cùng một trạng thái; rồi M5 với 3 thứ tự câu × 3 seed của phép rút.
+
+**Lựa chọn khi cài đặt:**
+
+- *4 nguồn nhiễu* sinh lại bằng noise = 4, seed = 1 trên kho 6.032 văn bản, như phiên 12. *4 nguồn thật không liên quan* lấy từ `mimirdraft-noise-sources.zip`, đúng thứ tự: câu trả lời hội thoại, bản tóm tắt, bài báo, câu hỏi hội thoại (`configs/mimir_unrelated.json.gz`; 160, 80, 80, 160 văn bản). Ba nguồn đầu trùng nguyên văn với dữ liệu Spec-Bench trong repo.
+- *Hằng số:* M1 đo riêng và dùng chung cho M3, M5–M8; M2 và M4 đo riêng trên chính nó.
+- *M8 có sáu chính sách như kịch bản ghi, nhưng chỉ năm bản khác nhau:* khi không có nguồn mới, bản tinh chỉnh tay trong năm chính sách trùng với M1.
+- *Chấm câu trả lời* (`scripts/mimir_quality.py`): toán lấy `\boxed{}` cuối; không có thì lấy công thức cuối (MATH-500) hoặc số trong câu cuối, ưu tiên số không có trong đề. Code lấy khối mã đầu tiên có hàm cần viết, chỉ giữ import, định nghĩa và phép gán, rồi chạy test gốc. Đáp án lấy từ kho gốc của từng bộ và khớp với đề của cả 300 câu. Trên output 256 token đã có, bộ chấm cho target đúng 115/300, bằng số trong kịch bản.
+- *FP32:* nạp từng lớp từ checkpoint, nên chạy được trên T4. Logit FP16 tính lại trên cùng đoạn đầu.
+
+**Phát lại trước trên bản nháp phiên 13** (tham chiếu ở đó có kho, nên không phải bản nháp của M1), lượt drafter so với bản tinh chỉnh không kho: dùng hết nguồn nhiễu −3,8%; bật/tắt −3,7%; learned weights + điểm cố định −20,8%; MimirDraft −20,6%; với nguồn thật không liên quan, bật/tắt −18,6% và MimirDraft −21,8%; không nguồn mới −0,6%.
+
+| # | Dự đoán | Hỏng khi |
+|---|---|---|
+| P231 | M2 so với M1: 0,95–1,06 | Ngoài khoảng |
+| P232 | M3 so với M1: 0,98–1,04 | Ngoài khoảng |
+| P233 | M4 so với M1: 1,07–1,18 | Ngoài khoảng |
+| P234 | M5 so với M1: 1,07–1,16, cận dưới > 1 | Ngoài khoảng |
+| P235 | M5 nhanh hơn M2 và M3: hai cận dưới > 1 | Một cận ≤ 1 |
+| P236 | M5 so với M4: 0,97–1,02. Đây là điều kiện khó nhất của kịch bản (≥ 0,99) | Ngoài khoảng |
+| P237 | M6 so với M1: 1,05–1,15; M7 so với M1: 1,06–1,17 | Một tỉ số ngoài khoảng |
+| P238 | M7 so với M6: 0,995–1,04 | Ngoài khoảng |
+| P239 | M8 so với M1: 0,985–1,01 | Ngoài khoảng |
+| P240 | Năm bản selection: phép rút đúng công thức và nằm trong cận; lượt target mỗi token lệch M1 ≤ 0,5%; ≥ 97% số vòng có bản nháp giống hệt M1 | Một điều sai |
+| P241 | Gói M lossless tới hòa điểm (chênh logit ≤ 0,125) | Một chỗ vượt |
+| P242 | Gói D: target sinh trung bình 330–600 token mỗi câu và bị cắt ≤ 30/300 câu | Ngoài khoảng |
+| P243 | Số câu đúng của target và MimirDraft chênh nhau ≤ 6 | Chênh hơn |
+| P244 | MimirDraft nhanh hơn target 3,0–3,9 lần ở độ dài này (256 token: 3,12) | Ngoài khoảng |
+| P245 | Gói D lossless tới hòa điểm, phép rút đúng công thức và nằm trong cận | Vi phạm |
+| P246 | Ở chỗ lệch, FP32 chọn một trong hai token đang tranh nhau ≥ 95% số lần, và chọn token của target 30–70% số lần | Một điều sai |
+| P247 | Số lượt phát lại bằng số lượt nháp thật ở ≥ 97% số cặp (vòng, chính sách) | Dưới 97% |
+| P248 | Chín lần chạy M5: lượt drafter trên 100 token chênh nhau ≤ 2,5% | Chênh hơn |
+
+**Ngưỡng của kịch bản, đọc riêng với dự đoán:** cận dưới của M5/M2 và M5/M3 > 1, và M5 không chậm hơn M4 quá 1%. Báo đủ tám cấu hình dù kết quả thế nào. Gói D và R không có ngưỡng.
+
+**Đo trước trên CPU, một luồng:** lập chỉ mục kho mất khoảng 2,7 giây, 4 nguồn vô ích 24,5 giây, 4 nguồn thật 0,13 giây. Bộ nhớ một bộ MimirDraft: 0,57 GiB (kho), 3,1 GiB (thêm 4 nguồn vô ích), 0,76 GiB (thêm 4 nguồn thật).
+
+Tổng sổ: đăng ký 247 mục (P1–P248, không có P72).

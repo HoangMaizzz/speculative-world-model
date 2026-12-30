@@ -119,7 +119,7 @@ class Selection:
 
     def __init__(self, cfg, eos, vocab, documents, seed=1, extras=()):
         """`extras`: more sources, one list of texts each, read by the policies whose name holds the digit of its place"""
-        self.lib, self.cfg, self.seed = library(), cfg, seed
+        self.lib, self.cfg, self.seed = library(), cfg, getattr(cfg, "draw_seed", 0) or seed      # `seed` alone also fixes the useless sources
         self.names = getattr(cfg, "policies", ()) or (KINDS if not cfg.noise else tuple(k + "+" for k in KINDS) + KINDS)
         self.K, self.guide = len(self.names), self.names.index(getattr(cfg, "guide", "") or "tuned")
         self.call_ms = getattr(cfg, "call_ms", ())
@@ -215,6 +215,17 @@ class Selection:
     def finish(self, output):
         if self.store:
             self.lib.ms_add(self.h, ints(output), len(output))
+
+    def draft_with(self, k, horizon, handoff):
+        """get ready for a draft by policy k that is written only to count its calls; `undo` follows"""
+        self.lib.ms_save(self.h)
+        self.k, self.guide_calls, self.kept = k, 0, len(self.log)
+        self.lib.ms_begin(self.h, k, horizon)
+        handoff.engine = self
+
+    def undo(self):
+        self.lib.ms_restore(self.h)
+        del self.log[self.kept:]
 
     # ---- logs and resume
     def weights(self):
