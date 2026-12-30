@@ -2122,3 +2122,40 @@ Dữ liệu và bảng đầy đủ: `experiments/mimir_session14/`, `experiment
 **Ba nguồn thật ở gói C gần như vô hại** (chậm 0,3–0,6%), nên chúng không cho thấy khác biệt giữa bản cố định và MimirDraft.
 
 Tổng sổ: đăng ký 247 mục, đã chấm 214, 191 đứng.
+
+## Kết quả phiên 16 (Qwen, T4 ×2, commit `0cd37f2`, chấm 30/12/2026)
+
+Dữ liệu và bảng đầy đủ: `experiments/mimir_session16/` (có `quality.csv` và `divergence.csv`). Chạy đủ cả ba gói trong một lần; chấm lại từ dữ liệu thô cho cùng kết quả với Kaggle. **16/18 đứng; hỏng P236 và P240.**
+
+| # | Kết quả | Số đo |
+|---|---|---|
+| P231 | đứng | M2 so với M1: 1,015 [1,008; 1,022] |
+| P232 | đứng | M3 so với M1: 0,980 [0,974; 0,987], sát mép dưới 0,98 |
+| P233 | đứng | M4 so với M1: 1,110 [1,101; 1,119] |
+| P234 | đứng | M5 so với M1: 1,072 [1,065; 1,080] |
+| P235 | đứng | M5 so với M2: 1,056 [1,049; 1,064]; so với M3: 1,094 [1,087; 1,100] |
+| P236 | **hỏng** | M5 so với M4: 0,966 [0,961; 0,971], dự đoán 0,97–1,02. **Cũng là ngưỡng của kịch bản (không chậm quá 1%): không đạt** |
+| P237 | đứng | M6 so với M1: 1,071 [1,063; 1,079]; M7 so với M1: 1,084 [1,076; 1,092] |
+| P238 | đứng | M7 so với M6: 1,012 [1,009; 1,016] |
+| P239 | đứng | M8 so với M1: 0,996 [0,994; 0,998] |
+| P240 | **hỏng** | Lượt target lệch M1 ≤ 0,19%, phép rút đúng và trong cận (đứng), nhưng bản nháp giống hệt chỉ 95,2–97,5% (dự đoán ≥ 97%); mọi chỗ lệch là hòa điểm, chênh logit ≤ 0,031 |
+| P241 | đứng | 171 chỗ lệch output, chênh logit lớn nhất 0,031 |
+| P242 | đứng | Target sinh trung bình 393 token, bị cắt 7/300 câu |
+| P243 | đứng | Đúng 223/300 (target) và 224/300 (MimirDraft); khác nhau ở 3 câu |
+| P244 | đứng | Nhanh hơn target 3,183 lần [3,132; 3,235] |
+| P245 | đứng | 34 chỗ lệch output, chênh logit lớn nhất 0,047 |
+| P246 | đứng | FP32 chọn token của target 19 lần, của MimirDraft 15 lần, không lần nào chọn token khác |
+| P247 | đứng | 9/1.200 cặp (vòng, chính sách) lệch, mỗi lần lệch một lượt |
+| P248 | đứng | Lượt drafter trên 100 token chênh 0,8% giữa chín lần chạy; tốc độ chênh 1,1% |
+
+**Vì sao M5 thua M4 (phân tích thêm, không đăng ký trước).** Hai bên dùng gần như cùng một chính sách (M5 rút `mimirx` ở 92% số vòng), và số lượt target gần bằng nhau. Khác ở chỗ dừng: M4 dừng khi lượt của chính nó kết thúc, còn M5 phải dừng ở chỗ lượt của M1 kết thúc, nên lượt drafter cuối thường bị bỏ dở. Mỗi lượt drafter của M5 được 3,62 token, của M4 được 3,86. Phát lại không thấy phần này vì nó chấm cả hai trên cùng một bản nháp. Đây cũng là lý do A2 nhanh hơn A3 và A7 nhanh hơn A8.
+
+**Bật/tắt chậm hơn M1 2%** dù số lượt drafter bằng nhau: công tắc chọn bản có nguồn nhiễu, bản này dựng cây lâu hơn (0,79 so với 0,32 ms mỗi lượt) và ít lượt không cây hơn (3,1% so với 9,3%). Cùng nguyên nhân với A10 ở phiên 14.
+
+**Follow-the-Leader** (tính từ `V`, không chạy GPU): 25.888, 21.705, 22.249, 21.444 và 25.931 lượt cho M3, M5, M6, M7, M8; phép rút: 25.870, 21.734, 22.250, 21.473 và 25.940. Hai cách ngang nhau trên dữ liệu này; chỉ phép rút có cận trong định lý.
+
+**Chất lượng output:** GSM8K 68/75 cả hai; MATH-500 51 và 52/75; HumanEval 44/50 cả hai; MBPP 60/100 cả hai. Bảy câu bị cắt ở 1.024 token đều thuộc MATH-500.
+
+**Lập chỉ mục trên Kaggle, một luồng CPU:** kho 3,4 giây; 4 nguồn vô ích 20,5 giây; 4 nguồn thật không liên quan 0,17 giây.
+
+Tổng sổ: đăng ký 247 mục, đã chấm 232, 207 đứng.

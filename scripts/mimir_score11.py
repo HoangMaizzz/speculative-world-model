@@ -318,7 +318,7 @@ def main():
                                 *(f"| {n} | {v['calls']} | {v['V']} | {v['differ']} | {v['largest']} | {v['sum_of_gaps_pct']} | {v['same_draft']} |" for n, v in found["policies"].items()), "", f"P247: {'đứng' if scores['replay']['verdicts']['P247'] else 'hỏng'}", ""]))
     if all(len(phases.get(o, ())) == REPEATED for o in ORDERS):
         runs = {f"{o} {a}": scores[o]["result"]["table"][a] for o in ORDERS for a in ARMS[o]}
-        calls, speed = [v["drafter_calls_per_100"] for v in runs.values()], [v["tokens_per_second"] for v in runs.values()]
+        calls, speed = [float(v["drafter_calls_per_100"]) for v in runs.values()], [float(v["tokens_per_second"]) for v in runs.values()]
         scores["repeats"] = dict(drafter_calls_per_100=calls, tokens_per_second=speed, calls_range_pct=round(100 * (max(calls) / min(calls) - 1), 2), speed_range_pct=round(100 * (max(speed) / min(speed) - 1), 2))
         scores["repeats"]["verdicts"] = {"P248": bool(scores["repeats"]["calls_range_pct"] <= 2.5)}
         report.append(f"# M5 lặp lại: 3 thứ tự câu × 3 seed\n\nLượt drafter /100: {calls}, chênh {scores['repeats']['calls_range_pct']}%. Token/giây: {speed}, chênh {scores['repeats']['speed_range_pct']}%. P248: {'đứng' if scores['repeats']['verdicts']['P248'] else 'hỏng'}\n")

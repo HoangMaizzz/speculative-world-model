@@ -1,0 +1,2189 @@
+{
+ "M": {
+  "result": {
+   "prompts": 300,
+   "table": {
+    "M1": {
+     "ms_per_token": 22.56,
+     "tokens_per_second": 44.33,
+     "drafter_calls_per_100": 35.21,
+     "target_calls_per_100": 11.47,
+     "drafter_time_share": 0.561,
+     "ms_per_drafter_call": 35.96,
+     "build_ms_per_call": 0.324,
+     "learn_ms_per_call": 0.015,
+     "tokens_per_round": 8.716,
+     "same_output_as_target": 278
+    },
+    "M2": {
+     "ms_per_token": 22.23,
+     "tokens_per_second": 44.98,
+     "drafter_calls_per_100": 32.83,
+     "target_calls_per_100": 11.78,
+     "drafter_time_share": 0.548,
+     "ms_per_drafter_call": 37.08,
+     "build_ms_per_call": 0.849,
+     "learn_ms_per_call": 0.015,
+     "tokens_per_round": 8.487,
+     "same_output_as_target": 278
+    },
+    "M3": {
+     "ms_per_token": 23.012,
+     "tokens_per_second": 43.46,
+     "drafter_calls_per_100": 35.15,
+     "target_calls_per_100": 11.45,
+     "drafter_time_share": 0.567,
+     "ms_per_drafter_call": 37.12,
+     "build_ms_per_call": 0.794,
+     "learn_ms_per_call": 0.015,
+     "tokens_per_round": 8.733,
+     "same_output_as_target": 276
+    },
+    "M4": {
+     "ms_per_token": 20.327,
+     "tokens_per_second": 49.2,
+     "drafter_calls_per_100": 27.93,
+     "target_calls_per_100": 11.34,
+     "drafter_time_share": 0.519,
+     "ms_per_drafter_call": 37.79,
+     "build_ms_per_call": 1.37,
+     "learn_ms_per_call": 0.111,
+     "tokens_per_round": 8.815,
+     "same_output_as_target": 277
+    },
+    "M5": {
+     "ms_per_token": 21.041,
+     "tokens_per_second": 47.53,
+     "drafter_calls_per_100": 29.53,
+     "target_calls_per_100": 11.48,
+     "drafter_time_share": 0.53,
+     "ms_per_drafter_call": 37.76,
+     "build_ms_per_call": 1.298,
+     "learn_ms_per_call": 0.099,
+     "tokens_per_round": 8.714,
+     "same_output_as_target": 279
+    },
+    "M6": {
+     "ms_per_token": 21.066,
+     "tokens_per_second": 47.47,
+     "drafter_calls_per_100": 30.22,
+     "target_calls_per_100": 11.46,
+     "drafter_time_share": 0.531,
+     "ms_per_drafter_call": 37.0,
+     "build_ms_per_call": 0.657,
+     "learn_ms_per_call": 0.015,
+     "tokens_per_round": 8.728,
+     "same_output_as_target": 278
+    },
+    "M7": {
+     "ms_per_token": 20.812,
+     "tokens_per_second": 48.05,
+     "drafter_calls_per_100": 29.17,
+     "target_calls_per_100": 11.48,
+     "drafter_time_share": 0.524,
+     "ms_per_drafter_call": 37.39,
+     "build_ms_per_call": 0.885,
+     "learn_ms_per_call": 0.068,
+     "tokens_per_round": 8.711,
+     "same_output_as_target": 282
+    },
+    "M8": {
+     "ms_per_token": 22.649,
+     "tokens_per_second": 44.15,
+     "drafter_calls_per_100": 35.24,
+     "target_calls_per_100": 11.48,
+     "drafter_time_share": 0.561,
+     "ms_per_drafter_call": 36.04,
+     "build_ms_per_call": 0.325,
+     "learn_ms_per_call": 0.019,
+     "tokens_per_round": 8.711,
+     "same_output_as_target": 281
+    }
+   },
+   "latency": {
+    "M1": {
+     "ms_per_token": [
+      22.179,
+      28.86
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "M2": {
+     "ms_per_token": [
+      21.953,
+      27.748
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "M3": {
+     "ms_per_token": [
+      22.854,
+      29.408
+     ],
+     "replay_ms": [
+      0.001,
+      0.002
+     ],
+     "wait_ms": [
+      0.007,
+      0.012
+     ]
+    },
+    "M4": {
+     "ms_per_token": [
+      20.093,
+      26.664
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "M5": {
+     "ms_per_token": [
+      20.716,
+      27.396
+     ],
+     "replay_ms": [
+      5.216,
+      11.657
+     ],
+     "wait_ms": [
+      0.007,
+      0.012
+     ]
+    },
+    "M6": {
+     "ms_per_token": [
+      20.734,
+      27.319
+     ],
+     "replay_ms": [
+      0.001,
+      0.002
+     ],
+     "wait_ms": [
+      0.007,
+      0.012
+     ]
+    },
+    "M7": {
+     "ms_per_token": [
+      20.359,
+      27.021
+     ],
+     "replay_ms": [
+      3.355,
+      7.905
+     ],
+     "wait_ms": [
+      0.007,
+      0.012
+     ]
+    },
+    "M8": {
+     "ms_per_token": [
+      22.184,
+      29.144
+     ],
+     "replay_ms": [
+      1.16,
+      3.052
+     ],
+     "wait_ms": [
+      0.007,
+      0.012
+     ]
+    }
+   },
+   "tokens": 73611,
+   "ratios": {
+    "all": {
+     "M2 / M1": [
+      1.0148,
+      1.0077,
+      1.0222
+     ],
+     "M3 / M1": [
+      0.9803,
+      0.9742,
+      0.9868
+     ],
+     "M4 / M1": [
+      1.1099,
+      1.1006,
+      1.1195
+     ],
+     "M5 / M1": [
+      1.0722,
+      1.0647,
+      1.0802
+     ],
+     "M6 / M1": [
+      1.0709,
+      1.0632,
+      1.079
+     ],
+     "M7 / M1": [
+      1.084,
+      1.0759,
+      1.0924
+     ],
+     "M8 / M1": [
+      0.9961,
+      0.9937,
+      0.9982
+     ],
+     "M5 / M2": [
+      1.0565,
+      1.0494,
+      1.0639
+     ],
+     "M5 / M3": [
+      1.0937,
+      1.0874,
+      1.1002
+     ],
+     "M5 / M4": [
+      0.9661,
+      0.9612,
+      0.9708
+     ],
+     "M7 / M6": [
+      1.0122,
+      1.0089,
+      1.0155
+     ],
+     "M7 / M5": [
+      1.011,
+      1.0087,
+      1.0133
+     ]
+    },
+    "math500": {
+     "M2 / M1": [
+      1.0185,
+      1.0052,
+      1.0322
+     ],
+     "M3 / M1": [
+      0.9897,
+      0.9777,
+      1.0023
+     ],
+     "M4 / M1": [
+      1.1215,
+      1.1042,
+      1.1407
+     ],
+     "M5 / M1": [
+      1.089,
+      1.0732,
+      1.1075
+     ],
+     "M6 / M1": [
+      1.0956,
+      1.0794,
+      1.1133
+     ],
+     "M7 / M1": [
+      1.1023,
+      1.0857,
+      1.1209
+     ],
+     "M8 / M1": [
+      0.9977,
+      0.9941,
+      1.0013
+     ],
+     "M5 / M2": [
+      1.0693,
+      1.0521,
+      1.0864
+     ],
+     "M5 / M3": [
+      1.1003,
+      1.086,
+      1.1147
+     ],
+     "M5 / M4": [
+      0.9711,
+      0.9603,
+      0.9812
+     ],
+     "M7 / M6": [
+      1.0061,
+      0.999,
+      1.0129
+     ],
+     "M7 / M5": [
+      1.0122,
+      1.0077,
+      1.0166
+     ]
+    },
+    "mbpp": {
+     "M2 / M1": [
+      1.0151,
+      1.0019,
+      1.0286
+     ],
+     "M3 / M1": [
+      0.9744,
+      0.9636,
+      0.9854
+     ],
+     "M4 / M1": [
+      1.1256,
+      1.1069,
+      1.1455
+     ],
+     "M5 / M1": [
+      1.0797,
+      1.0652,
+      1.0945
+     ],
+     "M6 / M1": [
+      1.0721,
+      1.058,
+      1.0869
+     ],
+     "M7 / M1": [
+      1.0894,
+      1.0746,
+      1.105
+     ],
+     "M8 / M1": [
+      0.9958,
+      0.9903,
+      1.0002
+     ],
+     "M5 / M2": [
+      1.0636,
+      1.0512,
+      1.0762
+     ],
+     "M5 / M3": [
+      1.1081,
+      1.0962,
+      1.1203
+     ],
+     "M5 / M4": [
+      0.9592,
+      0.9499,
+      0.9678
+     ],
+     "M7 / M6": [
+      1.0162,
+      1.0115,
+      1.0209
+     ],
+     "M7 / M5": [
+      1.009,
+      1.0048,
+      1.0131
+     ]
+    },
+    "gsm8k": {
+     "M2 / M1": [
+      0.9948,
+      0.9816,
+      1.008
+     ],
+     "M3 / M1": [
+      0.9689,
+      0.9575,
+      0.9807
+     ],
+     "M4 / M1": [
+      1.0694,
+      1.0578,
+      1.0816
+     ],
+     "M5 / M1": [
+      1.0409,
+      1.0305,
+      1.052
+     ],
+     "M6 / M1": [
+      1.037,
+      1.0252,
+      1.0496
+     ],
+     "M7 / M1": [
+      1.0531,
+      1.0413,
+      1.0656
+     ],
+     "M8 / M1": [
+      0.9946,
+      0.9907,
+      0.9985
+     ],
+     "M5 / M2": [
+      1.0463,
+      1.0342,
+      1.0584
+     ],
+     "M5 / M3": [
+      1.0743,
+      1.0641,
+      1.0847
+     ],
+     "M5 / M4": [
+      0.9733,
+      0.9649,
+      0.9814
+     ],
+     "M7 / M6": [
+      1.0156,
+      1.0086,
+      1.0225
+     ],
+     "M7 / M5": [
+      1.0118,
+      1.0074,
+      1.0162
+     ]
+    },
+    "humaneval": {
+     "M2 / M1": [
+      1.0388,
+      1.0201,
+      1.0589
+     ],
+     "M3 / M1": [
+      0.9957,
+      0.9792,
+      1.0138
+     ],
+     "M4 / M1": [
+      1.1191,
+      1.0949,
+      1.1476
+     ],
+     "M5 / M1": [
+      1.0768,
+      1.057,
+      1.1004
+     ],
+     "M6 / M1": [
+      1.0812,
+      1.0606,
+      1.1045
+     ],
+     "M7 / M1": [
+      1.0899,
+      1.0681,
+      1.1155
+     ],
+     "M8 / M1": [
+      0.9964,
+      0.992,
+      1.0006
+     ],
+     "M5 / M2": [
+      1.0366,
+      1.0189,
+      1.0549
+     ],
+     "M5 / M3": [
+      1.0814,
+      1.066,
+      1.0974
+     ],
+     "M5 / M4": [
+      0.9622,
+      0.9513,
+      0.9723
+     ],
+     "M7 / M6": [
+      1.008,
+      0.9985,
+      1.0166
+     ],
+     "M7 / M5": [
+      1.0122,
+      1.0066,
+      1.0178
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "M2 / M1": [
+     6.7544,
+     5.8267,
+     7.696
+    ],
+    "M3 / M1": [
+     0.1624,
+     -1.0132,
+     1.3431
+    ],
+    "M4 / M1": [
+     20.6774,
+     19.7137,
+     21.6807
+    ],
+    "M5 / M1": [
+     16.14,
+     15.0727,
+     17.2668
+    ],
+    "M6 / M1": [
+     14.1618,
+     13.0213,
+     15.3428
+    ],
+    "M7 / M1": [
+     17.147,
+     16.0323,
+     18.31
+    ],
+    "M8 / M1": [
+     -0.0887,
+     -0.3525,
+     0.1461
+    ],
+    "M5 / M2": [
+     10.0655,
+     9.1788,
+     10.9806
+    ],
+    "M5 / M3": [
+     16.0036,
+     15.2365,
+     16.7912
+    ],
+    "M5 / M4": [
+     -5.7202,
+     -6.331,
+     -5.1332
+    ],
+    "M7 / M6": [
+     3.4777,
+     3.0142,
+     3.9355
+    ],
+    "M7 / M5": [
+     1.2009,
+     0.8908,
+     1.5106
+    ]
+   },
+   "tokens_per_draft": {
+    "M1": 9.343,
+    "M2": 8.762,
+    "M3": 9.372,
+    "M4": 9.49,
+    "M5": 9.323,
+    "M6": 9.353,
+    "M7": 9.332,
+    "M8": 9.325
+   },
+   "target_build_ms": {},
+   "same_drafts": {
+    "M3 / M1": {
+     "rounds": 8038,
+     "same": 7693,
+     "share": 0.9571
+    },
+    "M5 / M1": {
+     "rounds": 8011,
+     "same": 7626,
+     "share": 0.9519
+    },
+    "M6 / M1": {
+     "rounds": 8014,
+     "same": 7672,
+     "share": 0.9573
+    },
+    "M7 / M1": {
+     "rounds": 8086,
+     "same": 7754,
+     "share": 0.9589
+    },
+    "M8 / M1": {
+     "rounds": 8227,
+     "same": 8023,
+     "share": 0.9752
+    }
+   },
+   "target_calls_pct": {
+    "M3 / M1": [
+     -0.1942,
+     -0.4759,
+     0.0552
+    ],
+    "M5 / M1": [
+     0.0237,
+     -0.2062,
+     0.2599
+    ],
+    "M6 / M1": [
+     -0.1333,
+     -0.4775,
+     0.1749
+    ],
+    "M7 / M1": [
+     0.0592,
+     -0.1507,
+     0.28
+    ],
+    "M8 / M1": [
+     0.0592,
+     -0.0833,
+     0.2145
+    ]
+   },
+   "draws": {
+    "M3": {
+     "policies": [
+      "tuned:hrd",
+      "tuned:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8427,
+     "calls": {
+      "tuned:hrd": 25948,
+      "tuned:hsrdn": 25887
+     },
+     "best": "tuned:hsrdn",
+     "above_best_pct": {
+      "made": -0.066,
+      "expected": -0.023
+     },
+     "bound_pct": 0.301,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0161,
+      "tuned:hsrdn": 0.9839
+     },
+     "replay_ms": 0.034,
+     "wait_ms": 0.008,
+     "longest_wait_ms": 0.04
+    },
+    "M5": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8447,
+     "calls": {
+      "tuned:hrd": 25924,
+      "fixed:hsrdn": 30268,
+      "bucket:hsrdn": 26341,
+      "tuned:hsrdn": 25830,
+      "mimir:hsrdn": 22129,
+      "mimirx:hsrdn": 21698
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.166,
+      "expected": 0.161
+     },
+     "bound_pct": 1.062,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0002,
+      "fixed:hsrdn": 0.0009,
+      "bucket:hsrdn": 0.0017,
+      "tuned:hsrdn": 0.0098,
+      "mimir:hsrdn": 0.0639,
+      "mimirx:hsrdn": 0.9234
+     },
+     "replay_ms": 5.803,
+     "wait_ms": 0.0076,
+     "longest_wait_ms": 0.05
+    },
+    "M6": {
+     "policies": [
+      "tuned:hrd",
+      "tuned:hsrd0123"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8435,
+     "calls": {
+      "tuned:hrd": 25959,
+      "tuned:hsrd0123": 22248
+     },
+     "best": "tuned:hsrd0123",
+     "above_best_pct": {
+      "made": 0.009,
+      "expected": 0.04
+     },
+     "bound_pct": 0.424,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0009,
+      "tuned:hsrd0123": 0.9991
+     },
+     "replay_ms": 0.002,
+     "wait_ms": 0.008,
+     "longest_wait_ms": 0.05
+    },
+    "M7": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrd0123",
+      "bucket:hsrd0123",
+      "tuned:hsrd0123",
+      "mimir:hsrd0123",
+      "mimirx:hsrd0123"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8450,
+     "calls": {
+      "tuned:hrd": 25937,
+      "fixed:hsrd0123": 25147,
+      "bucket:hsrd0123": 23762,
+      "tuned:hsrd0123": 22234,
+      "mimir:hsrd0123": 21853,
+      "mimirx:hsrd0123": 21440
+     },
+     "best": "mimirx:hsrd0123",
+     "above_best_pct": {
+      "made": 0.154,
+      "expected": 0.157
+     },
+     "bound_pct": 0.9,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0002,
+      "fixed:hsrd0123": 0.0027,
+      "bucket:hsrd0123": 0.0024,
+      "tuned:hsrd0123": 0.0343,
+      "mimir:hsrd0123": 0.0303,
+      "mimirx:hsrd0123": 0.9301
+     },
+     "replay_ms": 3.822,
+     "wait_ms": 0.0076,
+     "longest_wait_ms": 0.04
+    },
+    "M8": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hrd",
+      "bucket:hrd",
+      "tuned:hrd",
+      "mimir:hrd",
+      "mimirx:hrd"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8450,
+     "calls": {
+      "tuned:hrd": 25931,
+      "fixed:hrd": 41147,
+      "bucket:hrd": 27276,
+      "mimir:hrd": 26283,
+      "mimirx:hrd": 26003
+     },
+     "best": "tuned:hrd",
+     "above_best_pct": {
+      "made": 0.035,
+      "expected": 0.139
+     },
+     "bound_pct": 1.455,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.3657,
+      "fixed:hrd": 0.002,
+      "bucket:hrd": 0.0025,
+      "mimir:hrd": 0.0543,
+      "mimirx:hrd": 0.2096
+     },
+     "replay_ms": 1.367,
+     "wait_ms": 0.0076,
+     "longest_wait_ms": 0.05
+    }
+   },
+   "output_differences": {
+    "differences": 171,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 828,
+    "without_gap": 723,
+    "largest": 0.0312,
+    "above": []
+   }
+  },
+  "verdicts": {
+   "P231": true,
+   "P232": true,
+   "P233": true,
+   "P234": true,
+   "P235": true,
+   "P236": false,
+   "P237": true,
+   "P238": true,
+   "P239": true,
+   "P240": false,
+   "P241": true
+  },
+  "next": "Không đạt: P236, P240."
+ },
+ "D": {
+  "result": {
+   "prompts": 300,
+   "table": {
+    "target_ar": {
+     "ms_per_token": 63.444,
+     "tokens_per_second": 15.76,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 100.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.0,
+     "same_output_as_target": 300
+    },
+    "select": {
+     "ms_per_token": 19.929,
+     "tokens_per_second": 50.18,
+     "drafter_calls_per_100": 28.06,
+     "target_calls_per_100": 11.09,
+     "drafter_time_share": 0.524,
+     "ms_per_drafter_call": 37.2,
+     "build_ms_per_call": 0.476,
+     "learn_ms_per_call": 0.016,
+     "tokens_per_round": 9.013,
+     "same_output_as_target": 266
+    }
+   },
+   "latency": {
+    "select": {
+     "ms_per_token": [
+      19.851,
+      25.792
+     ],
+     "replay_ms": [
+      2.105,
+      4.946
+     ],
+     "wait_ms": [
+      0.006,
+      0.012
+     ]
+    },
+    "target_ar": {
+     "ms_per_token": [
+      63.244,
+      64.218
+     ],
+     "replay_ms": null,
+     "wait_ms": null
+    }
+   },
+   "tokens": 117893,
+   "ratios": {
+    "all": {
+     "select / target_ar": [
+      3.1835,
+      3.1323,
+      3.235
+     ]
+    },
+    "math500": {
+     "select / target_ar": [
+      3.3593,
+      3.2629,
+      3.4586
+     ]
+    },
+    "mbpp": {
+     "select / target_ar": [
+      3.048,
+      2.9587,
+      3.1466
+     ]
+    },
+    "gsm8k": {
+     "select / target_ar": [
+      3.1023,
+      3.0043,
+      3.2
+     ]
+    },
+    "humaneval": {
+     "select / target_ar": [
+      3.1747,
+      3.0667,
+      3.2891
+     ]
+    }
+   },
+   "calls_saved_pct": {},
+   "tokens_per_draft": {
+    "select": 9.511
+   },
+   "target_build_ms": {},
+   "same_drafts": {},
+   "target_calls_pct": {},
+   "draws": {
+    "select": {
+     "policies": [
+      "fixed:hsrd",
+      "bucket:hsrd",
+      "tuned:hsrd",
+      "mimir:hsrd",
+      "mimirx:hsrd"
+     ],
+     "guide": "tuned:hsrd",
+     "rounds": 13064,
+     "calls": {
+      "fixed:hsrd": 38052,
+      "bucket:hsrd": 36088,
+      "tuned:hsrd": 33018,
+      "mimir:hsrd": 34222,
+      "mimirx:hsrd": 33264
+     },
+     "best": "tuned:hsrd",
+     "above_best_pct": {
+      "made": 0.051,
+      "expected": 0.045
+     },
+     "bound_pct": 0.413,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "fixed:hsrd": 0.0008,
+      "bucket:hsrd": 0.0008,
+      "tuned:hsrd": 0.9845,
+      "mimir:hsrd": 0.0024,
+      "mimirx:hsrd": 0.0113
+     },
+     "replay_ms": 2.424,
+     "wait_ms": 0.0075,
+     "longest_wait_ms": 0.05
+    }
+   },
+   "output_differences": {
+    "differences": 34,
+    "without_gap": 0,
+    "largest": 0.0469,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 0,
+    "without_gap": 0,
+    "largest": 0.0,
+    "above": []
+   }
+  },
+  "verdicts": {
+   "P244": true,
+   "P245": true,
+   "P242": true,
+   "P243": true,
+   "P246": true
+  },
+  "next": "Mọi dự đoán đều đứng.",
+  "quality": {
+   "math500": {
+    "prompts": 75,
+    "correct": {
+     "target_ar": 51,
+     "select": 52
+    },
+    "truncated": {
+     "target_ar": 7,
+     "select": 7
+    },
+    "only_target": [],
+    "only_select": [
+     "math500:365"
+    ],
+    "tokens_per_output": {
+     "target_ar": 545.5,
+     "select": 542.7
+    }
+   },
+   "mbpp": {
+    "prompts": 100,
+    "correct": {
+     "target_ar": 60,
+     "select": 60
+    },
+    "truncated": {
+     "target_ar": 0,
+     "select": 0
+    },
+    "only_target": [
+     "mbpp:108"
+    ],
+    "only_select": [
+     "mbpp:282"
+    ],
+    "tokens_per_output": {
+     "target_ar": 346.2,
+     "select": 346.5
+    }
+   },
+   "gsm8k": {
+    "prompts": 75,
+    "correct": {
+     "target_ar": 68,
+     "select": 68
+    },
+    "truncated": {
+     "target_ar": 0,
+     "select": 0
+    },
+    "only_target": [],
+    "only_select": [],
+    "tokens_per_output": {
+     "target_ar": 278.0,
+     "select": 278.1
+    }
+   },
+   "humaneval": {
+    "prompts": 50,
+    "correct": {
+     "target_ar": 44,
+     "select": 44
+    },
+    "truncated": {
+     "target_ar": 0,
+     "select": 0
+    },
+    "only_target": [],
+    "only_select": [],
+    "tokens_per_output": {
+     "target_ar": 430.2,
+     "select": 430.6
+    }
+   },
+   "all": {
+    "prompts": 300,
+    "correct": {
+     "target_ar": 223,
+     "select": 224
+    },
+    "truncated": {
+     "target_ar": 7,
+     "select": 7
+    },
+    "only_target": [
+     "mbpp:108"
+    ],
+    "only_select": [
+     "math500:365",
+     "mbpp:282"
+    ],
+    "tokens_per_output": {
+     "target_ar": 393.0,
+     "select": 392.5
+    }
+   }
+  },
+  "divergence": {
+   "places": 34,
+   "fp32_sides_with": {
+    "target": 19,
+    "MimirDraft": 15,
+    "neither": 0
+   },
+   "gap_fp16": [
+    0.016,
+    0.031
+   ],
+   "gap_fp32": [
+    0.014,
+    0.024
+   ]
+  }
+ },
+ "R0": {
+  "result": {
+   "prompts": 100,
+   "table": {
+    "S1": {
+     "ms_per_token": 21.578,
+     "tokens_per_second": 46.34,
+     "drafter_calls_per_100": 30.02,
+     "target_calls_per_100": 12.06,
+     "drafter_time_share": 0.527,
+     "ms_per_drafter_call": 37.87,
+     "build_ms_per_call": 1.175,
+     "learn_ms_per_call": 0.079,
+     "tokens_per_round": 8.29,
+     "same_output_as_target": 96
+    },
+    "S2": {
+     "ms_per_token": 21.578,
+     "tokens_per_second": 46.34,
+     "drafter_calls_per_100": 30.01,
+     "target_calls_per_100": 12.03,
+     "drafter_time_share": 0.527,
+     "ms_per_drafter_call": 37.91,
+     "build_ms_per_call": 1.206,
+     "learn_ms_per_call": 0.08,
+     "tokens_per_round": 8.311,
+     "same_output_as_target": 96
+    },
+    "S3": {
+     "ms_per_token": 21.679,
+     "tokens_per_second": 46.13,
+     "drafter_calls_per_100": 30.18,
+     "target_calls_per_100": 12.08,
+     "drafter_time_share": 0.527,
+     "ms_per_drafter_call": 37.86,
+     "build_ms_per_call": 1.18,
+     "learn_ms_per_call": 0.079,
+     "tokens_per_round": 8.28,
+     "same_output_as_target": 95
+    }
+   },
+   "latency": {
+    "S1": {
+     "ms_per_token": [
+      21.241,
+      28.8
+     ],
+     "replay_ms": [
+      4.737,
+      11.14
+     ],
+     "wait_ms": [
+      0.006,
+      0.007
+     ]
+    },
+    "S2": {
+     "ms_per_token": [
+      21.34,
+      27.964
+     ],
+     "replay_ms": [
+      4.906,
+      11.655
+     ],
+     "wait_ms": [
+      0.006,
+      0.007
+     ]
+    },
+    "S3": {
+     "ms_per_token": [
+      21.272,
+      28.529
+     ],
+     "replay_ms": [
+      4.742,
+      11.24
+     ],
+     "wait_ms": [
+      0.006,
+      0.007
+     ]
+    }
+   },
+   "tokens": 23933,
+   "ratios": {
+    "all": {
+     "S2 / S1": [
+      1.0,
+      0.9957,
+      1.005
+     ],
+     "S3 / S1": [
+      0.9953,
+      0.9912,
+      0.9994
+     ]
+    },
+    "math500": {
+     "S2 / S1": [
+      0.9997,
+      0.9927,
+      1.0062
+     ],
+     "S3 / S1": [
+      0.9923,
+      0.9842,
+      1.0003
+     ]
+    },
+    "mbpp": {
+     "S2 / S1": [
+      1.0057,
+      0.9961,
+      1.0195
+     ],
+     "S3 / S1": [
+      1.0003,
+      0.9946,
+      1.006
+     ]
+    },
+    "gsm8k": {
+     "S2 / S1": [
+      0.9963,
+      0.9889,
+      1.0038
+     ],
+     "S3 / S1": [
+      0.9928,
+      0.983,
+      1.0018
+     ]
+    },
+    "humaneval": {
+     "S2 / S1": [
+      0.9956,
+      0.9895,
+      1.0024
+     ],
+     "S3 / S1": [
+      0.9957,
+      0.9864,
+      1.0065
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "S2 / S1": [
+     0.0418,
+     -0.4916,
+     0.6726
+    ],
+    "S3 / S1": [
+     -0.5247,
+     -1.0081,
+     -0.0824
+    ]
+   },
+   "tokens_per_draft": {
+    "S1": 8.568,
+    "S2": 8.603,
+    "S3": 8.56
+   },
+   "target_build_ms": {},
+   "same_drafts": {
+    "S2 / S1": {
+     "rounds": 2753,
+     "same": 2658,
+     "share": 0.9655
+    },
+    "S3 / S1": {
+     "rounds": 2785,
+     "same": 2683,
+     "share": 0.9634
+    }
+   },
+   "target_calls_pct": {
+    "S2 / S1": [
+     -0.2426,
+     -0.6788,
+     0.1656
+    ],
+    "S3 / S1": [
+     0.1272,
+     -0.2145,
+     0.4925
+    ]
+   },
+   "draws": {
+    "S1": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2886,
+     "calls": {
+      "tuned:hrd": 9055,
+      "fixed:hsrdn": 9741,
+      "bucket:hsrdn": 8722,
+      "tuned:hsrdn": 8396,
+      "mimir:hsrdn": 7277,
+      "mimirx:hsrdn": 7152
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.419,
+      "expected": 0.44
+     },
+     "bound_pct": 1.98,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0007,
+      "fixed:hsrdn": 0.0028,
+      "bucket:hsrdn": 0.0049,
+      "tuned:hsrdn": 0.0288,
+      "mimir:hsrdn": 0.1597,
+      "mimirx:hsrdn": 0.8032
+     },
+     "replay_ms": 5.361,
+     "wait_ms": 0.0059,
+     "longest_wait_ms": 0.05
+    },
+    "S2": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2879,
+     "calls": {
+      "tuned:hrd": 9048,
+      "fixed:hsrdn": 9746,
+      "bucket:hsrdn": 8718,
+      "tuned:hsrdn": 8400,
+      "mimir:hsrdn": 7267,
+      "mimirx:hsrdn": 7154
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.349,
+      "expected": 0.44
+     },
+     "bound_pct": 1.977,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0024,
+      "fixed:hsrdn": 0.0021,
+      "bucket:hsrdn": 0.0042,
+      "tuned:hsrdn": 0.025,
+      "mimir:hsrdn": 0.1633,
+      "mimirx:hsrdn": 0.8031
+     },
+     "replay_ms": 5.619,
+     "wait_ms": 0.0059,
+     "longest_wait_ms": 0.04
+    },
+    "S3": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2891,
+     "calls": {
+      "tuned:hrd": 9074,
+      "fixed:hsrdn": 9761,
+      "bucket:hsrdn": 8736,
+      "tuned:hsrdn": 8421,
+      "mimir:hsrdn": 7304,
+      "mimirx:hsrdn": 7179
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.613,
+      "expected": 0.44
+     },
+     "bound_pct": 1.968,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0003,
+      "fixed:hsrdn": 0.0031,
+      "bucket:hsrdn": 0.0048,
+      "tuned:hsrdn": 0.0349,
+      "mimir:hsrdn": 0.1519,
+      "mimirx:hsrdn": 0.8049
+     },
+     "replay_ms": 5.454,
+     "wait_ms": 0.0059,
+     "longest_wait_ms": 0.04
+    }
+   },
+   "output_differences": {
+    "differences": 13,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 95,
+    "without_gap": 84,
+    "largest": 0.0312,
+    "above": []
+   }
+  },
+  "verdicts": {},
+  "next": "Gói chưa đủ câu, chưa chấm dự đoán."
+ },
+ "R1": {
+  "result": {
+   "prompts": 100,
+   "table": {
+    "S1": {
+     "ms_per_token": 21.793,
+     "tokens_per_second": 45.89,
+     "drafter_calls_per_100": 30.1,
+     "target_calls_per_100": 12.08,
+     "drafter_time_share": 0.528,
+     "ms_per_drafter_call": 38.27,
+     "build_ms_per_call": 1.21,
+     "learn_ms_per_call": 0.085,
+     "tokens_per_round": 8.277,
+     "same_output_as_target": 93
+    },
+    "S2": {
+     "ms_per_token": 21.709,
+     "tokens_per_second": 46.06,
+     "drafter_calls_per_100": 30.09,
+     "target_calls_per_100": 12.08,
+     "drafter_time_share": 0.529,
+     "ms_per_drafter_call": 38.16,
+     "build_ms_per_call": 1.194,
+     "learn_ms_per_call": 0.082,
+     "tokens_per_round": 8.278,
+     "same_output_as_target": 93
+    },
+    "S3": {
+     "ms_per_token": 21.789,
+     "tokens_per_second": 45.89,
+     "drafter_calls_per_100": 30.1,
+     "target_calls_per_100": 12.11,
+     "drafter_time_share": 0.528,
+     "ms_per_drafter_call": 38.22,
+     "build_ms_per_call": 1.18,
+     "learn_ms_per_call": 0.082,
+     "tokens_per_round": 8.258,
+     "same_output_as_target": 94
+    }
+   },
+   "latency": {
+    "S1": {
+     "ms_per_token": [
+      21.451,
+      28.708
+     ],
+     "replay_ms": [
+      4.977,
+      11.856
+     ],
+     "wait_ms": [
+      0.006,
+      0.011
+     ]
+    },
+    "S2": {
+     "ms_per_token": [
+      21.432,
+      28.148
+     ],
+     "replay_ms": [
+      4.943,
+      11.917
+     ],
+     "wait_ms": [
+      0.006,
+      0.01
+     ]
+    },
+    "S3": {
+     "ms_per_token": [
+      21.419,
+      28.239
+     ],
+     "replay_ms": [
+      4.773,
+      11.293
+     ],
+     "wait_ms": [
+      0.006,
+      0.011
+     ]
+    }
+   },
+   "tokens": 23933,
+   "ratios": {
+    "all": {
+     "S2 / S1": [
+      1.0039,
+      0.9993,
+      1.0086
+     ],
+     "S3 / S1": [
+      1.0002,
+      0.9961,
+      1.0042
+     ]
+    },
+    "gsm8k": {
+     "S2 / S1": [
+      1.0047,
+      0.9948,
+      1.0138
+     ],
+     "S3 / S1": [
+      1.0008,
+      0.9928,
+      1.0083
+     ]
+    },
+    "humaneval": {
+     "S2 / S1": [
+      0.9994,
+      0.9904,
+      1.0097
+     ],
+     "S3 / S1": [
+      0.9986,
+      0.9878,
+      1.0074
+     ]
+    },
+    "mbpp": {
+     "S2 / S1": [
+      1.0066,
+      0.9989,
+      1.0143
+     ],
+     "S3 / S1": [
+      0.9996,
+      0.9921,
+      1.0062
+     ]
+    },
+    "math500": {
+     "S2 / S1": [
+      1.0028,
+      0.9924,
+      1.0125
+     ],
+     "S3 / S1": [
+      1.0013,
+      0.9928,
+      1.0095
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "S2 / S1": [
+     0.0096,
+     -0.4835,
+     0.4979
+    ],
+    "S3 / S1": [
+     -0.0043,
+     -0.4419,
+     0.4179
+    ]
+   },
+   "tokens_per_draft": {
+    "S1": 8.549,
+    "S2": 8.535,
+    "S3": 8.526
+   },
+   "target_build_ms": {},
+   "same_drafts": {
+    "S2 / S1": {
+     "rounds": 2794,
+     "same": 2679,
+     "share": 0.9588
+    },
+    "S3 / S1": {
+     "rounds": 2806,
+     "same": 2706,
+     "share": 0.9644
+    }
+   },
+   "target_calls_pct": {
+    "S2 / S1": [
+     -0.0232,
+     -0.4475,
+     0.3998
+    ],
+    "S3 / S1": [
+     0.2189,
+     -0.1032,
+     0.5738
+    ]
+   },
+   "draws": {
+    "S1": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2893,
+     "calls": {
+      "tuned:hrd": 9013,
+      "fixed:hsrdn": 9757,
+      "bucket:hsrdn": 8720,
+      "tuned:hsrdn": 8397,
+      "mimir:hsrdn": 7275,
+      "mimirx:hsrdn": 7179
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.376,
+      "expected": 0.432
+     },
+     "bound_pct": 1.94,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0003,
+      "fixed:hsrdn": 0.001,
+      "bucket:hsrdn": 0.0014,
+      "tuned:hsrdn": 0.0176,
+      "mimir:hsrdn": 0.2226,
+      "mimirx:hsrdn": 0.757
+     },
+     "replay_ms": 5.648,
+     "wait_ms": 0.0065,
+     "longest_wait_ms": 0.05
+    },
+    "S2": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2891,
+     "calls": {
+      "tuned:hrd": 9011,
+      "fixed:hsrdn": 9750,
+      "bucket:hsrdn": 8696,
+      "tuned:hsrdn": 8381,
+      "mimir:hsrdn": 7259,
+      "mimirx:hsrdn": 7171
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.432,
+      "expected": 0.446
+     },
+     "bound_pct": 1.95,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.001,
+      "fixed:hsrdn": 0.0017,
+      "bucket:hsrdn": 0.0021,
+      "tuned:hsrdn": 0.0166,
+      "mimir:hsrdn": 0.256,
+      "mimirx:hsrdn": 0.7226
+     },
+     "replay_ms": 5.664,
+     "wait_ms": 0.0065,
+     "longest_wait_ms": 0.04
+    },
+    "S3": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2898,
+     "calls": {
+      "tuned:hrd": 9019,
+      "fixed:hsrdn": 9762,
+      "bucket:hsrdn": 8699,
+      "tuned:hsrdn": 8397,
+      "mimir:hsrdn": 7271,
+      "mimirx:hsrdn": 7174
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.404,
+      "expected": 0.427
+     },
+     "bound_pct": 1.942,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0017,
+      "bucket:hsrdn": 0.0017,
+      "tuned:hsrdn": 0.02,
+      "mimir:hsrdn": 0.2015,
+      "mimirx:hsrdn": 0.775
+     },
+     "replay_ms": 5.432,
+     "wait_ms": 0.0065,
+     "longest_wait_ms": 0.05
+    }
+   },
+   "output_differences": {
+    "differences": 20,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 108,
+    "without_gap": 93,
+    "largest": 0.0156,
+    "above": []
+   }
+  },
+  "verdicts": {},
+  "next": "Gói chưa đủ câu, chưa chấm dự đoán."
+ },
+ "R2": {
+  "result": {
+   "prompts": 100,
+   "table": {
+    "S1": {
+     "ms_per_token": 21.563,
+     "tokens_per_second": 46.38,
+     "drafter_calls_per_100": 29.94,
+     "target_calls_per_100": 12.18,
+     "drafter_time_share": 0.523,
+     "ms_per_drafter_call": 37.64,
+     "build_ms_per_call": 1.166,
+     "learn_ms_per_call": 0.079,
+     "tokens_per_round": 8.208,
+     "same_output_as_target": 93
+    },
+    "S2": {
+     "ms_per_token": 21.597,
+     "tokens_per_second": 46.3,
+     "drafter_calls_per_100": 29.99,
+     "target_calls_per_100": 12.2,
+     "drafter_time_share": 0.523,
+     "ms_per_drafter_call": 37.65,
+     "build_ms_per_call": 1.187,
+     "learn_ms_per_call": 0.08,
+     "tokens_per_round": 8.196,
+     "same_output_as_target": 96
+    },
+    "S3": {
+     "ms_per_token": 21.62,
+     "tokens_per_second": 46.25,
+     "drafter_calls_per_100": 29.99,
+     "target_calls_per_100": 12.2,
+     "drafter_time_share": 0.523,
+     "ms_per_drafter_call": 37.73,
+     "build_ms_per_call": 1.162,
+     "learn_ms_per_call": 0.079,
+     "tokens_per_round": 8.199,
+     "same_output_as_target": 96
+    }
+   },
+   "latency": {
+    "S1": {
+     "ms_per_token": [
+      21.556,
+      28.93
+     ],
+     "replay_ms": [
+      4.565,
+      11.134
+     ],
+     "wait_ms": [
+      0.005,
+      0.007
+     ]
+    },
+    "S2": {
+     "ms_per_token": [
+      21.441,
+      29.307
+     ],
+     "replay_ms": [
+      4.503,
+      11.142
+     ],
+     "wait_ms": [
+      0.005,
+      0.007
+     ]
+    },
+    "S3": {
+     "ms_per_token": [
+      21.472,
+      29.093
+     ],
+     "replay_ms": [
+      4.617,
+      11.033
+     ],
+     "wait_ms": [
+      0.005,
+      0.007
+     ]
+    }
+   },
+   "tokens": 23933,
+   "ratios": {
+    "all": {
+     "S2 / S1": [
+      0.9984,
+      0.9952,
+      1.0016
+     ],
+     "S3 / S1": [
+      0.9974,
+      0.9943,
+      1.0005
+     ]
+    },
+    "math500": {
+     "S2 / S1": [
+      0.9993,
+      0.994,
+      1.0048
+     ],
+     "S3 / S1": [
+      0.9963,
+      0.9902,
+      1.0026
+     ]
+    },
+    "mbpp": {
+     "S2 / S1": [
+      0.9994,
+      0.9933,
+      1.0048
+     ],
+     "S3 / S1": [
+      0.9996,
+      0.9936,
+      1.0052
+     ]
+    },
+    "gsm8k": {
+     "S2 / S1": [
+      0.9944,
+      0.9868,
+      1.0015
+     ],
+     "S3 / S1": [
+      0.9951,
+      0.9889,
+      1.0011
+     ]
+    },
+    "humaneval": {
+     "S2 / S1": [
+      1.0021,
+      0.996,
+      1.0085
+     ],
+     "S3 / S1": [
+      0.9989,
+      0.9923,
+      1.0055
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "S2 / S1": [
+     -0.1716,
+     -0.4811,
+     0.1397
+    ],
+    "S3 / S1": [
+     -0.1576,
+     -0.515,
+     0.2004
+    ]
+   },
+   "tokens_per_draft": {
+    "S1": 8.491,
+    "S2": 8.48,
+    "S3": 8.491
+   },
+   "target_build_ms": {},
+   "same_drafts": {
+    "S2 / S1": {
+     "rounds": 2813,
+     "same": 2729,
+     "share": 0.9701
+    },
+    "S3 / S1": {
+     "rounds": 2828,
+     "same": 2752,
+     "share": 0.9731
+    }
+   },
+   "target_calls_pct": {
+    "S2 / S1": [
+     0.1489,
+     -0.0808,
+     0.4055
+    ],
+    "S3 / S1": [
+     0.1146,
+     -0.1578,
+     0.4068
+    ]
+   },
+   "draws": {
+    "S1": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2917,
+     "calls": {
+      "tuned:hrd": 9047,
+      "fixed:hsrdn": 9762,
+      "bucket:hsrdn": 8757,
+      "tuned:hsrdn": 8428,
+      "mimir:hsrdn": 7266,
+      "mimirx:hsrdn": 7143
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.364,
+      "expected": 0.426
+     },
+     "bound_pct": 1.978,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0003,
+      "fixed:hsrdn": 0.0038,
+      "bucket:hsrdn": 0.0062,
+      "tuned:hsrdn": 0.0103,
+      "mimir:hsrdn": 0.1711,
+      "mimirx:hsrdn": 0.8084
+     },
+     "replay_ms": 5.256,
+     "wait_ms": 0.0057,
+     "longest_wait_ms": 0.03
+    },
+    "S2": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2920,
+     "calls": {
+      "tuned:hrd": 9056,
+      "fixed:hsrdn": 9767,
+      "bucket:hsrdn": 8773,
+      "tuned:hsrdn": 8427,
+      "mimir:hsrdn": 7280,
+      "mimirx:hsrdn": 7155
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.321,
+      "expected": 0.397
+     },
+     "bound_pct": 1.976,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0003,
+      "fixed:hsrdn": 0.0045,
+      "bucket:hsrdn": 0.0041,
+      "tuned:hsrdn": 0.0103,
+      "mimir:hsrdn": 0.1151,
+      "mimirx:hsrdn": 0.8658
+     },
+     "replay_ms": 5.202,
+     "wait_ms": 0.0058,
+     "longest_wait_ms": 0.04
+    },
+    "S3": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 2919,
+     "calls": {
+      "tuned:hrd": 9050,
+      "fixed:hsrdn": 9765,
+      "bucket:hsrdn": 8765,
+      "tuned:hsrdn": 8438,
+      "mimir:hsrdn": 7266,
+      "mimirx:hsrdn": 7150
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.378,
+      "expected": 0.401
+     },
+     "bound_pct": 1.977,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0041,
+      "bucket:hsrdn": 0.0069,
+      "tuned:hsrdn": 0.0127,
+      "mimir:hsrdn": 0.1343,
+      "mimirx:hsrdn": 0.8421
+     },
+     "replay_ms": 5.24,
+     "wait_ms": 0.0059,
+     "longest_wait_ms": 0.06
+    }
+   },
+   "output_differences": {
+    "differences": 15,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 94,
+    "without_gap": 82,
+    "largest": 0.0312,
+    "above": []
+   }
+  },
+  "verdicts": {},
+  "next": "Gói chưa đủ câu, chưa chấm dự đoán."
+ },
+ "replay": {
+  "rounds": 200,
+  "policies": {
+   "tuned:hrd": {
+    "calls": 628,
+    "V": 628,
+    "differ": 2,
+    "largest": 1,
+    "sum_of_gaps_pct": 0.318,
+    "same_draft": 198
+   },
+   "fixed:hsrdn": {
+    "calls": 659,
+    "V": 659,
+    "differ": 2,
+    "largest": 1,
+    "sum_of_gaps_pct": 0.303,
+    "same_draft": 198
+   },
+   "bucket:hsrdn": {
+    "calls": 588,
+    "V": 588,
+    "differ": 2,
+    "largest": 1,
+    "sum_of_gaps_pct": 0.34,
+    "same_draft": 198
+   },
+   "tuned:hsrdn": {
+    "calls": 573,
+    "V": 572,
+    "differ": 1,
+    "largest": 1,
+    "sum_of_gaps_pct": 0.175,
+    "same_draft": 198
+   },
+   "mimir:hsrdn": {
+    "calls": 503,
+    "V": 503,
+    "differ": 2,
+    "largest": 1,
+    "sum_of_gaps_pct": 0.398,
+    "same_draft": 198
+   },
+   "mimirx:hsrdn": {
+    "calls": 484,
+    "V": 484,
+    "differ": 0,
+    "largest": 0,
+    "sum_of_gaps_pct": 0.0,
+    "same_draft": 200
+   }
+  },
+  "drawn_policy_equal": true,
+  "verdicts": {
+   "P247": true
+  }
+ },
+ "repeats": {
+  "drafter_calls_per_100": [
+   30.02,
+   30.01,
+   30.18,
+   30.1,
+   30.09,
+   30.1,
+   29.94,
+   29.99,
+   29.99
+  ],
+  "tokens_per_second": [
+   46.34,
+   46.34,
+   46.13,
+   45.89,
+   46.06,
+   45.89,
+   46.38,
+   46.3,
+   46.25
+  ],
+  "calls_range_pct": 0.8,
+  "speed_range_pct": 1.07,
+  "verdicts": {
+   "P248": true
+  }
+ }
+}
