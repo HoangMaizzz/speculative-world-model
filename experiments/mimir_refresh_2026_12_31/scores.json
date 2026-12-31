@@ -1,0 +1,3721 @@
+{
+ "rounds_checked": 8427,
+ "streams": {
+  "small_text/128/refresh": {
+   "rounds": 672,
+   "calls": 2288,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 8.83,
+    "second": 9.57,
+    "merged": 14.81,
+    "learned": 15.83,
+    "fixed_share": 15.41,
+    "algorithm1": 15.13,
+    "two": 15.49,
+    "follow_leader": 15.56,
+    "follow_leader_3_requests": 15.35,
+    "follow_leader_reset": 15.24,
+    "ten_requests": 14.9,
+    "told_source": 12.53,
+    "best_fixed": 15.83,
+    "oracle3": 16.17,
+    "oracle_round": 18.08,
+    "bandit": 12.09
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.5,
+     "low": -0.58,
+     "high": -0.36,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.51,
+      -0.54,
+      -0.48
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.83,
+     "low": -0.96,
+     "high": -0.65,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.85,
+      -0.88,
+      -0.81
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.33,
+     "low": 0.11,
+     "high": 0.43,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.33,
+      0.31,
+      0.36
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.43,
+     "low": -0.54,
+     "high": -0.28,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.43,
+      -0.47,
+      -0.39
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.52,
+     "low": -0.77,
+     "high": -0.3,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.52,
+      -0.61,
+      -0.44
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.26,
+     "low": -0.58,
+     "high": 3.02,
+     "wins": 8,
+     "of": 28,
+     "disjoint": [
+      0.8,
+      -0.6,
+      2.19
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 2.96,
+     "low": 1.86,
+     "high": 4.88,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.87,
+      1.78,
+      3.96
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.38,
+     "low": -0.34,
+     "high": 1.28,
+     "wins": 22,
+     "of": 28,
+     "disjoint": [
+      0.34,
+      0.12,
+      0.56
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.41,
+     "low": 0.18,
+     "high": 0.7,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.36,
+      0.28,
+      0.45
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.68,
+     "low": 2.24,
+     "high": 3.37,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.69,
+      2.39,
+      2.99
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.77,
+     "low": 3.27,
+     "high": 4.32,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.77,
+      3.5,
+      4.03
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.45,
+     "low": 3.07,
+     "high": 3.9,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.44,
+      3.19,
+      3.7
+     ]
+    }
+   }
+  },
+  "small_text/128/stable": {
+   "rounds": 672,
+   "calls": 2255,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 9.29,
+    "second": 9.24,
+    "merged": 15.69,
+    "learned": 17.02,
+    "fixed_share": 16.62,
+    "algorithm1": 16.34,
+    "two": 16.68,
+    "follow_leader": 16.77,
+    "follow_leader_3_requests": 16.56,
+    "follow_leader_reset": 16.77,
+    "ten_requests": 16.43,
+    "told_source": 15.84,
+    "best_fixed": 17.02,
+    "oracle3": 17.31,
+    "oracle_round": 19.07,
+    "bandit": 13.23
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.49,
+     "low": -0.55,
+     "high": -0.39,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.51,
+      -0.54,
+      -0.47
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.82,
+     "low": -0.93,
+     "high": -0.56,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.86,
+      -0.91,
+      -0.81
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.33,
+     "low": 0.05,
+     "high": 0.42,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.35,
+      0.3,
+      0.4
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.42,
+     "low": -0.53,
+     "high": -0.18,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.44,
+      -0.5,
+      -0.39
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.53,
+     "low": -0.8,
+     "high": -0.27,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.56,
+      -0.63,
+      -0.49
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": -0.11,
+     "low": -0.58,
+     "high": 0.89,
+     "wins": 8,
+     "of": 28,
+     "disjoint": [
+      0.05,
+      -0.49,
+      0.58
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 0.58,
+     "low": -0.09,
+     "high": 1.33,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.75,
+      0.35,
+      1.14
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.76,
+     "low": -0.08,
+     "high": 1.42,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.9,
+      0.56,
+      1.24
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.35,
+     "low": 0.09,
+     "high": 0.72,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.26,
+      0.15,
+      0.37
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.48,
+     "low": 1.99,
+     "high": 3.06,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.45,
+      2.2,
+      2.71
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.9,
+     "low": 3.29,
+     "high": 4.41,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.99,
+      3.78,
+      4.21
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.58,
+     "low": 3.24,
+     "high": 4.0,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.65,
+      3.47,
+      3.84
+     ]
+    }
+   }
+  },
+  "small_text/256/refresh": {
+   "rounds": 1119,
+   "calls": 3567,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 7.84,
+    "second": 8.51,
+    "merged": 13.27,
+    "learned": 14.51,
+    "fixed_share": 14.18,
+    "algorithm1": 13.96,
+    "two": 14.29,
+    "follow_leader": 14.33,
+    "follow_leader_3_requests": 14.16,
+    "follow_leader_reset": 14.05,
+    "ten_requests": 13.83,
+    "told_source": 11.53,
+    "best_fixed": 14.51,
+    "oracle3": 14.77,
+    "oracle_round": 17.07,
+    "bandit": 11.24
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.39,
+     "low": -0.43,
+     "high": -0.28,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.38,
+      -0.42,
+      -0.34
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.64,
+     "low": -0.69,
+     "high": -0.55,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.64,
+      -0.66,
+      -0.62
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.25,
+     "low": 0.2,
+     "high": 0.37,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.26,
+      0.21,
+      0.31
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.38,
+     "low": -0.43,
+     "high": -0.32,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.38,
+      -0.36
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.43,
+     "low": -0.6,
+     "high": -0.26,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.47,
+      -0.54,
+      -0.39
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.15,
+     "low": -0.48,
+     "high": 3.03,
+     "wins": 5,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      -0.97,
+      1.35
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 2.75,
+     "low": 1.76,
+     "high": 3.77,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.58,
+      1.87,
+      3.29
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.79,
+     "low": 0.27,
+     "high": 1.73,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.71,
+      0.48,
+      0.94
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.3,
+     "low": 0.12,
+     "high": 0.58,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.3,
+      0.15,
+      0.46
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.0,
+     "low": 2.49,
+     "high": 3.52,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.06,
+      2.83,
+      3.3
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.31,
+     "low": 2.96,
+     "high": 4.01,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.29,
+      3.1,
+      3.48
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.07,
+     "low": 2.72,
+     "high": 3.74,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.04,
+      2.85,
+      3.23
+     ]
+    }
+   }
+  },
+  "small_text/256/stable": {
+   "rounds": 1119,
+   "calls": 3517,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 8.39,
+    "second": 8.37,
+    "merged": 14.29,
+    "learned": 15.71,
+    "fixed_share": 15.39,
+    "algorithm1": 15.17,
+    "two": 15.49,
+    "follow_leader": 15.53,
+    "follow_leader_3_requests": 15.41,
+    "follow_leader_reset": 15.53,
+    "ten_requests": 15.27,
+    "told_source": 14.53,
+    "best_fixed": 15.71,
+    "oracle3": 15.96,
+    "oracle_round": 18.09,
+    "bandit": 12.52
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.39,
+     "low": -0.45,
+     "high": -0.28,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.38,
+      -0.42,
+      -0.33
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.64,
+     "low": -0.7,
+     "high": -0.49,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.65,
+      -0.68,
+      -0.63
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.25,
+     "low": 0.04,
+     "high": 0.36,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.27,
+      0.23,
+      0.31
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.38,
+     "low": -0.44,
+     "high": -0.23,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.38,
+      -0.4,
+      -0.37
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.42,
+     "low": -0.61,
+     "high": -0.23,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.47,
+      -0.55,
+      -0.4
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": -0.12,
+     "low": -0.45,
+     "high": 1.04,
+     "wins": 5,
+     "of": 28,
+     "disjoint": [
+      -0.15,
+      -0.5,
+      0.19
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 0.75,
+     "low": 0.21,
+     "high": 1.36,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.8,
+      0.53,
+      1.06
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 1.03,
+     "low": 0.04,
+     "high": 1.87,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      1.04,
+      0.86,
+      1.22
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.3,
+     "low": 0.08,
+     "high": 0.65,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.27,
+      0.11,
+      0.42
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.82,
+     "low": 2.24,
+     "high": 3.22,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.82,
+      2.53,
+      3.12
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.27,
+     "low": 2.72,
+     "high": 3.78,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.34,
+      3.18,
+      3.49
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.03,
+     "low": 2.66,
+     "high": 3.47,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.07,
+      2.9,
+      3.24
+     ]
+    }
+   }
+  },
+  "small_noise/128/refresh": {
+   "rounds": 672,
+   "calls": 2371,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 5.16,
+    "second": 6.24,
+    "merged": 9.96,
+    "learned": 12.75,
+    "fixed_share": 12.34,
+    "algorithm1": 12.02,
+    "two": 12.42,
+    "follow_leader": 12.53,
+    "follow_leader_3_requests": 12.34,
+    "follow_leader_reset": 12.45,
+    "ten_requests": 10.54,
+    "told_source": 12.53,
+    "best_fixed": 12.75,
+    "oracle3": 13.22,
+    "oracle_round": 15.33,
+    "bandit": 8.55
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.47,
+     "low": -0.52,
+     "high": -0.4,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.48,
+      -0.52,
+      -0.45
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.84,
+     "low": -0.92,
+     "high": -0.74,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.84,
+      -0.88,
+      -0.8
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.37,
+     "low": 0.28,
+     "high": 0.51,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.36,
+      0.33,
+      0.38
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.45,
+     "low": -0.53,
+     "high": -0.38,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.44,
+      -0.46,
+      -0.42
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.58,
+     "low": -0.78,
+     "high": -0.3,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.58,
+      -0.69,
+      -0.46
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 1.63,
+     "low": -0.43,
+     "high": 6.08,
+     "wins": 13,
+     "of": 28,
+     "disjoint": [
+      2.59,
+      -0.02,
+      5.2
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.59,
+     "low": -1.35,
+     "high": 0.34,
+     "wins": 4,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.8,
+      0.07
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 2.29,
+     "low": 1.48,
+     "high": 3.58,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.67,
+      2.29,
+      3.06
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.54,
+     "low": 0.24,
+     "high": 0.96,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.4,
+      0.26,
+      0.53
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.95,
+     "low": 2.3,
+     "high": 3.89,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.86,
+      2.58,
+      3.14
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 4.15,
+     "low": 3.36,
+     "high": 4.79,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.33,
+      4.06,
+      4.6
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.79,
+     "low": 3.06,
+     "high": 4.44,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.99,
+      3.72,
+      4.26
+     ]
+    }
+   }
+  },
+  "small_noise/128/stable": {
+   "rounds": 672,
+   "calls": 2269,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 7.98,
+    "second": 7.77,
+    "merged": 12.81,
+    "learned": 16.41,
+    "fixed_share": 16.01,
+    "algorithm1": 15.82,
+    "two": 16.08,
+    "follow_leader": 16.15,
+    "follow_leader_3_requests": 16.08,
+    "follow_leader_reset": 16.15,
+    "ten_requests": 15.77,
+    "told_source": 15.84,
+    "best_fixed": 16.41,
+    "oracle3": 16.75,
+    "oracle_round": 18.55,
+    "bandit": 12.19
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.48,
+     "low": -0.56,
+     "high": -0.33,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.5,
+      -0.54,
+      -0.46
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.71,
+     "low": -0.85,
+     "high": -0.48,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.75,
+      -0.82,
+      -0.68
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.22,
+     "low": 0.02,
+     "high": 0.37,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.25,
+      0.17,
+      0.33
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.3,
+     "low": -0.45,
+     "high": -0.11,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.33,
+      -0.41,
+      -0.25
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.39,
+     "low": -0.63,
+     "high": 0.01,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.47,
+      -0.66,
+      -0.29
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.07,
+     "low": -0.32,
+     "high": 0.77,
+     "wins": 13,
+     "of": 28,
+     "disjoint": [
+      0.16,
+      -0.21,
+      0.52
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.02,
+     "low": -0.44,
+     "high": 0.51,
+     "wins": 9,
+     "of": 28,
+     "disjoint": [
+      0.09,
+      -0.18,
+      0.36
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 3.46,
+     "low": 2.78,
+     "high": 4.57,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.59,
+      3.16,
+      4.01
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.4,
+     "low": 0.13,
+     "high": 0.74,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.32,
+      0.2,
+      0.44
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.56,
+     "low": 2.05,
+     "high": 3.42,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.52,
+      2.28,
+      2.75
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 4.35,
+     "low": 3.82,
+     "high": 4.88,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.46,
+      4.27,
+      4.65
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 4.14,
+     "low": 3.66,
+     "high": 4.59,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.22,
+      4.06,
+      4.38
+     ]
+    }
+   }
+  },
+  "small_noise/256/refresh": {
+   "rounds": 1119,
+   "calls": 3681,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 4.3,
+    "second": 5.31,
+    "merged": 8.79,
+    "learned": 11.73,
+    "fixed_share": 11.41,
+    "algorithm1": 11.22,
+    "two": 11.51,
+    "follow_leader": 11.55,
+    "follow_leader_3_requests": 11.46,
+    "follow_leader_reset": 11.5,
+    "ten_requests": 9.64,
+    "told_source": 11.53,
+    "best_fixed": 11.73,
+    "oracle3": 12.17,
+    "oracle_round": 14.68,
+    "bandit": 7.95
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.37,
+     "low": -0.42,
+     "high": -0.2,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.36,
+      -0.43,
+      -0.3
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.58,
+     "low": -0.64,
+     "high": -0.49,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.58,
+      -0.61,
+      -0.56
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.22,
+     "low": 0.15,
+     "high": 0.36,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.22,
+      0.15,
+      0.28
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.34,
+     "low": -0.39,
+     "high": -0.27,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.32,
+      -0.34,
+      -0.31
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.38,
+     "low": -0.54,
+     "high": -0.23,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.47,
+      -0.28
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 1.72,
+     "low": -0.31,
+     "high": 6.06,
+     "wins": 13,
+     "of": 28,
+     "disjoint": [
+      0.67,
+      -1.53,
+      2.87
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.36,
+     "low": -1.02,
+     "high": 0.58,
+     "wins": 5,
+     "of": 28,
+     "disjoint": [
+      -0.26,
+      -0.65,
+      0.12
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 2.65,
+     "low": 1.91,
+     "high": 3.39,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.87,
+      2.58,
+      3.17
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.5,
+     "low": 0.19,
+     "high": 0.96,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.47,
+      0.29,
+      0.65
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.34,
+     "low": 2.68,
+     "high": 3.88,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.31,
+      3.09,
+      3.53
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.76,
+     "low": 3.27,
+     "high": 4.3,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.85,
+      3.64,
+      4.06
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.55,
+     "low": 3.09,
+     "high": 4.15,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.64,
+      3.45,
+      3.84
+     ]
+    }
+   }
+  },
+  "small_noise/256/stable": {
+   "rounds": 1119,
+   "calls": 3534,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 6.89,
+    "second": 6.82,
+    "merged": 11.5,
+    "learned": 15.21,
+    "fixed_share": 14.9,
+    "algorithm1": 14.76,
+    "two": 14.99,
+    "follow_leader": 15.03,
+    "follow_leader_3_requests": 14.99,
+    "follow_leader_reset": 15.03,
+    "ten_requests": 14.62,
+    "told_source": 14.53,
+    "best_fixed": 15.22,
+    "oracle3": 15.53,
+    "oracle_round": 17.68,
+    "bandit": 11.56
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.37,
+     "low": -0.45,
+     "high": -0.21,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.38,
+      -0.43,
+      -0.33
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.54,
+     "low": -0.65,
+     "high": -0.23,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.57,
+      -0.63,
+      -0.51
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.17,
+     "low": -0.02,
+     "high": 0.33,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      0.11,
+      0.28
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.28,
+     "low": -0.39,
+     "high": 0.02,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.3,
+      -0.37,
+      -0.24
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.32,
+     "low": -0.51,
+     "high": -0.1,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.34,
+      -0.46,
+      -0.22
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.15,
+     "low": -0.33,
+     "high": 0.92,
+     "wins": 14,
+     "of": 28,
+     "disjoint": [
+      -0.04,
+      -0.43,
+      0.36
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 0.26,
+     "low": -0.4,
+     "high": 0.79,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      0.41,
+      0.12,
+      0.71
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 3.68,
+     "low": 3.03,
+     "high": 4.2,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.85,
+      3.59,
+      4.12
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.37,
+     "low": 0.11,
+     "high": 0.85,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.28,
+      0.15,
+      0.41
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.9,
+     "low": 2.34,
+     "high": 3.6,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.83,
+      2.55,
+      3.12
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.77,
+     "low": 3.32,
+     "high": 4.18,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.86,
+      3.66,
+      4.06
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.61,
+     "low": 3.27,
+     "high": 3.95,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.68,
+      3.51,
+      3.84
+     ]
+    }
+   }
+  },
+  "small_same/128/refresh": {
+   "rounds": 672,
+   "calls": 2196,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 15.47,
+    "second": 15.52,
+    "merged": 18.33,
+    "learned": 19.26,
+    "fixed_share": 18.86,
+    "algorithm1": 18.51,
+    "two": 18.91,
+    "follow_leader": 18.94,
+    "follow_leader_3_requests": 18.82,
+    "follow_leader_reset": 18.54,
+    "ten_requests": 18.59,
+    "told_source": 12.53,
+    "best_fixed": 19.27,
+    "oracle3": 19.6,
+    "oracle_round": 21.65,
+    "bandit": 15.94
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.48,
+     "low": -0.58,
+     "high": -0.05,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.5,
+      -0.54,
+      -0.47
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.93,
+     "low": -1.08,
+     "high": -0.31,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.94,
+      -1.01,
+      -0.87
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.44,
+     "low": 0.26,
+     "high": 0.59,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.44,
+      0.35,
+      0.52
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.5,
+     "low": -0.64,
+     "high": 0.07,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.51,
+      -0.57,
+      -0.45
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.54,
+     "low": -0.83,
+     "high": -0.28,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.57,
+      -0.68,
+      -0.46
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": -0.1,
+     "low": -0.57,
+     "high": 0.97,
+     "wins": 10,
+     "of": 28,
+     "disjoint": [
+      -0.05,
+      -0.45,
+      0.34
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 6.82,
+     "low": 5.14,
+     "high": 9.52,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      6.91,
+      5.61,
+      8.22
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.22,
+     "low": -0.68,
+     "high": 0.93,
+     "wins": 19,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      -0.14,
+      0.52
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.41,
+     "low": 0.13,
+     "high": 0.78,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.42,
+      0.24,
+      0.61
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.95,
+     "low": 2.39,
+     "high": 3.79,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.99,
+      2.71,
+      3.28
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.48,
+     "low": 2.96,
+     "high": 4.02,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.49,
+      3.16,
+      3.83
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.05,
+     "low": 2.59,
+     "high": 3.55,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.07,
+      2.77,
+      3.37
+     ]
+    }
+   }
+  },
+  "small_same/128/stable": {
+   "rounds": 672,
+   "calls": 2200,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 15.51,
+    "second": 15.48,
+    "merged": 18.2,
+    "learned": 19.13,
+    "fixed_share": 18.73,
+    "algorithm1": 18.38,
+    "two": 18.79,
+    "follow_leader": 18.8,
+    "follow_leader_3_requests": 18.69,
+    "follow_leader_reset": 18.8,
+    "ten_requests": 18.47,
+    "told_source": 15.84,
+    "best_fixed": 19.13,
+    "oracle3": 19.48,
+    "oracle_round": 21.53,
+    "bandit": 15.87
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.5,
+     "low": -0.58,
+     "high": -0.36,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.5,
+      -0.54,
+      -0.47
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.93,
+     "low": -1.06,
+     "high": -0.61,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.94,
+      -0.99,
+      -0.89
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.43,
+     "low": 0.19,
+     "high": 0.53,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.43,
+      0.37,
+      0.5
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.51,
+     "low": -0.66,
+     "high": -0.23,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.5,
+      -0.57,
+      -0.44
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.52,
+     "low": -0.9,
+     "high": 0.03,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.58,
+      -0.67,
+      -0.48
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": -0.11,
+     "low": -0.65,
+     "high": 0.73,
+     "wins": 11,
+     "of": 28,
+     "disjoint": [
+      -0.04,
+      -0.44,
+      0.36
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 3.01,
+     "low": 1.65,
+     "high": 4.85,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.96,
+      2.13,
+      3.79
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.22,
+     "low": -0.47,
+     "high": 0.94,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      -0.17,
+      0.56
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.42,
+     "low": 0.14,
+     "high": 0.82,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.48,
+      0.25,
+      0.7
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 2.96,
+     "low": 2.27,
+     "high": 3.55,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.99,
+      2.64,
+      3.34
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.4,
+     "low": 2.83,
+     "high": 3.98,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.39,
+      3.0,
+      3.77
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 2.98,
+     "low": 2.55,
+     "high": 3.51,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.96,
+      2.61,
+      3.32
+     ]
+    }
+   }
+  },
+  "small_same/256/refresh": {
+   "rounds": 1119,
+   "calls": 3415,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 14.06,
+    "second": 14.21,
+    "merged": 16.99,
+    "learned": 18.22,
+    "fixed_share": 17.9,
+    "algorithm1": 17.63,
+    "two": 18.0,
+    "follow_leader": 18.01,
+    "follow_leader_3_requests": 17.9,
+    "follow_leader_reset": 17.72,
+    "ten_requests": 17.62,
+    "told_source": 11.53,
+    "best_fixed": 18.22,
+    "oracle3": 18.45,
+    "oracle_round": 20.95,
+    "bandit": 15.11
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.39,
+     "low": -0.47,
+     "high": -0.18,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.45,
+      -0.29
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.71,
+     "low": -0.83,
+     "high": -0.59,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.72,
+      -0.74,
+      -0.69
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.32,
+     "low": 0.12,
+     "high": 0.48,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.35,
+      0.29,
+      0.4
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.44,
+     "low": -0.55,
+     "high": -0.35,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.43,
+      -0.47,
+      -0.4
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.46,
+     "low": -0.65,
+     "high": -0.15,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.47,
+      -0.53,
+      -0.41
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.02,
+     "low": -0.34,
+     "high": 1.47,
+     "wins": 7,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      -0.28,
+      0.65
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 6.9,
+     "low": 5.01,
+     "high": 8.76,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      6.77,
+      5.68,
+      7.86
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.77,
+     "low": -0.09,
+     "high": 1.55,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.68,
+      0.36,
+      0.99
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.28,
+     "low": 0.06,
+     "high": 0.67,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.32,
+      0.13,
+      0.5
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.34,
+     "low": 2.7,
+     "high": 3.91,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.48,
+      3.25,
+      3.71
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.29,
+     "low": 2.59,
+     "high": 3.81,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.23,
+      2.96,
+      3.49
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 2.98,
+     "low": 2.47,
+     "high": 3.5,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.89,
+      2.62,
+      3.17
+     ]
+    }
+   }
+  },
+  "small_same/256/stable": {
+   "rounds": 1119,
+   "calls": 3420,
+   "bandit_setting": [
+    0.03,
+    0.15,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 14.1,
+    "second": 14.15,
+    "merged": 16.87,
+    "learned": 18.1,
+    "fixed_share": 17.78,
+    "algorithm1": 17.51,
+    "two": 17.87,
+    "follow_leader": 17.89,
+    "follow_leader_3_requests": 17.77,
+    "follow_leader_reset": 17.89,
+    "ten_requests": 17.49,
+    "told_source": 14.53,
+    "best_fixed": 18.1,
+    "oracle3": 18.32,
+    "oracle_round": 20.79,
+    "bandit": 15.01
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.39,
+     "low": -0.47,
+     "high": -0.21,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.43,
+      -0.3
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.72,
+     "low": -0.78,
+     "high": -0.58,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.72,
+      -0.76,
+      -0.68
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.32,
+     "low": 0.1,
+     "high": 0.41,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.35,
+      0.31,
+      0.38
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.44,
+     "low": -0.52,
+     "high": -0.33,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.43,
+      -0.48,
+      -0.39
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.46,
+     "low": -0.63,
+     "high": -0.1,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.48,
+      -0.54,
+      -0.41
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.02,
+     "low": -0.35,
+     "high": 1.18,
+     "wins": 7,
+     "of": 28,
+     "disjoint": [
+      0.25,
+      -0.31,
+      0.8
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 3.49,
+     "low": 2.29,
+     "high": 4.69,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.5,
+      2.89,
+      4.11
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.77,
+     "low": -0.13,
+     "high": 1.45,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.76,
+      0.36,
+      1.16
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.27,
+     "low": 0.11,
+     "high": 0.73,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.29,
+      0.09,
+      0.5
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.29,
+     "low": 2.75,
+     "high": 3.97,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.28,
+      3.02,
+      3.55
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.25,
+     "low": 2.5,
+     "high": 3.76,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.24,
+      2.93,
+      3.56
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 2.93,
+     "low": 2.4,
+     "high": 3.44,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.91,
+      2.58,
+      3.23
+     ]
+    }
+   }
+  },
+  "full_text/128/refresh": {
+   "rounds": 672,
+   "calls": 2024,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 13.9,
+    "second": 15.47,
+    "merged": 25.34,
+    "learned": 25.38,
+    "fixed_share": 25.14,
+    "algorithm1": 24.91,
+    "two": 25.02,
+    "follow_leader": 25.25,
+    "follow_leader_3_requests": 25.23,
+    "follow_leader_reset": 25.15,
+    "ten_requests": 22.06,
+    "told_source": 23.27,
+    "best_fixed": 25.53,
+    "oracle3": 26.03,
+    "oracle_round": 27.96,
+    "bandit": 21.51
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.32,
+     "low": -0.65,
+     "high": 0.45,
+     "wins": 6,
+     "of": 28,
+     "disjoint": [
+      -0.4,
+      -0.64,
+      -0.16
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.63,
+     "low": -1.03,
+     "high": -0.06,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.71,
+      -0.96,
+      -0.46
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.31,
+     "low": 0.17,
+     "high": 0.53,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.31,
+      0.23,
+      0.38
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.16,
+     "low": -0.49,
+     "high": 0.42,
+     "wins": 7,
+     "of": 28,
+     "disjoint": [
+      -0.23,
+      -0.47,
+      0.02
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.46,
+     "low": -0.83,
+     "high": 0.2,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -0.45,
+      -0.71,
+      -0.2
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 3.61,
+     "low": -0.56,
+     "high": 7.75,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      3.74,
+      0.44,
+      7.03
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 2.14,
+     "low": 0.86,
+     "high": 4.61,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.24,
+      1.17,
+      3.32
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": -0.58,
+     "low": -1.07,
+     "high": -0.17,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.51,
+      -0.76,
+      -0.26
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.67,
+     "low": 0.45,
+     "high": 0.98,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.7,
+      0.57,
+      0.83
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.25,
+     "low": 2.79,
+     "high": 3.86,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.26,
+      2.95,
+      3.57
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 4.62,
+     "low": 4.15,
+     "high": 5.16,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.65,
+      4.41,
+      4.89
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 4.33,
+     "low": 3.88,
+     "high": 4.79,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.36,
+      4.16,
+      4.55
+     ]
+    }
+   }
+  },
+  "full_text/128/stable": {
+   "rounds": 672,
+   "calls": 1898,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 16.97,
+    "second": 17.12,
+    "merged": 29.61,
+    "learned": 29.95,
+    "fixed_share": 29.66,
+    "algorithm1": 29.58,
+    "two": 29.6,
+    "follow_leader": 29.75,
+    "follow_leader_3_requests": 29.74,
+    "follow_leader_reset": 29.75,
+    "ten_requests": 29.53,
+    "told_source": 29.65,
+    "best_fixed": 30.01,
+    "oracle3": 30.47,
+    "oracle_round": 32.28,
+    "bandit": 26.74
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.42,
+     "low": -0.69,
+     "high": 0.25,
+     "wins": 3,
+     "of": 28,
+     "disjoint": [
+      -0.38,
+      -0.61,
+      -0.16
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.53,
+     "low": -1.02,
+     "high": 0.24,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -0.55,
+      -0.88,
+      -0.22
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.11,
+     "low": -0.09,
+     "high": 0.45,
+     "wins": 19,
+     "of": 28,
+     "disjoint": [
+      0.17,
+      -0.01,
+      0.34
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.02,
+     "low": -0.54,
+     "high": 0.69,
+     "wins": 12,
+     "of": 28,
+     "disjoint": [
+      -0.04,
+      -0.38,
+      0.3
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.23,
+     "low": -0.77,
+     "high": 0.3,
+     "wins": 7,
+     "of": 28,
+     "disjoint": [
+      -0.27,
+      -0.59,
+      0.05
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.08,
+     "low": -0.57,
+     "high": 0.69,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      0.28,
+      0.03,
+      0.53
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.1,
+     "low": -0.44,
+     "high": 0.62,
+     "wins": 9,
+     "of": 28,
+     "disjoint": [
+      -0.05,
+      -0.4,
+      0.3
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": -0.04,
+     "low": -0.42,
+     "high": 0.45,
+     "wins": 12,
+     "of": 28,
+     "disjoint": [
+      -0.03,
+      -0.29,
+      0.23
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.65,
+     "low": 0.27,
+     "high": 1.22,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.76,
+      0.52,
+      0.99
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.24,
+     "low": 2.54,
+     "high": 3.88,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.22,
+      2.79,
+      3.64
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.99,
+     "low": 3.47,
+     "high": 4.72,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.06,
+      3.74,
+      4.39
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.88,
+     "low": 3.45,
+     "high": 4.29,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.9,
+      3.65,
+      4.16
+     ]
+    }
+   }
+  },
+  "full_text/256/refresh": {
+   "rounds": 1119,
+   "calls": 3133,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 13.13,
+    "second": 14.79,
+    "merged": 24.54,
+    "learned": 24.91,
+    "fixed_share": 24.63,
+    "algorithm1": 24.44,
+    "two": 24.68,
+    "follow_leader": 24.74,
+    "follow_leader_3_requests": 24.71,
+    "follow_leader_reset": 24.63,
+    "ten_requests": 23.38,
+    "told_source": 22.86,
+    "best_fixed": 24.95,
+    "oracle3": 25.37,
+    "oracle_round": 27.79,
+    "bandit": 21.7
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.37,
+     "low": -0.56,
+     "high": 0.11,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -0.34,
+      -0.53,
+      -0.15
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.64,
+     "low": -0.89,
+     "high": -0.12,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.54,
+      -0.73,
+      -0.34
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.26,
+     "low": 0.08,
+     "high": 0.47,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      0.11,
+      0.27
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.33,
+     "low": -0.59,
+     "high": 0.2,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -0.22,
+      -0.42,
+      -0.03
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.4,
+     "low": -0.78,
+     "high": 0.27,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -0.31,
+      -0.57,
+      -0.05
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 1.34,
+     "low": -0.66,
+     "high": 7.75,
+     "wins": 9,
+     "of": 28,
+     "disjoint": [
+      2.76,
+      -0.9,
+      6.41
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 2.04,
+     "low": 1.2,
+     "high": 3.53,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      1.83,
+      1.1,
+      2.56
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": -0.13,
+     "low": -0.64,
+     "high": 0.46,
+     "wins": 10,
+     "of": 28,
+     "disjoint": [
+      -0.31,
+      -0.54,
+      -0.07
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.56,
+     "low": 0.25,
+     "high": 0.88,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.65,
+      0.52,
+      0.78
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.79,
+     "low": 3.24,
+     "high": 4.51,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.91,
+      3.68,
+      4.15
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.74,
+     "low": 3.36,
+     "high": 4.19,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.69,
+      3.45,
+      3.94
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 3.49,
+     "low": 3.2,
+     "high": 3.86,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.5,
+      3.33,
+      3.68
+     ]
+    }
+   }
+  },
+  "full_text/256/stable": {
+   "rounds": 1119,
+   "calls": 2934,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 16.49,
+    "second": 16.59,
+    "merged": 29.02,
+    "learned": 29.7,
+    "fixed_share": 29.41,
+    "algorithm1": 29.24,
+    "two": 29.47,
+    "follow_leader": 29.52,
+    "follow_leader_3_requests": 29.53,
+    "follow_leader_reset": 29.52,
+    "ten_requests": 29.32,
+    "told_source": 29.08,
+    "best_fixed": 29.71,
+    "oracle3": 30.06,
+    "oracle_round": 32.31,
+    "bandit": 27.08
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.41,
+     "low": -0.55,
+     "high": 0.03,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.39,
+      -0.54,
+      -0.24
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.66,
+     "low": -0.96,
+     "high": -0.07,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.6,
+      -0.8,
+      -0.39
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.25,
+     "low": -0.01,
+     "high": 0.51,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.21,
+      0.12,
+      0.3
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.33,
+     "low": -0.62,
+     "high": 0.24,
+     "wins": 3,
+     "of": 28,
+     "disjoint": [
+      -0.26,
+      -0.46,
+      -0.06
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.4,
+     "low": -0.76,
+     "high": 0.04,
+     "wins": 3,
+     "of": 28,
+     "disjoint": [
+      -0.35,
+      -0.58,
+      -0.11
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": -0.11,
+     "low": -0.74,
+     "high": 0.76,
+     "wins": 13,
+     "of": 28,
+     "disjoint": [
+      -0.06,
+      -0.43,
+      0.31
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": 0.22,
+     "low": -0.27,
+     "high": 0.76,
+     "wins": 22,
+     "of": 28,
+     "disjoint": [
+      0.11,
+      -0.09,
+      0.31
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 0.3,
+     "low": -0.15,
+     "high": 0.86,
+     "wins": 25,
+     "of": 28,
+     "disjoint": [
+      0.19,
+      0.03,
+      0.34
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.51,
+     "low": 0.24,
+     "high": 0.96,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.58,
+      0.45,
+      0.71
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.7,
+     "low": 3.05,
+     "high": 4.15,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.86,
+      3.61,
+      4.11
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 3.21,
+     "low": 2.72,
+     "high": 3.8,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.13,
+      2.93,
+      3.32
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 2.96,
+     "low": 2.72,
+     "high": 3.32,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      2.93,
+      2.8,
+      3.06
+     ]
+    }
+   }
+  },
+  "full_noise/128/refresh": {
+   "rounds": 672,
+   "calls": 2097,
+   "bandit_setting": [
+    0.1,
+    0.02,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 9.77,
+    "second": 11.72,
+    "merged": 19.25,
+    "learned": 23.12,
+    "fixed_share": 22.73,
+    "algorithm1": 22.21,
+    "two": 22.77,
+    "follow_leader": 22.89,
+    "follow_leader_3_requests": 23.01,
+    "follow_leader_reset": 23.31,
+    "ten_requests": 15.98,
+    "told_source": 23.27,
+    "best_fixed": 23.12,
+    "oracle3": 23.98,
+    "oracle_round": 26.53,
+    "bandit": 17.71
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.5,
+     "low": -0.69,
+     "high": -0.21,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.46,
+      -0.59,
+      -0.33
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -1.18,
+     "low": -1.36,
+     "high": -1.05,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -1.19,
+      -1.29,
+      -1.08
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.67,
+     "low": 0.46,
+     "high": 0.94,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.71,
+      0.58,
+      0.85
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.72,
+     "low": -0.87,
+     "high": -0.6,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.72,
+      -0.78,
+      -0.66
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.89,
+     "low": -1.1,
+     "high": -0.65,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.93,
+      -1.02,
+      -0.84
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 7.36,
+     "low": -0.71,
+     "high": 11.42,
+     "wins": 25,
+     "of": 28,
+     "disjoint": [
+      7.49,
+      3.76,
+      11.21
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -1.38,
+     "low": -2.52,
+     "high": 0.38,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -1.38,
+      -2.24,
+      -0.51
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 3.66,
+     "low": 2.38,
+     "high": 5.22,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.48,
+      2.82,
+      4.13
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 1.12,
+     "low": 0.45,
+     "high": 1.7,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      1.28,
+      1.01,
+      1.56
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 4.44,
+     "low": 3.69,
+     "high": 5.27,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.58,
+      4.14,
+      5.03
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 6.1,
+     "low": 5.28,
+     "high": 6.7,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      6.04,
+      5.6,
+      6.48
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 5.46,
+     "low": 4.66,
+     "high": 6.17,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      5.36,
+      4.89,
+      5.83
+     ]
+    }
+   }
+  },
+  "full_noise/128/stable": {
+   "rounds": 672,
+   "calls": 1907,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 15.47,
+    "second": 15.37,
+    "merged": 24.88,
+    "learned": 29.67,
+    "fixed_share": 29.44,
+    "algorithm1": 29.26,
+    "two": 29.32,
+    "follow_leader": 29.62,
+    "follow_leader_3_requests": 29.65,
+    "follow_leader_reset": 29.62,
+    "ten_requests": 29.25,
+    "told_source": 29.65,
+    "best_fixed": 29.85,
+    "oracle3": 30.35,
+    "oracle_round": 32.25,
+    "bandit": 25.47
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.32,
+     "low": -0.69,
+     "high": 0.47,
+     "wins": 7,
+     "of": 28,
+     "disjoint": [
+      -0.11,
+      -0.54,
+      0.32
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.58,
+     "low": -1.11,
+     "high": 0.09,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.5,
+      -0.94,
+      -0.06
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.27,
+     "low": 0.05,
+     "high": 0.55,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.39,
+      0.29,
+      0.48
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.09,
+     "low": -0.68,
+     "high": 0.53,
+     "wins": 11,
+     "of": 28,
+     "disjoint": [
+      0.01,
+      -0.44,
+      0.46
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.51,
+     "low": -0.9,
+     "high": -0.13,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.7,
+      -0.85,
+      -0.54
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.01,
+     "low": -0.53,
+     "high": 0.6,
+     "wins": 13,
+     "of": 28,
+     "disjoint": [
+      -0.03,
+      -0.35,
+      0.29
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.56,
+     "low": -1.03,
+     "high": 0.5,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.54,
+      -1.05,
+      -0.02
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 5.82,
+     "low": 4.66,
+     "high": 6.94,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      5.77,
+      5.21,
+      6.34
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.72,
+     "low": 0.41,
+     "high": 1.05,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.72,
+      0.55,
+      0.88
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.42,
+     "low": 2.92,
+     "high": 4.12,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      3.29,
+      2.94,
+      3.64
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 5.33,
+     "low": 4.7,
+     "high": 6.08,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      5.51,
+      5.21,
+      5.81
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 5.08,
+     "low": 4.65,
+     "high": 5.56,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      5.14,
+      4.91,
+      5.36
+     ]
+    }
+   }
+  },
+  "full_noise/256/refresh": {
+   "rounds": 1119,
+   "calls": 3226,
+   "bandit_setting": [
+    0.03,
+    0.02,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 8.55,
+    "second": 10.67,
+    "merged": 18.0,
+    "learned": 22.84,
+    "fixed_share": 22.53,
+    "algorithm1": 22.2,
+    "two": 22.61,
+    "follow_leader": 22.69,
+    "follow_leader_3_requests": 22.72,
+    "follow_leader_reset": 22.96,
+    "ten_requests": 16.86,
+    "told_source": 22.86,
+    "best_fixed": 22.84,
+    "oracle3": 23.49,
+    "oracle_round": 26.52,
+    "bandit": 18.05
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.4,
+     "low": -0.52,
+     "high": -0.1,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.39,
+      -0.51,
+      -0.27
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.83,
+     "low": -0.95,
+     "high": -0.7,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.83,
+      -0.9,
+      -0.75
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.43,
+     "low": 0.26,
+     "high": 0.71,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.43,
+      0.3,
+      0.56
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.54,
+     "low": -0.63,
+     "high": -0.41,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.52,
+      -0.58,
+      -0.47
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.64,
+     "low": -0.79,
+     "high": -0.46,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.64,
+      -0.68,
+      -0.6
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 6.32,
+     "low": -0.51,
+     "high": 12.36,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      7.97,
+      4.32,
+      11.63
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.86,
+     "low": -2.18,
+     "high": 0.42,
+     "wins": 2,
+     "of": 28,
+     "disjoint": [
+      -1.15,
+      -1.66,
+      -0.65
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 5.12,
+     "low": 3.85,
+     "high": 6.29,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.76,
+      4.3,
+      5.22
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.84,
+     "low": 0.33,
+     "high": 1.72,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      1.08,
+      0.81,
+      1.35
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 4.76,
+     "low": 3.85,
+     "high": 5.46,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.98,
+      4.75,
+      5.21
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 5.48,
+     "low": 4.88,
+     "high": 6.03,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      5.35,
+      5.14,
+      5.55
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 5.07,
+     "low": 4.63,
+     "high": 5.68,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.93,
+      4.7,
+      5.17
+     ]
+    }
+   }
+  },
+  "full_noise/256/stable": {
+   "rounds": 1119,
+   "calls": 2942,
+   "bandit_setting": [
+    0.03,
+    0.05,
+    0.0
+   ],
+   "saves_over_none_pct": {
+    "none": 0.0,
+    "first": 14.47,
+    "second": 14.47,
+    "merged": 23.68,
+    "learned": 29.48,
+    "fixed_share": 29.19,
+    "algorithm1": 29.03,
+    "two": 29.25,
+    "follow_leader": 29.3,
+    "follow_leader_3_requests": 29.35,
+    "follow_leader_reset": 29.3,
+    "ten_requests": 28.93,
+    "told_source": 29.08,
+    "best_fixed": 29.49,
+    "oracle3": 29.91,
+    "oracle_round": 32.28,
+    "bandit": 25.98
+   },
+   "pairs": {
+    "fixed_share over learned": {
+     "mean": -0.41,
+     "low": -0.55,
+     "high": 0.07,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.37,
+      -0.56,
+      -0.17
+     ]
+    },
+    "algorithm1 over learned": {
+     "mean": -0.63,
+     "low": -0.91,
+     "high": -0.09,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.52,
+      -0.72,
+      -0.32
+     ]
+    },
+    "fixed_share over algorithm1": {
+     "mean": 0.22,
+     "low": -0.01,
+     "high": 0.43,
+     "wins": 27,
+     "of": 28,
+     "disjoint": [
+      0.16,
+      0.07,
+      0.24
+     ]
+    },
+    "algorithm1 over two": {
+     "mean": -0.3,
+     "low": -0.58,
+     "high": 0.24,
+     "wins": 1,
+     "of": 28,
+     "disjoint": [
+      -0.19,
+      -0.39,
+      0.01
+     ]
+    },
+    "algorithm1 over follow_leader": {
+     "mean": -0.38,
+     "low": -0.67,
+     "high": -0.07,
+     "wins": 0,
+     "of": 28,
+     "disjoint": [
+      -0.33,
+      -0.46,
+      -0.2
+     ]
+    },
+    "algorithm1 over ten_requests": {
+     "mean": 0.14,
+     "low": -0.44,
+     "high": 1.02,
+     "wins": 20,
+     "of": 28,
+     "disjoint": [
+      0.11,
+      -0.09,
+      0.3
+     ]
+    },
+    "algorithm1 over told_source": {
+     "mean": -0.07,
+     "low": -0.58,
+     "high": 0.62,
+     "wins": 12,
+     "of": 28,
+     "disjoint": [
+      -0.26,
+      -0.46,
+      -0.06
+     ]
+    },
+    "algorithm1 over merged": {
+     "mean": 7.01,
+     "low": 5.64,
+     "high": 8.02,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      6.86,
+      6.16,
+      7.56
+     ]
+    },
+    "oracle3 over best_fixed": {
+     "mean": 0.59,
+     "low": 0.24,
+     "high": 0.98,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      0.66,
+      0.57,
+      0.75
+     ]
+    },
+    "oracle_round over best_fixed": {
+     "mean": 3.96,
+     "low": 3.23,
+     "high": 4.77,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.1,
+      3.77,
+      4.43
+     ]
+    },
+    "fixed_share over bandit": {
+     "mean": 4.33,
+     "low": 3.67,
+     "high": 4.74,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.23,
+      3.95,
+      4.52
+     ]
+    },
+    "algorithm1 over bandit": {
+     "mean": 4.12,
+     "low": 3.68,
+     "high": 4.45,
+     "wins": 28,
+     "of": 28,
+     "disjoint": [
+      4.08,
+      3.87,
+      4.3
+     ]
+    }
+   }
+  }
+ },
+ "logged": {
+  "12/select64": {
+   "policies": 5,
+   "best": "tuned",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 20594.0,
+    "learned": 20756.0,
+    "algorithm1": 20609.5,
+    "follow_leader": 20595.0,
+    "two": 20602.5,
+    "ten_requests": 20605.8,
+    "bandit": 20963.9,
+    "oracle3": 20576.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 1.69,
+    "follow_leader": -0.07,
+    "two": -0.03,
+    "ten_requests": -0.02,
+    "learned": 0.71
+   }
+  },
+  "12/select64_noise4": {
+   "policies": 10,
+   "best": "tuned",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 20594.0,
+    "learned": 21153.0,
+    "algorithm1": 20625.4,
+    "follow_leader": 20597.0,
+    "two": 20601.1,
+    "ten_requests": 20610.8,
+    "bandit": 21279.9,
+    "oracle3": 20578.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 3.08,
+    "follow_leader": -0.14,
+    "two": -0.12,
+    "ten_requests": -0.07,
+    "learned": 2.49
+   }
+  },
+  "14/A8": {
+   "policies": 6,
+   "best": "mimirx:hsrd",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 21306.0,
+    "learned": 21306.0,
+    "algorithm1": 21353.3,
+    "follow_leader": 21319.0,
+    "two": 21314.6,
+    "ten_requests": 21600.0,
+    "bandit": 21772.6,
+    "oracle3": 21289.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 1.93,
+    "follow_leader": -0.16,
+    "two": -0.18,
+    "ten_requests": 1.14,
+    "learned": -0.22
+   }
+  },
+  "14/A10": {
+   "policies": 6,
+   "best": "tuned:hrd",
+   "bandit_setting": [
+    0.01,
+    0.02,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 25866.0,
+    "learned": 26025.0,
+    "algorithm1": 25960.4,
+    "follow_leader": 25879.0,
+    "two": 25887.9,
+    "ten_requests": 26036.2,
+    "bandit": 26425.6,
+    "oracle3": 25781.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 1.76,
+    "follow_leader": -0.31,
+    "two": -0.28,
+    "ten_requests": 0.29,
+    "learned": 0.25
+   }
+  },
+  "16/M5": {
+   "policies": 6,
+   "best": "mimirx:hsrdn",
+   "bandit_setting": [
+    0.01,
+    0.02,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 21698.0,
+    "learned": 21698.0,
+    "algorithm1": 21732.9,
+    "follow_leader": 21705.0,
+    "two": 21707.1,
+    "ten_requests": 21713.1,
+    "bandit": 22295.6,
+    "oracle3": 21691.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 2.52,
+    "follow_leader": -0.13,
+    "two": -0.12,
+    "ten_requests": -0.09,
+    "learned": -0.16
+   }
+  },
+  "16/M7": {
+   "policies": 6,
+   "best": "mimirx:hsrd0123",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 21440.0,
+    "learned": 21440.0,
+    "algorithm1": 21473.7,
+    "follow_leader": 21444.0,
+    "two": 21448.8,
+    "ten_requests": 21453.1,
+    "bandit": 22006.9,
+    "oracle3": 21427.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 2.42,
+    "follow_leader": -0.14,
+    "two": -0.12,
+    "ten_requests": -0.1,
+    "learned": -0.16
+   }
+  },
+  "17/N3": {
+   "policies": 6,
+   "best": "mimirx:hsrdn",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 21433.0,
+    "learned": 21433.0,
+    "algorithm1": 21468.0,
+    "follow_leader": 21439.0,
+    "two": 21441.8,
+    "ten_requests": 21451.1,
+    "bandit": 22013.9,
+    "oracle3": 21427.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 2.48,
+    "follow_leader": -0.14,
+    "two": -0.12,
+    "ten_requests": -0.08,
+    "learned": -0.16
+   }
+  },
+  "17/N6": {
+   "policies": 6,
+   "best": "mimirx:hsrdn",
+   "bandit_setting": [
+    0.01,
+    0.02,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 18427.0,
+    "learned": 18427.0,
+    "algorithm1": 18463.9,
+    "follow_leader": 18435.0,
+    "two": 18435.9,
+    "ten_requests": 18442.2,
+    "bandit": 18926.6,
+    "oracle3": 18421.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 2.44,
+    "follow_leader": -0.16,
+    "two": -0.15,
+    "ten_requests": -0.12,
+    "learned": -0.2
+   }
+  },
+  "17/N8": {
+   "policies": 5,
+   "best": "tuned:hsrd",
+   "bandit_setting": [
+    0.01,
+    0.05,
+    0.0
+   ],
+   "calls": {
+    "best_fixed": 17304.0,
+    "learned": 17436.0,
+    "algorithm1": 17320.7,
+    "follow_leader": 17310.0,
+    "two": 17313.2,
+    "ten_requests": 17315.9,
+    "bandit": 17630.5,
+    "oracle3": 17287.0
+   },
+   "algorithm1_saves_pct": {
+    "bandit": 1.76,
+    "follow_leader": -0.06,
+    "two": -0.04,
+    "ten_requests": -0.03,
+    "learned": 0.66
+   }
+  }
+ }
+}
