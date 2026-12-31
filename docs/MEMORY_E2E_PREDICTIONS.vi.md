@@ -2196,6 +2196,33 @@ Theo kịch bản bản 10 (31/12/2026). Gói N của `scripts/mimir_packs.py`, 
 
 Điều kiện “đạt khi” của kịch bản được chấm riêng trong `report.md`.
 
+### Kết quả phiên 17 (31/12/2026): 13/14 đứng, hỏng P262
+
+Dữ liệu: `experiments/mimir_session17/`, code `05767fe`, 300/300 câu. Chấm lại từ dữ liệu thô khớp hoàn toàn với bản chấm trên Kaggle. Bốn điều kiện “đạt khi” của kịch bản đều đạt.
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với N1 |
+|---|---|---|---|---|
+| N1 | 44,46 | 35,26 | 11,45 | – |
+| N2 | 49,33 | 28,47 | 10,98 | 1,109 [1,100; 1,119] |
+| N3 | 47,74 | 29,17 | 11,62 | 1,074 [1,066; 1,083] |
+| N4 | 49,32 | 28,46 | 10,99 | 1,109 [1,100; 1,119] |
+| N5 | 54,06 | 23,39 | 9,68 | 1,216 [1,203; 1,229] |
+| N6 | 50,65 | 25,09 | 10,70 | 1,139 [1,130; 1,149] |
+| N7 | 53,89 | 23,45 | 9,68 | 1,212 [1,200; 1,226] |
+| N8 | 55,44 | 23,56 | 9,64 | 1,247 [1,234; 1,260] |
+| N9 | 55,49 | 23,52 | 9,64 | 1,248 [1,236; 1,262] |
+| N10 | 47,30 | 30,30 | 10,70 | 1,064 [1,057; 1,071] |
+
+- **Tham chiếu thay đổi xóa khoảng cách của phiên 16.** N4 so với N3: 1,033 [1,028; 1,038]; N4 so với N2: 1,000 [0,998; 1,002]; N7 so với N5: 0,997 [0,994; 1,000]; N7 so với N6: 1,064 [1,057; 1,072].
+- **N9 ngang N8** (1,001 [0,999; 1,003]), như P256; kịch bản dự đoán khoảng 1,01. Bản tinh chỉnh làm tham chiếu 7.090/7.092 vòng.
+- **Tham chiếu ổn định rất sớm.** N4 đổi 3 lần, lần cuối ở vòng 4; N7 đổi 3 lần, lần cuối ở vòng 7; sau đó luôn là learned weights có điểm cố định.
+- **Bộ nhớ ở target:** N5 so với N2 1,096; N7 so với N4 1,093; N10 so với N1 1,064 (bộ nhớ của N1 không có kho). Trừ phần này, N7 vẫn hơn N10 1,139 [1,127; 1,153].
+- **4 nguồn nhiễu còn làm mất thời gian CPU, không làm tăng số lượt:** N7 cần 23,45 lượt, N9 23,52, nhưng một lượt drafter mất 39,5 ms thay cho 37,3 (dựng cây ở target 3,60 ms mỗi vòng so với 0,94).
+- **P262 hỏng:** chỉ 264/426 và 259/426 vòng giống hệt seed đầu (dự đoán ít nhất 85%). Chỗ lệch đầu tiên là hòa điểm (chênh logit 0,031) ở câu đầu tiên. Tham chiếu là chính sách có học, nên một token khác làm trọng số khác đi đôi chút và ảnh hưởng các vòng sau; ngưỡng 85% lấy từ tham chiếu không học. Trên model nhỏ chạy CPU các seed trùng tuyệt đối. Dựng lại từ log cho đúng mọi V và tham chiếu.
+- Lossless tới hòa điểm: 262 chỗ lệch output, chênh logit lớn nhất 0,0625. Câu đúng 116–117/300 ở cả mười cấu hình (output cắt ở 256 token).
+
+Tổng sổ sau phiên 17: đăng ký 277 mục (P1–P278, không có P72), đã chấm 246, 220 đứng.
+
 ## GB10: kịch bản 10 và kịch bản 12 (P263–P278, ghi 31/12/2026 trước khi chạy)
 
 Chạy bằng `scripts/mimir_gb10_select.py`: phần A (gói G, Qwen, 300 câu holdout), phần B (gói H, Llama, 200 câu toán, có DFlash), phần C (gói N như phiên 17, so output với target của phần A).

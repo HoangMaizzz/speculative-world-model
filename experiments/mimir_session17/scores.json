@@ -1,0 +1,1489 @@
+{
+ "N": {
+  "result": {
+   "prompts": 300,
+   "table": {
+    "N1": {
+     "ms_per_token": 22.491,
+     "tokens_per_second": 44.46,
+     "drafter_calls_per_100": 35.26,
+     "target_calls_per_100": 11.45,
+     "drafter_time_share": 0.565,
+     "ms_per_drafter_call": 36.01,
+     "build_ms_per_call": 0.347,
+     "learn_ms_per_call": 0.017,
+     "tokens_per_round": 8.736,
+     "same_output_as_target": 272
+    },
+    "N10": {
+     "ms_per_token": 21.141,
+     "tokens_per_second": 47.3,
+     "drafter_calls_per_100": 30.3,
+     "target_calls_per_100": 10.7,
+     "drafter_time_share": 0.519,
+     "ms_per_drafter_call": 36.22,
+     "build_ms_per_call": 0.335,
+     "learn_ms_per_call": 0.017,
+     "tokens_per_round": 9.341,
+     "same_output_as_target": 277
+    },
+    "N2": {
+     "ms_per_token": 20.271,
+     "tokens_per_second": 49.33,
+     "drafter_calls_per_100": 28.47,
+     "target_calls_per_100": 10.98,
+     "drafter_time_share": 0.533,
+     "ms_per_drafter_call": 37.92,
+     "build_ms_per_call": 1.447,
+     "learn_ms_per_call": 0.128,
+     "tokens_per_round": 9.108,
+     "same_output_as_target": 277
+    },
+    "N3": {
+     "ms_per_token": 20.946,
+     "tokens_per_second": 47.74,
+     "drafter_calls_per_100": 29.17,
+     "target_calls_per_100": 11.62,
+     "drafter_time_share": 0.528,
+     "ms_per_drafter_call": 37.94,
+     "build_ms_per_call": 1.36,
+     "learn_ms_per_call": 0.111,
+     "tokens_per_round": 8.607,
+     "same_output_as_target": 272
+    },
+    "N4": {
+     "ms_per_token": 20.275,
+     "tokens_per_second": 49.32,
+     "drafter_calls_per_100": 28.46,
+     "target_calls_per_100": 10.99,
+     "drafter_time_share": 0.532,
+     "ms_per_drafter_call": 37.89,
+     "build_ms_per_call": 1.38,
+     "learn_ms_per_call": 0.122,
+     "tokens_per_round": 9.1,
+     "same_output_as_target": 275
+    },
+    "N5": {
+     "ms_per_token": 18.499,
+     "tokens_per_second": 54.06,
+     "drafter_calls_per_100": 23.39,
+     "target_calls_per_100": 9.68,
+     "drafter_time_share": 0.499,
+     "ms_per_drafter_call": 39.44,
+     "build_ms_per_call": 1.383,
+     "learn_ms_per_call": 0.118,
+     "tokens_per_round": 10.327,
+     "same_output_as_target": 274
+    },
+    "N6": {
+     "ms_per_token": 19.743,
+     "tokens_per_second": 50.65,
+     "drafter_calls_per_100": 25.09,
+     "target_calls_per_100": 10.7,
+     "drafter_time_share": 0.486,
+     "ms_per_drafter_call": 38.26,
+     "build_ms_per_call": 1.37,
+     "learn_ms_per_call": 0.105,
+     "tokens_per_round": 9.346,
+     "same_output_as_target": 273
+    },
+    "N7": {
+     "ms_per_token": 18.555,
+     "tokens_per_second": 53.89,
+     "drafter_calls_per_100": 23.45,
+     "target_calls_per_100": 9.68,
+     "drafter_time_share": 0.499,
+     "ms_per_drafter_call": 39.46,
+     "build_ms_per_call": 1.374,
+     "learn_ms_per_call": 0.115,
+     "tokens_per_round": 10.327,
+     "same_output_as_target": 271
+    },
+    "N8": {
+     "ms_per_token": 18.037,
+     "tokens_per_second": 55.44,
+     "drafter_calls_per_100": 23.56,
+     "target_calls_per_100": 9.64,
+     "drafter_time_share": 0.487,
+     "ms_per_drafter_call": 37.31,
+     "build_ms_per_call": 0.501,
+     "learn_ms_per_call": 0.018,
+     "tokens_per_round": 10.379,
+     "same_output_as_target": 274
+    },
+    "N9": {
+     "ms_per_token": 18.021,
+     "tokens_per_second": 55.49,
+     "drafter_calls_per_100": 23.52,
+     "target_calls_per_100": 9.64,
+     "drafter_time_share": 0.487,
+     "ms_per_drafter_call": 37.3,
+     "build_ms_per_call": 0.497,
+     "learn_ms_per_call": 0.018,
+     "tokens_per_round": 10.376,
+     "same_output_as_target": 273
+    }
+   },
+   "latency": {
+    "N1": {
+     "ms_per_token": [
+      22.211,
+      28.742
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "N10": {
+     "ms_per_token": [
+      20.764,
+      28.54
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "N2": {
+     "ms_per_token": [
+      20.032,
+      26.499
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "N3": {
+     "ms_per_token": [
+      20.671,
+      27.109
+     ],
+     "replay_ms": [
+      5.114,
+      11.339
+     ],
+     "wait_ms": [
+      0.008,
+      0.011
+     ]
+    },
+    "N4": {
+     "ms_per_token": [
+      20.025,
+      26.378
+     ],
+     "replay_ms": [
+      5.641,
+      11.954
+     ],
+     "wait_ms": [
+      0.008,
+      0.011
+     ]
+    },
+    "N5": {
+     "ms_per_token": [
+      18.372,
+      25.693
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "N6": {
+     "ms_per_token": [
+      19.477,
+      26.942
+     ],
+     "replay_ms": [
+      4.769,
+      11.299
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    },
+    "N7": {
+     "ms_per_token": [
+      18.406,
+      25.4
+     ],
+     "replay_ms": [
+      5.144,
+      11.605
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    },
+    "N8": {
+     "ms_per_token": [
+      17.937,
+      24.624
+     ],
+     "replay_ms": [
+      1.929,
+      4.798
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    },
+    "N9": {
+     "ms_per_token": [
+      17.941,
+      24.424
+     ],
+     "replay_ms": [
+      1.938,
+      4.84
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    }
+   },
+   "tokens": 73611,
+   "ratios": {
+    "all": {
+     "N2 / N1": [
+      1.1095,
+      1.1003,
+      1.1192
+     ],
+     "N3 / N1": [
+      1.0738,
+      1.0658,
+      1.0826
+     ],
+     "N4 / N1": [
+      1.1093,
+      1.1002,
+      1.1189
+     ],
+     "N5 / N1": [
+      1.2158,
+      1.2031,
+      1.2294
+     ],
+     "N6 / N1": [
+      1.1392,
+      1.1301,
+      1.1488
+     ],
+     "N7 / N1": [
+      1.2121,
+      1.1998,
+      1.2255
+     ],
+     "N8 / N1": [
+      1.2469,
+      1.2342,
+      1.2603
+     ],
+     "N9 / N1": [
+      1.2481,
+      1.2355,
+      1.2615
+     ],
+     "N10 / N1": [
+      1.0639,
+      1.0567,
+      1.071
+     ],
+     "N4 / N3": [
+      1.0331,
+      1.0283,
+      1.0378
+     ],
+     "N4 / N2": [
+      0.9998,
+      0.9976,
+      1.0021
+     ],
+     "N7 / N6": [
+      1.064,
+      1.0567,
+      1.0716
+     ],
+     "N7 / N5": [
+      0.997,
+      0.9941,
+      0.9998
+     ],
+     "N9 / N8": [
+      1.0009,
+      0.9991,
+      1.0027
+     ],
+     "N5 / N2": [
+      1.0958,
+      1.0875,
+      1.1041
+     ],
+     "N6 / N3": [
+      1.0609,
+      1.0535,
+      1.0683
+     ],
+     "N7 / N4": [
+      1.0927,
+      1.085,
+      1.1005
+     ],
+     "N6 / N10": [
+      1.0708,
+      1.0636,
+      1.0786
+     ],
+     "N7 / N10": [
+      1.1394,
+      1.127,
+      1.1526
+     ]
+    },
+    "math500": {
+     "N2 / N1": [
+      1.1213,
+      1.1012,
+      1.1432
+     ],
+     "N3 / N1": [
+      1.0903,
+      1.0721,
+      1.1097
+     ],
+     "N4 / N1": [
+      1.1216,
+      1.1022,
+      1.1429
+     ],
+     "N5 / N1": [
+      1.2075,
+      1.1824,
+      1.2349
+     ],
+     "N6 / N1": [
+      1.1344,
+      1.1161,
+      1.1537
+     ],
+     "N7 / N1": [
+      1.2062,
+      1.1816,
+      1.2329
+     ],
+     "N8 / N1": [
+      1.247,
+      1.2207,
+      1.2758
+     ],
+     "N9 / N1": [
+      1.2464,
+      1.2202,
+      1.2741
+     ],
+     "N10 / N1": [
+      1.0465,
+      1.0322,
+      1.061
+     ],
+     "N4 / N3": [
+      1.0287,
+      1.019,
+      1.039
+     ],
+     "N4 / N2": [
+      1.0002,
+      0.9965,
+      1.0039
+     ],
+     "N7 / N6": [
+      1.0633,
+      1.0492,
+      1.0785
+     ],
+     "N7 / N5": [
+      0.999,
+      0.9925,
+      1.0051
+     ],
+     "N9 / N8": [
+      0.9995,
+      0.9959,
+      1.0031
+     ],
+     "N5 / N2": [
+      1.0768,
+      1.059,
+      1.0941
+     ],
+     "N6 / N3": [
+      1.0404,
+      1.0279,
+      1.0534
+     ],
+     "N7 / N4": [
+      1.0755,
+      1.0601,
+      1.0911
+     ],
+     "N6 / N10": [
+      1.084,
+      1.0687,
+      1.1008
+     ],
+     "N7 / N10": [
+      1.1527,
+      1.1265,
+      1.1814
+     ]
+    },
+    "mbpp": {
+     "N2 / N1": [
+      1.1278,
+      1.1102,
+      1.146
+     ],
+     "N3 / N1": [
+      1.0783,
+      1.064,
+      1.0942
+     ],
+     "N4 / N1": [
+      1.1281,
+      1.1108,
+      1.1464
+     ],
+     "N5 / N1": [
+      1.2432,
+      1.2173,
+      1.2711
+     ],
+     "N6 / N1": [
+      1.143,
+      1.1264,
+      1.1605
+     ],
+     "N7 / N1": [
+      1.2395,
+      1.2144,
+      1.2672
+     ],
+     "N8 / N1": [
+      1.2687,
+      1.2443,
+      1.2951
+     ],
+     "N9 / N1": [
+      1.2707,
+      1.2462,
+      1.2974
+     ],
+     "N10 / N1": [
+      1.0579,
+      1.047,
+      1.0688
+     ],
+     "N4 / N3": [
+      1.0462,
+      1.0372,
+      1.0555
+     ],
+     "N4 / N2": [
+      1.0003,
+      0.997,
+      1.0045
+     ],
+     "N7 / N6": [
+      1.0844,
+      1.0714,
+      1.0983
+     ],
+     "N7 / N5": [
+      0.997,
+      0.9924,
+      1.0016
+     ],
+     "N9 / N8": [
+      1.0016,
+      0.9991,
+      1.0042
+     ],
+     "N5 / N2": [
+      1.1024,
+      1.0868,
+      1.119
+     ],
+     "N6 / N3": [
+      1.06,
+      1.0474,
+      1.0723
+     ],
+     "N7 / N4": [
+      1.0987,
+      1.0843,
+      1.1141
+     ],
+     "N6 / N10": [
+      1.0804,
+      1.0679,
+      1.094
+     ],
+     "N7 / N10": [
+      1.1716,
+      1.1484,
+      1.1967
+     ]
+    },
+    "gsm8k": {
+     "N2 / N1": [
+      1.0652,
+      1.0542,
+      1.0769
+     ],
+     "N3 / N1": [
+      1.0444,
+      1.0323,
+      1.0574
+     ],
+     "N4 / N1": [
+      1.0641,
+      1.053,
+      1.0762
+     ],
+     "N5 / N1": [
+      1.1537,
+      1.1381,
+      1.1707
+     ],
+     "N6 / N1": [
+      1.1155,
+      1.1003,
+      1.1314
+     ],
+     "N7 / N1": [
+      1.1463,
+      1.1309,
+      1.1626
+     ],
+     "N8 / N1": [
+      1.1871,
+      1.1695,
+      1.2054
+     ],
+     "N9 / N1": [
+      1.1879,
+      1.1704,
+      1.2058
+     ],
+     "N10 / N1": [
+      1.0729,
+      1.0596,
+      1.086
+     ],
+     "N4 / N3": [
+      1.0188,
+      1.0109,
+      1.0266
+     ],
+     "N4 / N2": [
+      0.999,
+      0.9948,
+      1.0031
+     ],
+     "N7 / N6": [
+      1.0276,
+      1.016,
+      1.0396
+     ],
+     "N7 / N5": [
+      0.9935,
+      0.9887,
+      0.9984
+     ],
+     "N9 / N8": [
+      1.0007,
+      0.9958,
+      1.0051
+     ],
+     "N5 / N2": [
+      1.0832,
+      1.071,
+      1.0957
+     ],
+     "N6 / N3": [
+      1.0681,
+      1.0525,
+      1.0841
+     ],
+     "N7 / N4": [
+      1.0772,
+      1.0645,
+      1.0905
+     ],
+     "N6 / N10": [
+      1.0397,
+      1.0276,
+      1.0526
+     ],
+     "N7 / N10": [
+      1.0683,
+      1.0527,
+      1.0852
+     ]
+    },
+    "humaneval": {
+     "N2 / N1": [
+      1.1191,
+      1.0954,
+      1.1458
+     ],
+     "N3 / N1": [
+      1.0819,
+      1.0623,
+      1.1036
+     ],
+     "N4 / N1": [
+      1.1183,
+      1.0949,
+      1.1441
+     ],
+     "N5 / N1": [
+      1.2675,
+      1.2326,
+      1.3064
+     ],
+     "N6 / N1": [
+      1.1745,
+      1.1526,
+      1.1996
+     ],
+     "N7 / N1": [
+      1.2666,
+      1.2339,
+      1.3037
+     ],
+     "N8 / N1": [
+      1.2926,
+      1.2604,
+      1.3278
+     ],
+     "N9 / N1": [
+      1.2954,
+      1.2627,
+      1.3308
+     ],
+     "N10 / N1": [
+      1.0922,
+      1.0713,
+      1.115
+     ],
+     "N4 / N3": [
+      1.0336,
+      1.0222,
+      1.0444
+     ],
+     "N4 / N2": [
+      0.9993,
+      0.9917,
+      1.0061
+     ],
+     "N7 / N6": [
+      1.0784,
+      1.0577,
+      1.1015
+     ],
+     "N7 / N5": [
+      0.9993,
+      0.9905,
+      1.007
+     ],
+     "N9 / N8": [
+      1.0021,
+      0.9977,
+      1.0064
+     ],
+     "N5 / N2": [
+      1.1327,
+      1.1112,
+      1.1551
+     ],
+     "N6 / N3": [
+      1.0855,
+      1.0641,
+      1.1099
+     ],
+     "N7 / N4": [
+      1.1326,
+      1.1129,
+      1.1542
+     ],
+     "N6 / N10": [
+      1.0754,
+      1.0569,
+      1.0961
+     ],
+     "N7 / N10": [
+      1.1597,
+      1.1235,
+      1.202
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "N2 / N1": [
+     19.2434,
+     18.1951,
+     20.3231
+    ],
+    "N3 / N1": [
+     17.2784,
+     16.1424,
+     18.4823
+    ],
+    "N4 / N1": [
+     19.2698,
+     18.1978,
+     20.3866
+    ],
+    "N5 / N1": [
+     33.6699,
+     32.6111,
+     34.7522
+    ],
+    "N6 / N1": [
+     28.8505,
+     27.8349,
+     29.9042
+    ],
+    "N7 / N1": [
+     33.4864,
+     32.4335,
+     34.5739
+    ],
+    "N8 / N1": [
+     33.1818,
+     32.147,
+     34.2284
+    ],
+    "N9 / N1": [
+     33.2897,
+     32.2554,
+     34.3372
+    ],
+    "N10 / N1": [
+     14.069,
+     13.1623,
+     14.9473
+    ],
+    "N4 / N3": [
+     2.4073,
+     1.8551,
+     2.9551
+    ],
+    "N4 / N2": [
+     0.0327,
+     -0.1811,
+     0.2631
+    ],
+    "N7 / N6": [
+     6.5157,
+     5.8015,
+     7.2423
+    ],
+    "N7 / N5": [
+     -0.2766,
+     -0.6312,
+     0.0633
+    ],
+    "N9 / N8": [
+     0.1615,
+     -0.047,
+     0.3669
+    ],
+    "N5 / N2": [
+     17.8642,
+     17.1891,
+     18.5572
+    ],
+    "N6 / N3": [
+     13.9892,
+     13.3042,
+     14.6765
+    ],
+    "N7 / N4": [
+     17.6101,
+     16.9318,
+     18.2872
+    ],
+    "N6 / N10": [
+     17.2017,
+     16.088,
+     18.3783
+    ],
+    "N7 / N10": [
+     22.5966,
+     21.4071,
+     23.8426
+    ]
+   },
+   "tokens_per_draft": {
+    "N1": 9.367,
+    "N2": 9.964,
+    "N3": 9.1,
+    "N4": 9.965,
+    "N5": 8.728,
+    "N6": 7.927,
+    "N7": 8.75,
+    "N8": 8.813,
+    "N9": 8.807,
+    "N10": 7.927
+   },
+   "target_build_ms": {
+    "N5": 3.567,
+    "N6": 0.466,
+    "N7": 3.601,
+    "N8": 0.957,
+    "N9": 0.941,
+    "N10": 0.491
+   },
+   "same_drafts": {
+    "N6 / N10": {
+     "rounds": 7300,
+     "same": 6954,
+     "share": 0.9526
+    }
+   },
+   "target_calls_pct": {
+    "N6 / N10": [
+     -0.0499,
+     -0.2859,
+     0.1916
+    ]
+   },
+   "draws": {
+    "N3": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8550,
+     "calls": {
+      "tuned:hrd": 25637,
+      "fixed:hsrdn": 29899,
+      "bucket:hsrdn": 26064,
+      "tuned:hsrdn": 25515,
+      "mimir:hsrdn": 21831,
+      "mimirx:hsrdn": 21433
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.14,
+      "expected": 0.163
+     },
+     "expected_calls": 21468.0,
+     "best_calls": 21433.0,
+     "bound_calls": 21661.7,
+     "bound_pct": 1.067,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0006,
+      "bucket:hsrdn": 0.0011,
+      "tuned:hsrdn": 0.0035,
+      "mimir:hsrdn": 0.0637,
+      "mimirx:hsrdn": 0.9311
+     },
+     "replay_ms": 5.701,
+     "wait_ms": 0.0082,
+     "longest_wait_ms": 0.08
+    },
+    "N4": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 8090,
+     "calls": {
+      "tuned:hrd": 27315,
+      "fixed:hsrdn": 30582,
+      "bucket:hsrdn": 26511,
+      "tuned:hsrdn": 26152,
+      "mimir:hsrdn": 21786,
+      "mimirx:hsrdn": 20936
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.096,
+      "expected": 0.139
+     },
+     "expected_calls": 20965.2,
+     "best_calls": 20936.0,
+     "bound_calls": 21187.3,
+     "bound_pct": 1.2,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0002,
+      "bucket:hsrdn": 0.0004,
+      "tuned:hsrdn": 0.0019,
+      "mimir:hsrdn": 0.0198,
+      "mimirx:hsrdn": 0.9778
+     },
+     "replay_ms": 6.222,
+     "wait_ms": 0.0082,
+     "longest_wait_ms": 0.06
+    },
+    "N6": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 7875,
+     "calls": {
+      "tuned:hrd": 22269,
+      "fixed:hsrdn": 25336,
+      "bucket:hsrdn": 22279,
+      "tuned:hsrdn": 21753,
+      "mimir:hsrdn": 18759,
+      "mimirx:hsrdn": 18427
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.201,
+      "expected": 0.2
+     },
+     "expected_calls": 18463.9,
+     "best_calls": 18427.0,
+     "bound_calls": 18636.9,
+     "bound_pct": 1.139,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0008,
+      "bucket:hsrdn": 0.0011,
+      "tuned:hsrdn": 0.0043,
+      "mimir:hsrdn": 0.0935,
+      "mimirx:hsrdn": 0.9003
+     },
+     "replay_ms": 5.46,
+     "wait_ms": 0.0083,
+     "longest_wait_ms": 0.06
+    },
+    "N7": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrdn",
+      "bucket:hsrdn",
+      "tuned:hsrdn",
+      "mimir:hsrdn",
+      "mimirx:hsrdn"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 7127,
+     "calls": {
+      "tuned:hrd": 22892,
+      "fixed:hsrdn": 24904,
+      "bucket:hsrdn": 21913,
+      "tuned:hsrdn": 21448,
+      "mimir:hsrdn": 17954,
+      "mimirx:hsrdn": 17231
+     },
+     "best": "mimirx:hsrdn",
+     "above_best_pct": {
+      "made": 0.168,
+      "expected": 0.17
+     },
+     "expected_calls": 17260.3,
+     "best_calls": 17231.0,
+     "bound_calls": 17457.2,
+     "bound_pct": 1.313,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0,
+      "fixed:hsrdn": 0.0004,
+      "bucket:hsrdn": 0.001,
+      "tuned:hsrdn": 0.0025,
+      "mimir:hsrdn": 0.0195,
+      "mimirx:hsrdn": 0.9766
+     },
+     "replay_ms": 5.782,
+     "wait_ms": 0.0085,
+     "longest_wait_ms": 0.06
+    },
+    "N8": {
+     "policies": [
+      "fixed:hsrd",
+      "bucket:hsrd",
+      "tuned:hsrd",
+      "mimir:hsrd",
+      "mimirx:hsrd"
+     ],
+     "guide": "tuned:hsrd",
+     "rounds": 7090,
+     "calls": {
+      "fixed:hsrd": 19871,
+      "bucket:hsrd": 18898,
+      "tuned:hsrd": 17304,
+      "mimir:hsrd": 17861,
+      "mimirx:hsrd": 17436
+     },
+     "best": "tuned:hsrd",
+     "above_best_pct": {
+      "made": 0.185,
+      "expected": 0.097
+     },
+     "expected_calls": 17320.7,
+     "best_calls": 17304.0,
+     "bound_calls": 17402.8,
+     "bound_pct": 0.571,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "fixed:hsrd": 0.001,
+      "bucket:hsrd": 0.0011,
+      "tuned:hsrd": 0.9597,
+      "mimir:hsrd": 0.0056,
+      "mimirx:hsrd": 0.0326
+     },
+     "replay_ms": 2.266,
+     "wait_ms": 0.0083,
+     "longest_wait_ms": 0.06
+    },
+    "N9": {
+     "policies": [
+      "fixed:hsrd",
+      "bucket:hsrd",
+      "tuned:hsrd",
+      "mimir:hsrd",
+      "mimirx:hsrd"
+     ],
+     "guide": "fixed:hsrd",
+     "rounds": 7092,
+     "calls": {
+      "fixed:hsrd": 19857,
+      "bucket:hsrd": 18892,
+      "tuned:hsrd": 17291,
+      "mimir:hsrd": 17860,
+      "mimirx:hsrd": 17440
+     },
+     "best": "tuned:hsrd",
+     "above_best_pct": {
+      "made": 0.098,
+      "expected": 0.091
+     },
+     "expected_calls": 17306.8,
+     "best_calls": 17291.0,
+     "bound_calls": 17390.1,
+     "bound_pct": 0.573,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "fixed:hsrd": 0.0013,
+      "bucket:hsrd": 0.001,
+      "tuned:hsrd": 0.9693,
+      "mimir:hsrd": 0.0037,
+      "mimirx:hsrd": 0.0248
+     },
+     "replay_ms": 2.274,
+     "wait_ms": 0.0084,
+     "longest_wait_ms": 0.06
+    }
+   },
+   "output_differences": {
+    "differences": 262,
+    "without_gap": 0,
+    "largest": 0.0625,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 217,
+    "without_gap": 198,
+    "largest": 0.0312,
+    "above": []
+   },
+   "guides": {
+    "N3": {
+     "rounds": {
+      "tuned:hrd": 8550,
+      "fixed:hsrdn": 0,
+      "bucket:hsrdn": 0,
+      "tuned:hsrdn": 0,
+      "mimir:hsrdn": 0,
+      "mimirx:hsrdn": 0
+     },
+     "share": {
+      "tuned:hrd": 1.0,
+      "fixed:hsrdn": 0.0,
+      "bucket:hsrdn": 0.0,
+      "tuned:hsrdn": 0.0,
+      "mimir:hsrdn": 0.0,
+      "mimirx:hsrdn": 0.0
+     },
+     "changes": 0,
+     "last_change": 0,
+     "differ_from_log": 0
+    },
+    "N4": {
+     "rounds": {
+      "tuned:hrd": 1,
+      "fixed:hsrdn": 1,
+      "bucket:hsrdn": 0,
+      "tuned:hsrdn": 2,
+      "mimir:hsrdn": 0,
+      "mimirx:hsrdn": 8086
+     },
+     "share": {
+      "tuned:hrd": 0.0001,
+      "fixed:hsrdn": 0.0001,
+      "bucket:hsrdn": 0.0,
+      "tuned:hsrdn": 0.0002,
+      "mimir:hsrdn": 0.0,
+      "mimirx:hsrdn": 0.9995
+     },
+     "changes": 3,
+     "last_change": 4,
+     "differ_from_log": 0
+    },
+    "N6": {
+     "rounds": {
+      "tuned:hrd": 7875,
+      "fixed:hsrdn": 0,
+      "bucket:hsrdn": 0,
+      "tuned:hsrdn": 0,
+      "mimir:hsrdn": 0,
+      "mimirx:hsrdn": 0
+     },
+     "share": {
+      "tuned:hrd": 1.0,
+      "fixed:hsrdn": 0.0,
+      "bucket:hsrdn": 0.0,
+      "tuned:hsrdn": 0.0,
+      "mimir:hsrdn": 0.0,
+      "mimirx:hsrdn": 0.0
+     },
+     "changes": 0,
+     "last_change": 0,
+     "differ_from_log": 0
+    },
+    "N7": {
+     "rounds": {
+      "tuned:hrd": 1,
+      "fixed:hsrdn": 1,
+      "bucket:hsrdn": 0,
+      "tuned:hsrdn": 5,
+      "mimir:hsrdn": 0,
+      "mimirx:hsrdn": 7120
+     },
+     "share": {
+      "tuned:hrd": 0.0001,
+      "fixed:hsrdn": 0.0001,
+      "bucket:hsrdn": 0.0,
+      "tuned:hsrdn": 0.0007,
+      "mimir:hsrdn": 0.0,
+      "mimirx:hsrdn": 0.999
+     },
+     "changes": 3,
+     "last_change": 7,
+     "differ_from_log": 0
+    },
+    "N8": {
+     "rounds": {
+      "fixed:hsrd": 0,
+      "bucket:hsrd": 0,
+      "tuned:hsrd": 7090,
+      "mimir:hsrd": 0,
+      "mimirx:hsrd": 0
+     },
+     "share": {
+      "fixed:hsrd": 0.0,
+      "bucket:hsrd": 0.0,
+      "tuned:hsrd": 1.0,
+      "mimir:hsrd": 0.0,
+      "mimirx:hsrd": 0.0
+     },
+     "changes": 0,
+     "last_change": 0,
+     "differ_from_log": 0
+    },
+    "N9": {
+     "rounds": {
+      "fixed:hsrd": 2,
+      "bucket:hsrd": 0,
+      "tuned:hsrd": 7090,
+      "mimir:hsrd": 0,
+      "mimirx:hsrd": 0
+     },
+     "share": {
+      "fixed:hsrd": 0.0003,
+      "bucket:hsrd": 0.0,
+      "tuned:hsrd": 0.9997,
+      "mimir:hsrd": 0.0,
+      "mimirx:hsrd": 0.0
+     },
+     "changes": 1,
+     "last_change": 2,
+     "differ_from_log": 0
+    }
+   },
+   "nodes": {
+    "N5": {
+     "per_round": 31.94,
+     "tokens_accepted_per_100": 22.98
+    },
+    "N6": {
+     "per_round": 31.91,
+     "tokens_accepted_per_100": 19.92
+    },
+    "N7": {
+     "per_round": 31.94,
+     "tokens_accepted_per_100": 22.93
+    },
+    "N8": {
+     "per_round": 31.94,
+     "tokens_accepted_per_100": 22.45
+    },
+    "N9": {
+     "per_round": 31.93,
+     "tokens_accepted_per_100": 22.52
+    },
+    "N10": {
+     "per_round": 31.91,
+     "tokens_accepted_per_100": 19.89
+    }
+   },
+   "mean_sd": {
+    "N2 / N1": [
+     1.1095,
+     0.0048
+    ],
+    "N3 / N1": [
+     1.0739,
+     0.0043
+    ],
+    "N4 / N1": [
+     1.1093,
+     0.0047
+    ],
+    "N5 / N1": [
+     1.2159,
+     0.0067
+    ],
+    "N6 / N1": [
+     1.1393,
+     0.0047
+    ],
+    "N7 / N1": [
+     1.2123,
+     0.0065
+    ],
+    "N8 / N1": [
+     1.2471,
+     0.0066
+    ],
+    "N9 / N1": [
+     1.2482,
+     0.0066
+    ],
+    "N10 / N1": [
+     1.0639,
+     0.0036
+    ],
+    "N4 / N3": [
+     1.0331,
+     0.0024
+    ],
+    "N4 / N2": [
+     0.9998,
+     0.0011
+    ],
+    "N7 / N6": [
+     1.0641,
+     0.0038
+    ],
+    "N7 / N5": [
+     0.997,
+     0.0015
+    ],
+    "N9 / N8": [
+     1.0009,
+     0.0009
+    ],
+    "N5 / N2": [
+     1.0959,
+     0.0043
+    ],
+    "N6 / N3": [
+     1.0609,
+     0.0038
+    ],
+    "N7 / N4": [
+     1.0928,
+     0.004
+    ],
+    "N6 / N10": [
+     1.0709,
+     0.0038
+    ],
+    "N7 / N10": [
+     1.1395,
+     0.0066
+    ]
+   }
+  },
+  "verdicts": {
+   "P249": true,
+   "P250": true,
+   "P251": true,
+   "P252": true,
+   "P253": true,
+   "P254": true,
+   "P255": true,
+   "P256": true,
+   "P257": true,
+   "P258": true,
+   "P259": true,
+   "P260": true,
+   "P261": true
+  },
+  "conditions": {
+   "cận dưới 95% của N4/N3 và N7/N6 đều > 1": true,
+   "N7 không chậm hơn N5 quá 1%": true,
+   "cận dưới 95% của N9/N8 ≥ 0,995": true,
+   "số drafter call kỳ vọng không vượt cận trên của định lý": true
+  },
+  "next": "Mọi dự đoán đều đứng.",
+  "answers": {
+   "N1": {
+    "correct": 116,
+    "at_limit": 236
+   },
+   "N10": {
+    "correct": 116,
+    "at_limit": 235
+   },
+   "N2": {
+    "correct": 117,
+    "at_limit": 235
+   },
+   "N3": {
+    "correct": 117,
+    "at_limit": 235
+   },
+   "N4": {
+    "correct": 117,
+    "at_limit": 236
+   },
+   "N5": {
+    "correct": 116,
+    "at_limit": 236
+   },
+   "N6": {
+    "correct": 117,
+    "at_limit": 235
+   },
+   "N7": {
+    "correct": 117,
+    "at_limit": 235
+   },
+   "N8": {
+    "correct": 116,
+    "at_limit": 236
+   },
+   "N9": {
+    "correct": 116,
+    "at_limit": 236
+   }
+  }
+ },
+ "seeds": {
+  "prompts": 20,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "rounds_equal": {
+   "2": [
+    264,
+    426
+   ],
+   "3": [
+    259,
+    426
+   ]
+  },
+  "prompts_that_part": {
+   "2": 19,
+   "3": 18
+  },
+  "first_difference": [
+   {
+    "at": [
+     80,
+     3
+    ],
+    "prompt": "math500:342",
+    "logit_gap": 0.03125
+   },
+   {
+    "at": [
+     80,
+     3
+    ],
+    "prompt": "math500:342",
+    "logit_gap": 0.03125
+   }
+  ],
+  "same_guides": [
+   false,
+   false
+  ],
+  "verdicts": {
+   "P262": false
+  }
+ }
+}
