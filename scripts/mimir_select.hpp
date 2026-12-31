@@ -150,7 +150,7 @@ struct Select {
         }
         return calls;
     }
-    // ---- the guide while a draft is being written by policy `who`
+    // ---- the guide while a draft is being written by policy `who`; between two drafts another policy may become the guide (scenario 12)
     void begin(int who, int horizon) { active = who; room = horizon; draft.clear(); begun = -1; guide_empty = 0; }
     // the next token of the draft; returns the number of tokens of the guide's call when that call ends here, else 0
     int follow(int token) {

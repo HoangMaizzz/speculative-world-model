@@ -170,6 +170,7 @@ def phase(out, name, prompts, configs, build, q, p, eos, limit, left, targets=No
             assert e.weights() == rows[-1]["weights"].get(arm, []), f"{arm}: the replayed weights differ from the saved ones"
             if states[arm]:
                 states[arm].load(rows[-1]["handoff"][arm])
+                assert not hasattr(states[arm], "ybars") or states[arm].ybars == e.means, f"{arm}: the means of tokens per call differ from those of the log"
         if recycling:
             load_recycling(out, name, len(rows), shared.recycling.adj)
         if public:

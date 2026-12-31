@@ -60,6 +60,7 @@ int ms_build(void* h, int k, const int* ctx, int n, int depth, int* out, int* le
     return i;
 }
 void ms_learn(void* h, int k, const int* g, int n) { ((Select*)h)->learn(k, g, n); }
+void ms_set_guide(void* h, int k) { ((Select*)h)->guide = k; }
 void ms_begin(void* h, int who, int horizon) { ((Select*)h)->begin(who, horizon); }
 int ms_follow(void* h, int token) { return ((Select*)h)->follow(token); }
 int ms_guide_empty(void* h) { return ((Select*)h)->guide_empty; }

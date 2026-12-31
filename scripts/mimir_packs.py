@@ -1,4 +1,5 @@
-"""MimirDraft, Kaggle sessions 14 to 16: scenarios 10 and 11 of the script of 29/12/2026 (7th version; package A2 and D: 9th, 30/12), one process per package.
+"""MimirDraft, Kaggle sessions 14 to 17: scenarios 10 and 11 of the script of 29/12/2026 (7th version; package A2 and D: 9th, 30/12) and scenario 12
+(10th version, 31/12), one process per package.
 
   session 14   --pack A  scenario 11 A, Qwen2.5-1.5B -> 7B, 300 holdout prompts: memory added to a decoder that lacks it. A1-A10.
                --pack L  scenario 10 B on T4, Llama-3.2-1B -> 3.1-8B, 200 math prompts: selection beside the published baselines (DFlash: GB10 only)
@@ -9,6 +10,10 @@
                          (mimir_quality.py) and, where an output leaves the target's, the logits in FP32
                --pack R  if time is left, on the first 100 holdout prompts: 200 rounds of M5 drafted by every policy from one state (how far a
                          replayed number of calls is from a real one), then M5 in 3 orders of the prompts (R0-R2) with 3 seeds of the draw (S1-S3)
+  session 17   --pack N  scenario 12, the 300 holdout prompts: a guide that changes, and nodes for the target. N1-N9 of the script and N10, the guide of
+                         N6 alone: what the nodes give without any selection. Before it, N7 with 3 seeds of the draw on 20 prompts outside the
+                         holdout (seeds_N.json) and the same rounds rebuilt from the log alone.
+  on a GB10    G, H      scenario 10, parts A and B (mimir_gb10_select.py), and package N once more
 
 Policies are named "kind:sources" (mimir_select.hpp): h request, s store + earlier outputs, r rejected suffixes, d old drafts, n four useless
 sources (those of session 12: noise 4, seed 1, on the 6,032 texts), 0-2 the real sources of mimir_sources.py in package C, 0-3 in package M four
@@ -45,7 +50,7 @@ from mimir_selection import KINDS
 from mimir_session import LIMIT, RECYCLING, TARGET, pack, phase, restore
 
 ROOT = Path(__file__).resolve().parents[1]
-SESSION = dict(A=14, L=14, B=15, C=15, M=16, D=16, R=16)
+SESSION = dict(A=14, L=14, B=15, C=15, M=16, D=16, R=16, N=17)
 LIMITS = dict(D=1024)       # new tokens per prompt; the other packages: LIMIT
 SUFFIX = "suffix_decoding+mem_all"
 CALIBRATION, SKIP, SOURCES = 20, 4, 4
@@ -55,6 +60,7 @@ CALL_MS = (31.2, 37.4)      # ms of a drafter call without and with a tree, give
 TRANSFORMS = ("other_model", "old_code", "other_format")
 UNRELATED = ("dialogue_answers", "summaries", "news_articles", "dialogue_questions")
 ORDERS, REPEATED, PROBES = ("R0", "R1", "R2"), 100, 200
+WP, SEEDS, SEEDED = 32, (1, 2, 3), 20       # nodes for the target in scenario 12; package N first: seeds of the draw, prompts they run on
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,8 @@ class Decoder(Config):
     text_rate: bool = False     # kappa follows the text (mimir_selection.Frozen, call_ms)
     call_ms: tuple = ()         # draw on time instead of calls
     draw_seed: int = 0          # seed of the draw (0: the usual one)
+    means: bool = False         # tokens per call: one running mean for each policy (mimir_selection.Means)
+    moving: bool = False        # the guide of a round is the policy with the fewest calls so far
 
 
 def lineup(*policies, guide=None, costs, **more):
@@ -76,6 +84,11 @@ def lineup(*policies, guide=None, costs, **more):
 
 def five(sources):
     return tuple(f"{k}:{sources}" for k in KINDS)
+
+
+def scenario12(*policies, **more):
+    """N2 to N10 share one pair of constants, the text rate and the means per policy: they differ in the policies, the guide and the target's nodes"""
+    return lineup(*policies, costs="scored_noisy", text_rate=True, means=True, **more)
 
 
 def plain(cfg, costs="", **more):
@@ -129,16 +142,29 @@ ARMS = dict(
        "M7": lineup(BARE, *five("hsrd" + FAR), costs="bare"),
        "M8": lineup(BARE, *five("hrd"), costs="bare")},
     D={"select": lineup(*five("hsrd"), guide=FULL, costs="full")},
-    R={f"S{k}": lineup(BARE, *five("hsrdn"), costs="bare", draw_seed=k) for k in (1, 2, 3)})
+    R={f"S{k}": lineup(BARE, *five("hsrdn"), costs="bare", draw_seed=k) for k in (1, 2, 3)},
+    N={"N1": lineup(BARE, costs="bare"),
+       "N2": scenario12("mimirx:hsrdn"),
+       "N3": scenario12(BARE, *five("hsrdn")),
+       "N4": scenario12(BARE, *five("hsrdn"), moving=True),
+       "N5": scenario12("mimirx:hsrdn", target_nodes=WP),
+       "N6": scenario12(BARE, *five("hsrdn"), target_nodes=WP),
+       "N7": scenario12(BARE, *five("hsrdn"), moving=True, target_nodes=WP),
+       "N8": scenario12(*five("hsrd"), guide=FULL, target_nodes=WP),
+       "N9": scenario12(*five("hsrd"), moving=True, target_nodes=WP),
+       "N10": scenario12(BARE, target_nodes=WP)})
+# Scenario 10 on a GB10: the rows of the script, then the decoder of scenario 12 with and without the store, and the tuned policy with the target's
+# nodes, which need no selection. H (Llama) also runs DFlash (mimir_gb10_select.py).
+ARMS["G"] = ARMS["H"] = {**ARMS["L"], "tuned_cost32": plain(OLD_RULE["tuned64_cost"], target_nodes=WP), "moving32": ARMS["N"]["N9"], "moving32_bare": scenario12(*five("hrd"), moving=True, target_nodes=WP)}
 
 # constants -> the arm that is measured, alone and with the running rule
 CONSTANTS = dict(nomem=lineup("none", costs=""), full=lineup(FULL, costs=""), useless=lineup(USELESS, costs=""), bare=lineup(BARE, costs=""),
                  bare_noisy=lineup("tuned:hrdn", costs=""), noisy=lineup(NOISY, costs=""), inline=plain(OLD_RULE["tuned64_cost"]), scored=plain(OLD_RULE["mimirx64_cost"], **ROOTS), scored_noisy=lineup("mimirx:hsrdn", costs=""),
                  **{f"real{k}": lineup(f"tuned:hsrd{k}", costs="") for k in range(3)})
 SAME = dict(A=(("A1", "A3", "A5"), ("A6", "A8", "A10"), ("A2", "A7")), L=(), B=(("B6", "B10"), ("B7", "B11")), C=(("C1", "C2"), ("C0", "C6", "C7", "C8")),
-            M=(("M1", "M3", "M5", "M6", "M7", "M8"),), D=(), R=(("S1", "S2", "S3"),))
-PUBLIC = dict(L=(SUFFIX, RECYCLING))
-RECORDED = ("A", "B", "C", "M", "R")      # packages checked against the recorded outputs of the target
+            M=(("M1", "M3", "M5", "M6", "M7", "M8"),), D=(), R=(("S1", "S2", "S3"),), N=(("N10", "N6"),), G=(), H=())
+PUBLIC = dict.fromkeys("LGH", (SUFFIX, RECYCLING))
+RECORDED = ("A", "B", "C", "M", "R", "N")      # packages checked against the recorded outputs of the target
 
 
 def needed(name):
@@ -162,7 +188,7 @@ def spare(documents, count=CALIBRATION):
 
 def workload(name):
     """prompts, prompts outside the evaluation, the store they are decoded with, the store, extra sources, EOS ids, model revisions"""
-    if name == "L":
+    if name in ("L", "H"):
         from mimir_session5 import workload as llama
         prompts, documents, eos, models = llama("llama")
         outside, store = spare(documents)
@@ -198,11 +224,14 @@ def make(cfg, eos, vocab, documents, extras=()):
 
 def stop_rule(cfg, costs):
     from frontier_e2e_core import Handoff
-    from mimir_selection import Frozen, Reference
+    from mimir_selection import Frozen, Means, Reference
     if not cfg.costs:
         return Handoff(mode=cfg.stop)
     c = costs[cfg.costs]
-    return (Reference if cfg.stop == "reference" else Frozen)(c["q_ms"], **(dict(call_ms=(c["q_ms"], c["p_ms"])) if cfg.text_rate else dict(rate=c["rate"])))
+    pace = dict(call_ms=(c["q_ms"], c["p_ms"])) if cfg.text_rate else dict(rate=c["rate"])
+    if cfg.means:
+        return Means(c["q_ms"], len(cfg.policies), **pace)
+    return (Reference if cfg.stop == "reference" else Frozen)(c["q_ms"], **pace)
 
 
 def calibrate(out, name, prompts, documents, extras, eos, q, p, limit):
@@ -212,8 +241,8 @@ def calibrate(out, name, prompts, documents, extras, eos, q, p, limit):
     from mimir_engine import run
     path = out/f"costs_{name}.json"
     costs = json.loads(path.read_bytes()) if path.is_file() else {}
-    earlier = out/"costs_M.json"
-    if name == "R" and not costs and earlier.is_file():       # the decoder of package M, in the same session: the same constants
+    earlier = out/f"costs_{dict(R='M', N='G').get(name)}.json"
+    if not costs and earlier.is_file():       # measured for an earlier package of the same session, on the same prompts: the same constants
         costs = {k: v for k, v in json.loads(earlier.read_bytes()).items() if k in needed(name)}
         atomic(path, costs)
     for key in needed(name):
@@ -311,18 +340,67 @@ def probes(out, prompts, documents, eos, q, p, limit, costs, seed=16):
     print(f"Replay against real drafts: {len(rows)} rounds, {sum(g > 0 for g in gap)}/{len(gap)} counts differ, largest difference {max(gap, default=0)}", flush=True)
 
 
+def same_whatever_is_drawn(out, prompts, documents, eos, q, p, limit, costs):
+    """seeds_N.json: N7 with three seeds of the draw, untimed. Drafts, outputs, V and guides should not depend on the seed; in FP16 a near tie
+    may still fall the other way, since the drafted tree differs. Kept: the first difference of each prompt, and for the first of all its logits.
+    Then a new decoder is brought to the same state from the log alone, which must give every logged V and guide (as on a resume)."""
+    from benchmark_online_corpus import atomic
+    from mimir_engine import run
+    from mimir_session import compare, draft_difference
+    path = out/"seeds_N.json"
+    if path.is_file():
+        return
+    from frontier_e2e_core import DRAFT
+    runs, cfg = {}, ARMS["N"]["N7"]
+    for s in SEEDS:
+        one = replace(cfg, draw_seed=s)
+        engine, state = make(one, eos, q.config.vocab_size, documents), stop_rule(one, costs)
+        runs[s] = [run(q, p, prompt, engine, eos, limit, state) for _, _, prompt in prompts]
+        if s == SEEDS[0]:
+            rebuilt = make(one, eos, q.config.vocab_size, documents)
+            for (_, _, prompt), r in zip(prompts, runs[s]):
+                rebuilt.replay(prompt, r, DRAFT, limit)             # asserts every V and guide
+            assert rebuilt.weights() == engine.weights() and rebuilt.means == state.ybars, "the state rebuilt from the log differs"
+            del rebuilt
+        del engine
+    base, found = runs[SEEDS[0]], {}
+    for s in SEEDS[1:]:
+        parted, same, rounds = [], 0, 0
+        for (pid, _, prompt), a, b in zip(prompts, base, runs[s]):
+            at = draft_difference(a, b)
+            if at is not None:
+                parted.append(dict(id=pid, at=at if isinstance(at, str) else list(at)))
+                if len(parted) == 1:
+                    outputs, drafts = compare(prompt, dict(a=a, b=b), a["tokens"], "a", q, p)
+                    parted[0] |= dict(draft=drafts.get("b"), output=outputs.get("b"))
+            other = {x["offset"]: x for x in b["rounds"]}
+            for x in a["rounds"]:
+                y = other.get(x["offset"])
+                rounds, same = rounds + 1, same + (y is not None and (x["draft"], x["emitted"], x["V"], x["guide"]) == (y["draft"], y["emitted"], y["V"], y["guide"]))
+        found[s] = dict(rounds=rounds, same=same, prompts_that_part=parted)
+    atomic(path, dict(arm="N7", seeds=SEEDS, prompts=[i for i, _, _ in prompts], against_first=found, guides={s: [[x["guide"] for x in r["rounds"]] for r in rs] for s, rs in runs.items()},
+                      policies={s: [[x["policy"] for x in r["rounds"]] for r in rs] for s, rs in runs.items()}))
+    print(f"N7 with seeds {SEEDS}: rounds equal to the first seed {({s: (v['same'], v['rounds']) for s, v in found.items()})}; the log alone gives the same V and guides", flush=True)
+
+
+def texts(out, name, folder):
+    """texts_<pack>.json: every output as text, to be graded"""
+    from benchmark_online_corpus import atomic
+    from transformers import AutoTokenizer
+    if not (out/f"texts_{name}.json").is_file():
+        rows, tokenizer = [json.loads(f.read_bytes()) for f in sorted((out/name).glob("*.json"))], AutoTokenizer.from_pretrained(folder)
+        atomic(out/f"texts_{name}.json", {r["id"]: {a: tokenizer.decode(x["tokens"], skip_special_tokens=True) for a, x in r["runs"].items()} for r in rows})
+
+
 def quality(out, prompts, folder, p, eos):
     """texts_D.json and divergence_D.json, from the finished rows of package D"""
     from benchmark_online_corpus import atomic
-    from transformers import AutoTokenizer
     from mimir_quality import divergences
     rows = [json.loads(f.read_bytes()) for f in sorted((out/"D").glob("*.json"))]
-    if not (out/"texts_D.json").is_file():
-        tokenizer = AutoTokenizer.from_pretrained(folder)
-        atomic(out/"texts_D.json", {r["id"]: {a: tokenizer.decode(x["tokens"], skip_special_tokens=True) for a, x in r["runs"].items()} for r in rows})
+    texts(out, "D", folder)
     if not (out/"divergence_D.json").is_file():
-        texts = {i: t for i, _, t in prompts}
-        places = [dict(id=r["id"], arm=a, position=d["position"], reference_token=d["reference_token"], other_token=d["other_token"], prefix=list(texts[r["id"]]) + r["runs"][TARGET]["tokens"][:d["position"]])
+        asked = {i: t for i, _, t in prompts}
+        places = [dict(id=r["id"], arm=a, position=d["position"], reference_token=d["reference_token"], other_token=d["other_token"], prefix=list(asked[r["id"]]) + r["runs"][TARGET]["tokens"][:d["position"]])
                   for r in rows for a, d in r["outputs"].items() if "reference_token" in d]
         atomic(out/"divergence_D.json", divergences(p, folder, places))
         print(f"FP32: {len(places)} places where an output leaves the target's", flush=True)
@@ -406,7 +484,7 @@ def main():
     name, out, suffix_build = args.pack, args.output, Path(tempfile.gettempdir())/"mimir_suffix_build"
     out.mkdir(parents=True, exist_ok=True)
     if args.resume:
-        restore(out, args.resume, [x for n in SESSION if SESSION[n] == SESSION[name] for x in (n, f"costs_{n}.json", f"manifest_{n}.json")] + ["state", "target_nodes.json", "memory.json", "texts_D.json", "divergence_D.json", "probes_R.json", *(ORDERS if SESSION[name] == SESSION["R"] else ())])
+        restore(out, args.resume, [x for n in SESSION if SESSION[n] == SESSION[name] for x in (n, f"costs_{n}.json", f"manifest_{n}.json")] + ["state", "target_nodes.json", "memory.json", "texts_D.json", "texts_N.json", "divergence_D.json", "probes_R.json", "seeds_N.json", *(ORDERS if SESSION[name] == SESSION["R"] else ())])
     devices = device_profile.check(torch)
     library()
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -452,11 +530,15 @@ def main():
         costs = calibrate(out, name, outside[:CALIBRATION], spare_store, extras, eos, q, p, LIMIT)
         nodes = choose_nodes(out, outside[CALIBRATION:CALIBRATION + CHOICE_PROMPTS], documents, eos, q, p, LIMIT, costs) if name == "B" else None
         note(costs={k: {x: y for x, y in v.items() if x != "log"} for k, v in costs.items()}, target_nodes=nodes)
+        if name == "N":
+            same_whatever_is_drawn(out, outside[CALIBRATION:CALIBRATION + SEEDED], documents, eos, q, p, LIMIT, costs)
         print(f"Package {name}: ready after {(perf_counter()-started)/60:.1f} min", flush=True)
         finished = experiment(out, name, prompts, documents, extras, eos, q, p, limit, lambda: args.hours*3600 - (perf_counter()-started), costs, nodes, suffix_build,
                               known_targets() if name in RECORDED else None)
         if name == "D" and finished:
             quality(out, prompts, paths[family["target"]], p, eos)
+        if name == "N" and finished:
+            texts(out, name, paths[family["target"]])
     atomic(out/f"status_{name}.json", dict(finished=finished))
     pack(out, archive(name))
     print(f"Package {name} {'finished' if finished else 'paused'}: {out/archive(name)}", flush=True)

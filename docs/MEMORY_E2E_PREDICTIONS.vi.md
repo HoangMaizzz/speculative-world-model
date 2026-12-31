@@ -2159,3 +2159,68 @@ Dữ liệu và bảng đầy đủ: `experiments/mimir_session16/` (có `qualit
 **Lập chỉ mục trên Kaggle, một luồng CPU:** kho 3,4 giây; 4 nguồn vô ích 20,5 giây; 4 nguồn thật không liên quan 0,17 giây.
 
 Tổng sổ: đăng ký 247 mục, đã chấm 232, 207 đứng.
+
+## Phiên Kaggle 17: kịch bản 12, tham chiếu thay đổi và bộ nhớ ở target (P249–P262, ghi 31/12/2026 trước khi chạy)
+
+Theo kịch bản bản 10 (31/12/2026). Gói N của `scripts/mimir_packs.py`, chấm bằng `scripts/mimir_score11.py`. Qwen 1.5B → 7B, T4 ×2, 300 câu holdout, mười cấu hình xen kẽ trong một phiên.
+
+**Đã cài:**
+
+- *Chọn tham chiếu:* đầu mỗi vòng, chính sách có tổng V nhỏ nhất tới lúc đó; bằng nhau thì lấy chính sách đứng trước. Vòng đầu dùng chính sách đầu danh sách.
+- *ȳ riêng cho từng chính sách:* khi một bản nháp s token được chốt, ȳ_k cập nhật V_k lần với s/V_k. Trong lúc nháp, luật dừng bắt đầu từ ȳ của tham chiếu và cập nhật tạm; giá trị tạm bỏ đi khi hết vòng.
+- *κ theo văn bản* với số lượt của tham chiếu trong vòng. *32 nút ở target* mọc từ bộ nhớ của tham chiếu trong vòng.
+- N2 đến N10 dùng chung hằng số `scored_noisy`. N1 là M1 của phiên 16, κ cố định.
+
+**Thêm ngoài kịch bản:** N10 là N1 có 32 nút ở target, cùng hằng số và luật với N6 nên phải ra đúng bản nháp của N6. Nó tách phần lợi của bộ nhớ ở target khỏi phần lợi của selection.
+
+**Kiểm trước khi tính giờ:** N7 với ba seed của phép rút trên 20 câu ngoài holdout, rồi dựng lại trạng thái chỉ từ log (mọi V và tham chiếu phải trùng). Trên model nhỏ chạy CPU, ba seed cho bản nháp, output, V, ȳ và dãy tham chiếu giống hệt nhau, và ép tham chiếu luôn là M1 thì N4, N7 trùng N3, N6 (`tests/test_mimir12.py`). Trên GPU, FP16 có thể làm lệch ở chỗ hòa điểm, như phiên 16.
+
+**Tính trước trên log của phiên 15 và 16** (bản nháp sinh với tham chiếu cố định, nên chỉ là ước lượng): với kho và 4 nguồn nhiễu (M5), luật mới đổi tham chiếu 8 lần, lần cuối ở vòng 266/8.447, rồi giữ learned weights có điểm cố định. Với chỉ kho (B11), tham chiếu là bản tinh chỉnh ở 99,8% số vòng. Lý do: bản nháp dừng đúng chỗ lượt của tham chiếu kết thúc, nên chỉ tham chiếu không có lượt bị bỏ dở. Learned weights có điểm cố định cần ít hơn bản tinh chỉnh 1,9% lượt khi chạy một mình (B9 so với B5), nhưng nhiều hơn 0,5–0,8% khi phát lại trên bản nháp của bản tinh chỉnh (B10, B11). Vì vậy tôi không đồng ý với dự đoán N9 nhanh hơn N8 1%.
+
+| # | Dự đoán | Hỏng khi |
+|---|---|---|
+| P249 | N2 so với N1: 1,08–1,14 | Ngoài khoảng |
+| P250 | N3 so với N1: 1,05–1,09 | Ngoài khoảng |
+| P251 | N4 so với N3: 1,01–1,06, cận dưới > 1 | Ngoài khoảng |
+| P252 | N4 so với N2: 0,97–1,01 | Ngoài khoảng |
+| P253 | N5 so với N2: 1,07–1,13 | Ngoài khoảng |
+| P254 | N7 so với N6: 1,01–1,13, cận dưới > 1 | Ngoài khoảng |
+| P255 | N7 so với N5: 0,97–1,01 (kịch bản đòi ≥ 0,99) | Ngoài khoảng |
+| P256 | N9 so với N8: 0,99–1,007 (kịch bản dự đoán khoảng 1,01) | Ngoài khoảng |
+| P257 | N10 so với N1: 1,03–1,12 | Ngoài khoảng |
+| P258 | N7 so với N10: 1,06–1,18, cận dưới > 1,04 | Ngoài khoảng |
+| P259 | N4 và N7: đổi tham chiếu ≤ 60 lần, learned weights (hai bản) làm tham chiếu ≥ 90% số vòng; N9: bản tinh chỉnh làm tham chiếu ≥ 90% số vòng | Một điều sai |
+| P260 | Phép rút và dãy tham chiếu đúng công thức, số lượt kỳ vọng trong cận; N6 so với N10: bản nháp giống hệt ≥ 94% số vòng, lượt target lệch ≤ 0,5% | Một điều sai |
+| P261 | Lossless tới hòa điểm (chênh logit ≤ 0,125) | Một chỗ vượt |
+| P262 | N7 với ba seed: ≥ 85% số vòng giống hệt nhau, và chỗ lệch đầu tiên là hòa điểm nếu là chỗ khác token | Một điều sai |
+
+Điều kiện “đạt khi” của kịch bản được chấm riêng trong `report.md`.
+
+## GB10: kịch bản 10 và kịch bản 12 (P263–P278, ghi 31/12/2026 trước khi chạy)
+
+Chạy bằng `scripts/mimir_gb10_select.py`: phần A (gói G, Qwen, 300 câu holdout), phần B (gói H, Llama, 200 câu toán, có DFlash), phần C (gói N như phiên 17, so output với target của phần A).
+
+**So với kịch bản 10, gói G và H thêm ba cấu hình:** cấu hình N9 của kịch bản 12 (tham chiếu thay đổi, 32 nút ở target), bản đó bỏ kho và output các câu trước, và bản cố định tinh chỉnh theo luật chi phí có 32 nút ở target. Nhờ vậy, nếu kịch bản 12 thành cấu hình chính thì không phải chạy lại GB10. Hai cấu hình thêm 4 nguồn vô ích chạy cả ở Llama.
+
+| # | Phần | Dự đoán | Hỏng khi |
+|---|---|---|---|
+| P263 | A | MimirDraft (selection) nhanh hơn phương pháp công khai mạnh nhất 1,8–2,2 lần, cận dưới ≥ 1,05 | Ngoài khoảng |
+| P264 | A | So với cố định tinh chỉnh theo luật chi phí: 0,95–1,00 | Ngoài khoảng |
+| P265 | A | Thêm 4 nguồn vô ích, nhanh hơn cố định tinh chỉnh: cận dưới > 1,03 | Cận dưới ≤ 1,03 |
+| P266 | A | 32 nút ở target cho bản cố định tinh chỉnh: 1,05–1,17 | Ngoài khoảng |
+| P267 | A | Cấu hình N9 so với MimirDraft (selection): 1,05–1,17 | Ngoài khoảng |
+| P268 | A | Lossless tới hòa điểm; phép rút và tham chiếu đúng công thức | Vi phạm |
+| P269 | B | MimirDraft (selection) so với DFlash 1,28–1,48, cận dưới so với phương pháp mạnh nhất ≥ 1,05 | Ngoài khoảng |
+| P270 | B | Bỏ kho, so với DFlash: 1,12–1,42, cận dưới > 1 | Ngoài khoảng |
+| P271 | B | Như P265 | Cận dưới ≤ 1,03 |
+| P272 | B | Như P266 | Ngoài khoảng |
+| P273 | B | Như P267 | Ngoài khoảng |
+| P274 | B | Như P268 | Vi phạm |
+| P275 | C | N4 so với N3 và N7 so với N6: hai cận dưới > 1 | Một cận ≤ 1 |
+| P276 | C | N7 so với N5: 0,97–1,01 | Ngoài khoảng |
+| P277 | C | N10 so với N1: 1,03–1,15; N7 so với N10: cận dưới > 1,03 | Một điều sai |
+| P278 | C | Như P268 | Vi phạm |
+
+Câu trả lời của model không chấm trên máy GB10, vì chấm code nghĩa là chạy chương trình model viết trên máy của người khác. File kết quả giữ nguyên văn để chấm sau.
+
+Tổng sổ: đăng ký 277 mục (P1–P278, không có P72), đã chấm 232, 207 đứng.

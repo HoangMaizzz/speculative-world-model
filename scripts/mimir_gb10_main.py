@@ -78,7 +78,7 @@ def spread(prompts, count=TRIAL):
     return [prompts[i] for i in sorted(picked)]
 
 
-def check(out, parts):
+def check(out, parts, revisions=revisions, need_memory=NEED_MEMORY_GB):
     from gb10_driver import gpu_snapshot
     report, problems = dict(parts=parts, time=strftime("%Y-%m-%d %H:%M:%S"), machine=machine()), []
     import torch
@@ -115,7 +115,7 @@ def check(out, parts):
                 hf_hub_download(name, "config.json", revision=missing[name])
             except Exception as error:      # noqa: BLE001
                 problems.append(f"Chưa tải được {name} ({type(error).__name__}). Phần B cần token Hugging Face có quyền đọc model này (mục 2 của hướng dẫn), "
-                                "hoặc chạy riêng phần A bằng PARTS=A.")
+                                "hoặc chạy các phần dùng Qwen trước, bắt đầu bằng PARTS=A.")
                 break
     cache = Path(os.environ.get("HF_HOME", Path.home()/".cache/huggingface"))
     cache.mkdir(parents=True, exist_ok=True)
@@ -125,8 +125,8 @@ def check(out, parts):
         problems.append(f"Ổ đĩa chứa {cache} chỉ còn {free:.0f} GB, cần {need:.0f} GB để tải model. Đặt HF_CACHE sang ổ khác.")
     memory = G.memory_available_gb()
     report["memory_available_gb"] = memory and round(memory, 1)
-    if memory is not None and memory < NEED_MEMORY_GB:
-        problems.append(f"Bộ nhớ trống {memory:.0f} GB, cần {NEED_MEMORY_GB} GB. Đợi tiến trình khác xong rồi chạy lại.")
+    if memory is not None and memory < need_memory:
+        problems.append(f"Bộ nhớ trống {memory:.0f} GB, cần {need_memory} GB. Đợi tiến trình khác xong rồi chạy lại.")
     snap = gpu_snapshot({os.getpid()})
     report["other_gpu_processes"], report["problems"] = snap["foreign_gpu_procs"], problems
     (out/"check.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")

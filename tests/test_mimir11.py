@@ -45,12 +45,12 @@ def drafts(runs):
 
 
 def test_the_arms_are_those_of_the_script():
-    assert {n: len(a) for n, a in K.ARMS.items()} == dict(A=10, L=6, B=11, C=9, M=8, D=1, R=3)
+    assert {n: len(a) for n, a in K.ARMS.items()} == dict(A=10, L=6, B=11, C=9, M=8, D=1, R=3, N=10, G=9, H=9)
     assert K.ARMS["A"]["A2"] == K.ARMS["A"]["A7"]
     assert K.ARMS["M"]["M1"] == K.ARMS["A"]["A6"] and K.ARMS["M"]["M2"] == K.ARMS["C"]["C1"] and K.ARMS["D"]["select"] == K.ARMS["L"]["select"]
     assert [len(K.ARMS["M"][f"M{k}"].policies) for k in range(1, 9)] == [1, 1, 2, 1, 6, 2, 6, 6] and replace(K.ARMS["R"]["S2"], draw_seed=0) == K.ARMS["M"]["M5"]
     for name, arms in S.ARMS.items():
-        assert set(arms) | {K.TARGET, *K.PUBLIC.get(name, ())} >= {a for pair in S.PAIRS[name] for a in pair} and (name in "LD" or K.TARGET not in S.NAMES[name]) and set(arms) <= set(S.NAMES[name])
+        assert set(arms) | {K.TARGET, *K.PUBLIC.get(name, ()), *((S.DFLASH,) if name == "H" else ())} >= {a for pair in S.PAIRS[name] for a in pair} and (name in "LDGH" or K.TARGET not in S.NAMES[name]) and set(arms) <= set(S.NAMES[name])
         for a, c in arms.items():
             assert not c.costs or c.costs in K.CONSTANTS or c.costs == "nomem_s13", a
             assert bool(c.costs) == (c.stop != "cost") and c.width == 64
@@ -62,7 +62,7 @@ def test_the_arms_are_those_of_the_script():
 
 
 def test_workloads():
-    for name, shape in dict(A=(300, 80, 6032, 6032, 0), L=(200, 20, 2996, 3016, 0), C=(300, 80, 6032, 6032, 3), M=(300, 80, 6032, 6032, 4), D=(300, 80, 6032, 6032, 0), R=(100, 80, 6032, 6032, 0)).items():
+    for name, shape in dict(A=(300, 80, 6032, 6032, 0), L=(200, 20, 2996, 3016, 0), C=(300, 80, 6032, 6032, 3), M=(300, 80, 6032, 6032, 4), D=(300, 80, 6032, 6032, 0), R=(100, 80, 6032, 6032, 0), N=(300, 80, 6032, 6032, 0), G=(300, 80, 6032, 6032, 0), H=(200, 20, 2996, 3016, 0)).items():
         prompts, outside, store, documents, more, eos, models = K.workload(name)
         assert (len(prompts), len(outside), len(store), len(documents), len(more)) == shape and len(models) == 2 and eos
         assert not {i for i, _, _ in prompts} & {i for i, _, _ in outside}
@@ -114,7 +114,7 @@ def test_sources_are_kept_apart(setting):  # noqa: F811
     assert totals["tuned:hsrd"] < totals["tuned:hrd"] <= totals["tuned:n"]
 
 
-@pytest.mark.parametrize("name", ["A", "C", "L", "M", "R"])
+@pytest.mark.parametrize("name", ["A", "C", "L", "M", "R", "N"])
 def test_arms_with_one_guide_draft_the_same(setting, monkeypatch, name):  # noqa: F811
     monkeypatch.setattr(F, "HAZARD_PRIOR", EASY)
     more = (*extras(setting[4]), *extras(setting[4])[:name == "M"]) if name in "CM" else ()
@@ -176,7 +176,7 @@ def test_text_rate_and_target_nodes_do_not_depend_on_the_drawn_policy(setting, m
     decode(K.ARMS["B"]["B2"], setting)
 
 
-@pytest.mark.parametrize("name", ["A", "L", "B", "C", "M", "D", "R"])
+@pytest.mark.parametrize("name", ["A", "L", "B", "C", "M", "D", "R", "N"])
 def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):  # noqa: F811
     import device_profile
     import huggingface_hub
@@ -197,6 +197,7 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
     monkeypatch.setattr(K, "LIMITS", dict(D=LIMIT))
     monkeypatch.setattr(S, "REPEATED", 6)
     monkeypatch.setattr(K, "PROBES", 8)
+    monkeypatch.setattr(K, "SEEDED", 3)
     q.save_pretrained(tmp_path/"q"), p.save_pretrained(tmp_path/"p")
     monkeypatch.setattr("transformers.AutoTokenizer.from_pretrained", lambda *a, **k: type("Words", (), dict(decode=lambda self, t, **k: " ".join(map(str, t))))())
     monkeypatch.setattr(K.subprocess, "run", lambda *a, _run=subprocess.run, **k: type("Done", (), dict(stdout='{"held_mib": 1}')) if "--memory" in a[0] else _run(*a, **k))
@@ -239,23 +240,31 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
         return
     if name == "D":
         assert set(json.loads((tmp_path/"two/texts_D.json").read_text())) == set(gold) and json.loads((tmp_path/"two/divergence_D.json").read_text()) == []
+    if name == "N":
+        assert set(json.loads((tmp_path/"two/texts_N.json").read_text())) == set(gold)
+        x = everything["seeds"]
+        assert x["verdicts"] == {"P262": True} and all(a == b > 0 for a, b in x["rounds_equal"].values()) and x["same_guides"] == [True, True] and x["first_difference"] == [None, None]
+        logged = [json.loads(t) for t in (tmp_path/"scored/per_round.jsonl").read_text().splitlines()]
+        assert all({"guide", "ybar", "rate"} <= set(t) and ("from_nodes" in t) == (t["arm"] not in ("N2", "N3", "N4")) for t in logged if t["arm"] != "N1") and {t["arm"] for t in logged} == set(K.ARMS["N"]) - {"N1"}
+        assert all(v["differ_from_log"] == 0 for v in everything["N"]["result"]["guides"].values()) and set(everything["N"]["result"]["nodes"]) == {"N5", "N6", "N7", "N8", "N9", "N10"}
+        assert everything["N"]["answers"] == {} and everything["N"]["conditions"] == {} and len(S.conditions("N", everything["N"]["result"])) == 4
     s = everything[name]
     assert s["next"].startswith("Gói chưa đủ") and s["verdicts"] == {}
     assert all(v["within_bound"] and not v["probabilities_differ"] for v in s["result"]["draws"].values()) and all(v["share"] == 1 for v in s["result"]["same_drafts"].values())
     assert set(s["result"]["draws"]) == {a for a, c in K.ARMS[name].items() if len(c.policies) > 1}
-    assert len((tmp_path/"scored/per_round.jsonl").read_text().splitlines()) == sum(v["rounds"] for v in s["result"]["draws"].values())
+    assert len((tmp_path/"scored/per_round.jsonl").read_text().splitlines()) == sum(v["rounds"] for v in s["result"]["draws"].values()) + sum(len(r["runs"][a]["rounds"]) for r in rows for a, c in K.ARMS[name].items() if c.means and len(c.policies) == 1)
     assert len((tmp_path/"scored/per_prompt.csv").read_text().splitlines()) == 1 + 6 * len(arms)
     verdict = S.verdicts(name, s["result"])       # evaluates every prediction once
-    assert len(verdict) == dict(A=12, L=6, B=9, C=6, M=11, D=2)[name]
+    assert len(verdict) == dict(A=12, L=6, B=9, C=6, M=11, D=2, N=13)[name]
 
 
 def test_the_session_is_launched_with_both_packages():
     import kaggle_mimir
-    for n, packs in ((14, ("A", "L")), (15, ("B", "C")), (16, ("M", "D", "R"))):
+    for n, packs in ((14, ("A", "L")), (15, ("B", "C")), (16, ("M", "D", "R")), (17, ("N",))):
         archive, _, driver, processes, scorer, folders = kaggle_mimir.SESSIONS[n]
-        assert folders == (packs if n < 16 else ("M", "D", *K.ORDERS)) and [x[1] for x in processes] == list(packs) and all(K.SESSION[x] == n and K.archive(x) == archive for x in packs)
+        assert folders == (packs if n != 16 else ("M", "D", *K.ORDERS)) and [x[1] for x in processes] == list(packs) and all(K.SESSION[x] == n and K.archive(x) == archive for x in packs)
         assert (ROOT/"scripts"/driver).is_file() and (ROOT/"scripts"/scorer).is_file()
-    assert kaggle_mimir.ACCESS[14] == ["--pack", "access"] and not {15, 16} & set(kaggle_mimir.ACCESS)
+    assert kaggle_mimir.ACCESS[14] == ["--pack", "access"] and not {15, 16, 17} & set(kaggle_mimir.ACCESS)
 
 
 SPEED = dict(
@@ -264,7 +273,10 @@ SPEED = dict(
     B={"B1": 1., "B2": 1.02, "B3": .98, "B4": .985, "B5": .97, "B6": .97, "B7": .99, "B8": .98, "B9": .978, "B10": .967, "B11": .987},
     C={"C0": 1., "C1": .9, "C2": .985, "C3": .985, "C4": .987, "C5": .983, "C6": .996, "C7": .996, "C8": .996},
     M={"M1": 1., "M2": 1.01, "M3": 1.01, "M4": 1.115, "M5": 1.11, "M6": 1.095, "M7": 1.12, "M8": .995},
-    D={K.TARGET: 1., "select": 3.3})
+    D={K.TARGET: 1., "select": 3.3},
+    N={"N1": 1., "N2": 1.11, "N3": 1.07, "N4": 1.105, "N5": 1.22, "N6": 1.14, "N7": 1.21, "N8": 1.23, "N9": 1.23, "N10": 1.07})
+SPEED["G"] = {K.TARGET: 1., K.SUFFIX: 2.5, K.RECYCLING: 2.4, "nomem": 3.2, "tuned_cost": 5.17, "select": 5.02, "select_bare": 4.6, "tuned_noisy": 4.6, "select_noisy": 5.02, "tuned_cost32": 5.7, "moving32": 5.55, "moving32_bare": 5.05}
+SPEED["H"] = {K.TARGET: 1., K.SUFFIX: 1.9, K.RECYCLING: 2.4, S.DFLASH: 3.17, "nomem": 3., "tuned_cost": 4.51, "select": 4.38, "select_bare": 4.05, "tuned_noisy": 4.1, "select_noisy": 4.38, "tuned_cost32": 4.95, "moving32": 4.82, "moving32_bare": 4.4}
 
 
 def fake(name, change=(), n=None, broken=""):
@@ -279,11 +291,15 @@ def fake(name, change=(), n=None, broken=""):
                 if many:
                     names = cfg.policies
                     totals, spread = state.setdefault(a, ([0.] * len(names), 0.))
-                    V = [5 if k == "none" else 3 for k in names]
+                    V = [5 if k == "none" else 2 if cfg.means and k in ("mimirx:hsrdn", "tuned:hsrd") else 3 for k in names]
                     E = [5 if k == "none" else 1 for k in names]
                     x |= dict(policy=1, p=[round(y, 6) for y in L.probabilities(totals, spread, L.widest(cfg.call_ms))], V=V, replay_ms=1., wait_ms=0.) | (dict(E=E) if cfg.call_ms else {})
                     loss = L.losses(V, E, cfg.call_ms)
                     state[a] = [c + y for c, y in zip(totals, loss)], spread + (max(loss) - min(loss)) ** 2
+                    if cfg.means:
+                        x |= dict(guide=L.leader(totals) if cfg.moving else names.index(cfg.guide), ybar=[2.] * len(names), rate=.05)
+                if cfg and cfg.target_nodes:
+                    x |= dict(nodes=30, accepted=5)
                 rounds.append(x)
             runs[a] = dict(tokens=[1] * 100, rounds=rounds, counts=dict(wall_ms=3000. / v * (1 + i % 7 / 50), draft_forwards=60 if cfg else 0, rounds=20, draft_ms=900., verify_ms=900., target_build_ms=2.))
         rows.append(dict(id=pid, dataset=d, outputs={}, drafts={}, runs=runs))
@@ -292,7 +308,8 @@ def fake(name, change=(), n=None, broken=""):
 
 @pytest.mark.parametrize("name,change,broken", [("A", {"A5": .95}, {"P199"}), ("A", {"A2": 1.7}, {"P200", "P207"}), ("L", {K.RECYCLING: 2.9}, {"P210", "P212"}),
                                                 ("B", {"B7": 1.05}, {"P219", "P221"}), ("C", {"C6": .97}, {"P227"}),
-                                                ("M", {"M5": 1.0}, {"P234", "P235", "P236"}), ("D", {"select": 2.8}, {"P244"})])
+                                                ("M", {"M5": 1.0}, {"P234", "P235", "P236"}), ("D", {"select": 2.8}, {"P244"}),
+                                                ("N", {"N7": 1.17}, {"P255"}), ("N", {"N9": 1.27}, {"P256"}), ("N", {"N4": 1.06}, {"P251", "P252"}), ("G", {"tuned_cost32": 5.2}, {"P266"}), ("H", {"select_bare": 3.1}, {"P270"})])
 def test_verdicts(name, change, broken):
     gold = {i: [1] * 100 for i, _, _ in K.workload(name)[0]}
     s = S.score(name, fake(name), gold)
@@ -301,6 +318,10 @@ def test_verdicts(name, change, broken):
     assert S.TITLES[name] in text and "None" not in text
     assert {k for k, v in S.score(name, fake(name, change), gold)["verdicts"].items() if not v} == broken
     assert S.score(name, fake(name, n=40), gold)["verdicts"] == {}
+    if name in "NGH":
+        assert all(s["conditions"].values()) and "Điều kiện của kịch bản" in text and "độ lệch chuẩn bootstrap" in text
+        assert (name != "N" or not any(S.score(name, fake(name, dict(N7=1.13)), gold)["conditions"][k] for k in ("N7 không chậm hơn N5 quá 1%",)))
+        assert name != "N" or S.score("N", fake("N"), gold, gb10=True)["verdicts"] == dict.fromkeys(("P275", "P276", "P277", "P278"), True)
 
 
 # ---- package D

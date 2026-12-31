@@ -14,7 +14,11 @@ and H - 1 becomes c1 * H - c0, the widest gap one draft can have.
 
 Reference rule: the guide, the tuned fixed policy, is replayed on the tokens as they are drafted. Where one of its calls ends, the cost rule
 is evaluated with frozen costs and the running mean of tokens per call of that replay. If it says stop, later tokens of the packet are
-dropped before any memory sees them. Hence the drafts are those of the guide alone, whichever policy is drawn."""
+dropped before any memory sees them. Hence the drafts are those of the guide alone, whichever policy is drawn.
+
+Scenario 12 (script of 31/12/2026): with `moving` the guide of a round is the policy with the smallest C_k so far, the first of them in a tie.
+It follows from the earlier drafts alone, so the drafts still do not depend on which policy is drawn. `Means` is the rule that goes with it:
+a running mean of tokens per call for every policy, since the mean of one guide is wrong for the next."""
 
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
@@ -24,7 +28,7 @@ from time import perf_counter
 
 import numpy as np
 
-from frontier_e2e_core import DRAFT, Handoff
+from frontier_e2e_core import COST_PRIOR, DRAFT, Handoff
 from mimir_engine import DOUBLE, ints, library, target_nodes
 
 KINDS = ("fixed", "bucket", "tuned", "mimir", "mimirx")       # tuned: the guide
@@ -88,6 +92,47 @@ class Reference(Frozen):
         self.mode = "reference"
 
 
+class Means(Reference):
+    """The reference rule with one running mean of tokens per call for each policy (scenario 12). A draft of s tokens that policy k needs V_k
+    calls for updates its mean V_k times with s / V_k. While a draft is written the rule starts from the guide's mean and follows the guide's
+    calls as before; that temporary value is dropped when the round ends."""
+
+    def __init__(self, q_ms, policies, rate=None, call_ms=None):
+        super().__init__(q_ms, rate, call_ms)
+        self.ybars = [self.ybar] * policies
+
+    def start_round(self):
+        super().start_round()
+        self.ybar = self.ybars[self.engine.guide]
+
+    def observe_round(self, common, drafted, emitted, round_ms, verify_ms):
+        super().observe_round(common, drafted, emitted, round_ms, verify_ms)
+        self.ybars = settled(self.ybars, self.engine.V, drafted)
+
+    def state(self):
+        return super().state() | dict(ybars=list(self.ybars))
+
+    def load(self, state):
+        super().load(state)
+        self.ybars = list(state["ybars"])
+        return self
+
+
+def settled(ybars, V, drafted):
+    """the means after a draft of `drafted` tokens"""
+    out = []
+    for y, v in zip(ybars, V, strict=True):
+        for _ in range(v):
+            y = .97 * y + .03 * drafted / v
+        out.append(y)
+    return out
+
+
+def leader(totals):
+    """the moving guide: the policy with the smallest sum so far, the first in a tie (hence the first policy in the first round)"""
+    return min(range(len(totals)), key=lambda k: (totals[k], k))
+
+
 def widest(call_ms=None):
     """largest gap between two policies on one draft: H - 1 calls, or in ms when calls without and with a tree take call_ms"""
     return call_ms[1] * DRAFT - call_ms[0] if call_ms else DRAFT - 1
@@ -122,7 +167,7 @@ class Selection:
         self.lib, self.cfg, self.seed = library(), cfg, getattr(cfg, "draw_seed", 0) or seed      # `seed` alone also fixes the useless sources
         self.names = getattr(cfg, "policies", ()) or (KINDS if not cfg.noise else tuple(k + "+" for k in KINDS) + KINDS)
         self.K, self.guide = len(self.names), self.names.index(getattr(cfg, "guide", "") or "tuned")
-        self.call_ms = getattr(cfg, "call_ms", ())
+        self.call_ms, self.moving, self.V = getattr(cfg, "call_ms", ()), getattr(cfg, "moving", False), []
         self.reach = widest(self.call_ms)
         self.h = self.lib.ms_new(",".join(self.names).encode(), cfg.width, STORE, cfg.noise, NOISE_WEIGHT, OLD_DRAFTS, cfg.lr, vocab, ints(sorted(eos)), len(eos), self.guide, seed, len(extras))
         self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
@@ -138,6 +183,7 @@ class Selection:
             for doc in texts if any(str(k) in r for r in reads) else ():
                 self.lib.ms_add_extra(self.h, k, ints(doc), len(doc))
         self.totals, self.spread, self.round = [0] * self.K, 0, 0
+        self.means = [COST_PRIOR[2]] * self.K       # those of `Means`, rebuilt from the log by `replay`
         self.pool, self.job, self.log = ThreadPoolExecutor(1), None, []
 
     def __del__(self):
@@ -159,8 +205,16 @@ class Selection:
             if u < 0:
                 break
         self.horizon, self.guide_calls = horizon, 0
+        self.choose_guide()
         self.lib.ms_begin(self.h, self.k, horizon)
         handoff.engine = self
+        self.known = dict(guide=self.guide, ybar=[round(y, 6) for y in handoff.ybars], rate=handoff.rate) if isinstance(handoff, Means) else {}
+
+    def choose_guide(self):
+        """the guide of the coming round; the drawn policy plays no part in it"""
+        if self.moving:
+            self.guide = leader(self.totals)
+            self.lib.ms_set_guide(self.h, self.guide)
 
     def follow(self, token):
         n = self.lib.ms_follow(self.h, token)
@@ -195,7 +249,8 @@ class Selection:
         job, calls, empty = self.job
         spent, waited = job(), 1000 * (perf_counter() - begun)
         V, E = list(calls), list(empty)
-        row = dict(policy=self.k, p=[round(x, 6) for x in self.p], V=V, replay_ms=round(spent, 4), wait_ms=round(waited, 4)) | (dict(E=E) if self.call_ms else {})
+        self.V = V
+        row = self.known | dict(policy=self.k, p=[round(x, 6) for x in self.p], V=V, replay_ms=round(spent, 4), wait_ms=round(waited, 4)) | (dict(E=E) if self.call_ms else {})
         self.settle(V, E)
         counts.update(select_replay_ms=spent, select_wait_ms=waited)
         return row
@@ -241,9 +296,12 @@ class Selection:
         self.start(prompt)
         for r in run["rounds"]:
             draft, calls, empty = r["draft"], (C.c_int * self.K)(*[-1] * self.K), (C.c_int * self.K)()
+            self.choose_guide()
+            assert self.guide == r.get("guide", self.guide), "the guide that follows from the logged calls is another one"
             self.lib.ms_replay(self.h, ints(draft), len(draft), min(horizon, limit - r["offset"]), calls, empty)
             assert list(calls) == list(r["V"]) and (not self.call_ms or list(empty) == list(r["E"])), "the replayed calls differ from the logged ones"
             self.settle(list(calls), list(empty))
+            self.means = settled(self.means, list(calls), len(draft))
             self.observe(draft, r["main_accepted"], r["emitted"])
         self.finish(run["tokens"])
 

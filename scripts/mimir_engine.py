@@ -97,7 +97,7 @@ def library():
             ("ms_new", h, [C.c_char_p, C.c_int, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double, C.c_int, INT, C.c_int, C.c_int, C.c_int, C.c_int]),
             ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_add_extra", None, [h, C.c_int, INT, C.c_int]), ("ms_guide_empty", C.c_int, [h]), ("ms_save", None, [h]), ("ms_restore", None, [h]), ("ms_start", None, [h, INT, C.c_int]),
             ("ms_build", C.c_int, [h, C.c_int, INT, C.c_int, C.c_int, INT, INT]), ("ms_learn", None, [h, C.c_int, INT, C.c_int]),
-            ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT, INT]),
+            ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_set_guide", None, [h, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("ms_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]), ("ms_weights", C.c_int, [h, DOUBLE]),
             ("me_weights", C.c_int, [h, DOUBLE, DOUBLE]), ("me_calls", C.c_int, [h, INT, DOUBLE, DOUBLE]), ("me_freeze", None, [h]),
             *((f"{x}_target", C.c_int, [h, INT, C.c_int, C.c_int, DOUBLE, INT, INT, INT, C.c_double, C.c_int, C.c_int, INT, INT]) for x in ("me", "ms"))):
@@ -266,7 +266,7 @@ def run(q, p, prompt, engine, eos, limit, handoff=None, probe=None):
         counts.update(rounds=1, accepted=accepted, main_accepted=common, draft_tokens=len(draft), verifier_branch_nodes=len(branches),
                       p_branch_wins=accepted > common, draft_ms=(drafted - tick) * 1000, verify_ms=(verified - drafted) * 1000)
         rounds.append(dict(offset=offset, draft=draft, emitted=emitted, accepted=accepted, main_accepted=common,
-                           q_packets=counts["draft_forwards"] - packets, **extra))
+                           q_packets=counts["draft_forwards"] - packets, **extra) | (dict(nodes=len(branches)) if cfg.target_nodes else {}))
         tick = perf_counter()
         counts["maintenance_ms"] += (tick - verified) * 1000
     sync()
