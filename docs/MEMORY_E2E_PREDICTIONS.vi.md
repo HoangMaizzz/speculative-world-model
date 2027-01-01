@@ -2251,3 +2251,41 @@ Chạy bằng `scripts/mimir_gb10_select.py`: phần A (gói G, Qwen, 300 câu h
 Câu trả lời của model không chấm trên máy GB10, vì chấm code nghĩa là chạy chương trình model viết trên máy của người khác. File kết quả giữ nguyên văn để chấm sau.
 
 Tổng sổ: đăng ký 277 mục (P1–P278, không có P72), đã chấm 232, 207 đứng.
+
+### Kết quả GB10 (chạy 31/12/2026, nhận 1/1/2027): 16/16 đứng
+
+Dữ liệu: `experiments/gb10_select/`, code `ed1f1f2`, đủ 300 + 200 + 300 câu, khoảng 14 giờ. Chấm lại từ dữ liệu thô khớp hoàn toàn với bản chấm trên máy GB10. Mười điều kiện “đạt khi” của kịch bản 10 và 12 đều đạt.
+
+| token/giây | Qwen 1.5B → 7B, 300 câu | Llama 1B → 8B, 200 câu toán |
+|---|---|---|
+| Target một mình | 12,73 | 13,58 |
+| SuffixDecoding + cùng kho | 32,00 | 25,74 |
+| Token Recycling | 35,58 | 32,44 |
+| DFlash | – | 42,85 |
+| Cùng drafter, không bộ nhớ | 34,23 | 36,02 |
+| MimirDraft (kịch bản 10) | 64,62 | 59,09 |
+| như trên, bỏ kho và output các câu trước | 58,51 | 55,52 |
+| MimirDraft (kịch bản 12: tham chiếu thay đổi, 32 nút ở target) | 73,00 | 64,64 |
+| như trên, bỏ kho và output các câu trước | 63,75 | 59,48 |
+| Cố định tinh chỉnh, luật chi phí | 66,00 | 60,71 |
+| Cố định tinh chỉnh, 32 nút ở target | 73,78 | 65,73 |
+
+| Tỉ số, CI 95% | Qwen | Llama |
+|---|---|---|
+| Kịch bản 10 / phương pháp công khai mạnh nhất (Qwen: Token Recycling, Llama: DFlash) | 1,816 [1,787; 1,847] | 1,379 [1,350; 1,406] |
+| Kịch bản 12 / phương pháp công khai mạnh nhất | 2,052 [2,013; 2,092] | 1,509 [1,476; 1,540] |
+| Kịch bản 12 bỏ kho / phương pháp công khai mạnh nhất | 1,792 [1,758; 1,826] | 1,388 [1,359; 1,417] |
+| Kịch bản 12 / kịch bản 10 | 1,130 [1,122; 1,138] | 1,094 [1,084; 1,104] |
+| Kịch bản 12 / cố định tinh chỉnh có 32 nút | 0,990 [0,986; 0,993] | 0,984 [0,977; 0,990] |
+| Thêm 4 nguồn vô ích: MimirDraft / cố định tinh chỉnh | 1,085 [1,079; 1,091] | 1,058 [1,050; 1,066] |
+
+**Phần C (kịch bản 12), token/giây:** N1 58,66; N2 64,40; N3 62,88; N4 64,31; N5 72,04; N6 67,89; N7 71,74; N8 73,03; N9 73,03; N10 63,45. N4/N3 1,023 [1,018; 1,027]; N7/N6 1,057 [1,050; 1,063]; N7/N5 0,996 [0,992; 0,999]; N9/N8 1,000 [0,998; 1,001]; N7/N1 1,223 [1,212; 1,235]; N7/N10 1,131 [1,120; 1,142].
+
+- **Lợi trên T4 lặp lại trên GB10:** N7 so với N1 là 1,223 (T4: 1,212), N9 so với N1 là 1,245 (T4: 1,248).
+- **Vẫn kém bản cố định tinh chỉnh khi kho tốt:** 1,0% (Qwen) và 1,7% (Llama), cả hai cận trên dưới 1.
+- **Hằng số của phần A lệch:** `full`, `bare` và `nomem` đo lúc hiệu chỉnh cao hơn lúc chạy khoảng 22% ở cả hai model (28,8 so với 23,4 ms mỗi lượt drafter; 92,9 so với 75,3 ms mỗi lượt target). Luật dừng chỉ dùng tích tốc độ × ms mỗi lượt, nên một độ chậm chung triệt tiêu: 1,71 token cho `full`, 1,69 cho `scored_noisy` đo đúng. Hằng số của Llama khớp.
+- **Ba seed của phép rút:** 272/406 và 223/406 vòng giống hệt seed đầu, như phiên 17 (P262); chỗ lệch đầu tiên có chênh logit 0. Không đăng ký dự đoán cho phần này.
+- Lossless tới hòa điểm: 303, 218 và 287 chỗ lệch output, chênh logit lớn nhất 0,0312. Câu đúng của phần A 114–116/300 ở mọi cấu hình, target 115 (output cắt ở 256 token).
+- Không có tiến trình GPU lạ trong lúc đo giờ; ms mỗi lượt drafter lệch dưới 1,1% giữa các phần tư của mỗi lần chạy.
+
+Tổng sổ: đăng ký 277 mục (P1–P278, không có P72), đã chấm 262, 236 đứng. Còn chờ GB10: P97–P99, P114 và P132–P135.
