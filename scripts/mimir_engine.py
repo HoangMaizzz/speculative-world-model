@@ -84,7 +84,7 @@ def library():
         if not compiler:
             raise RuntimeError("g++ is needed to build the memory engine")
         partial = path.with_suffix(".tmp")
-        subprocess.run([compiler, "-O3", "-march=native", "-std=c++17", "-shared", "-fPIC", str(HERE/"mimir_engine.cpp"), "-o", str(partial)], check=True)
+        subprocess.run([compiler, "-O3", "-march=native", "-std=c++17", "-shared", "-fPIC", "-pthread", str(HERE/"mimir_engine.cpp"), "-o", str(partial)], check=True)
         partial.replace(path)
     lib = C.CDLL(str(path))
     h = C.c_void_p
@@ -95,7 +95,7 @@ def library():
             ("me_learn", None, [h, INT, C.c_int]), ("me_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]),
             ("rng_new", h, [C.c_int, C.c_int]), ("rng_free", None, [h]), ("rng_next", None, [h, INT, C.c_int, INT]),
             ("ms_new", h, [C.c_char_p, C.c_int, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double, C.c_int, INT, C.c_int, C.c_int, C.c_int, C.c_int]),
-            ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_add_extra", None, [h, C.c_int, INT, C.c_int]), ("ms_guide_empty", C.c_int, [h]), ("ms_save", None, [h]), ("ms_restore", None, [h]), ("ms_start", None, [h, INT, C.c_int]),
+            ("ms_free", None, [h]), ("ms_add", None, [h, INT, C.c_int]), ("ms_add_noise", None, [h, INT, C.c_int]), ("ms_add_extra", None, [h, C.c_int, INT, C.c_int]), ("ms_guide_empty", C.c_int, [h]), ("ms_threads", None, [h, C.c_int]), ("ms_save", None, [h]), ("ms_restore", None, [h]), ("ms_start", None, [h, INT, C.c_int]),
             ("ms_build", C.c_int, [h, C.c_int, INT, C.c_int, C.c_int, INT, INT]), ("ms_learn", None, [h, C.c_int, INT, C.c_int]),
             ("ms_begin", None, [h, C.c_int, C.c_int]), ("ms_set_guide", None, [h, C.c_int]), ("ms_follow", C.c_int, [h, C.c_int]), ("ms_replay", C.c_double, [h, INT, C.c_int, C.c_int, INT, INT]),
             ("ms_observe", None, [h, INT, C.c_int, C.c_int, INT, C.c_int]), ("ms_weights", C.c_int, [h, DOUBLE]),

@@ -1,5 +1,5 @@
-"""MimirDraft, Kaggle sessions 14 to 17: scenarios 10 and 11 of the script of 29/12/2026 (7th version; package A2 and D: 9th, 30/12) and scenario 12
-(10th version, 31/12), one process per package.
+"""MimirDraft, Kaggle sessions 14 to 18: scenarios 10 and 11 of the script of 29/12/2026 (7th version; package A2 and D: 9th, 30/12) and scenario 12
+(10th version, 31/12) and packages A and B of scenario 13 (12th version, 1/1/2027), one process per package.
 
   session 14   --pack A  scenario 11 A, Qwen2.5-1.5B -> 7B, 300 holdout prompts: memory added to a decoder that lacks it. A1-A10.
                --pack L  scenario 10 B on T4, Llama-3.2-1B -> 3.1-8B, 200 math prompts: selection beside the published baselines (DFlash: GB10 only)
@@ -13,12 +13,19 @@
   session 17   --pack N  scenario 12, the 300 holdout prompts: a guide that changes, and nodes for the target. N1-N9 of the script and N10, the guide of
                          N6 alone: what the nodes give without any selection. Before it, N7 with 3 seeds of the draw on 20 prompts outside the
                          holdout (seeds_N.json) and the same rounds rebuilt from the log alone.
+  session 18   --pack P  scenario 13 A, the 300 holdout prompts: 32 subsets of the new sources (a store and 4 useless ones). P1-P9 of the script and
+                         P10, the learned policy that reads the store alone: what switching the useless sources off can give at best
+               --pack U  scenario 13 B, the 300 holdout prompts: the cells that the table "Adding sources" lacks. U0 is M1
   on a GB10    G, H      scenario 10, parts A and B (mimir_gb10_select.py), and package N once more
 
 Policies are named "kind:sources" (mimir_select.hpp): h request, s store + earlier outputs, r rejected suffixes, d old drafts, n four useless
-sources (those of session 12: noise 4, seed 1, on the 6,032 texts), 0-2 the real sources of mimir_sources.py in package C, 0-3 in package M four
+sources (those of session 12: noise 4, seed 1, on the 6,032 texts), w x y z one of these four, 0-2 the real sources of mimir_sources.py in package C, 0-3 in package M four
 unrelated texts of the replay (configs/mimir_unrelated.json.gz, from mimirdraft-noise-sources.zip: dialogue answers, summaries, news articles,
 dialogue questions). An arm with one policy is its own guide.
+
+Arms with `prices` draw on time (Corollary A.18): a policy's calls count c_k ms each. c_k depends on whether the policy reads the store and on how
+many other new sources it reads; `measure_prices` runs one policy of each of the ten kinds alone on the 20 prompts outside the evaluation and
+fits c = a + b [store] + g (other sources), g >= 0, to the nine learned ones, so that noise in the clock cannot make a source look free.
 
 Constants of the stop rule (C_Q ms per drafter call, kappa tokens per ms) belong to a guide: 20 prompts outside the evaluation, the guide alone
 with the running rule, the first 4 left out. A1, A3 and A5 use `nomem` of session 13. Llama has no spare prompts: its 20 are questions of the
@@ -35,6 +42,7 @@ from collections import Counter
 import copy
 from dataclasses import asdict, dataclass, replace
 import gzip
+from itertools import combinations
 import json
 from pathlib import Path
 from random import Random
@@ -50,7 +58,7 @@ from mimir_selection import KINDS
 from mimir_session import LIMIT, RECYCLING, TARGET, pack, phase, restore
 
 ROOT = Path(__file__).resolve().parents[1]
-SESSION = dict(A=14, L=14, B=15, C=15, M=16, D=16, R=16, N=17)
+SESSION = dict(A=14, L=14, B=15, C=15, M=16, D=16, R=16, N=17, P=18, U=18)
 LIMITS = dict(D=1024)       # new tokens per prompt; the other packages: LIMIT
 SUFFIX = "suffix_decoding+mem_all"
 CALIBRATION, SKIP, SOURCES = 20, 4, 4
@@ -61,6 +69,8 @@ TRANSFORMS = ("other_model", "old_code", "other_format")
 UNRELATED = ("dialogue_answers", "summaries", "news_articles", "dialogue_questions")
 ORDERS, REPEATED, PROBES = ("R0", "R1", "R2"), 100, 200
 WP, SEEDS, SEEDED = 32, (1, 2, 3), 20       # nodes for the target in scenario 12; package N first: seeds of the draw, prompts they run on
+THREADS, TIMED = 2, 100     # scenario 13: CPU threads of a replay; prompts of P4 whose replays are timed again with one thread and with two
+NEW = dict(useless="wxyz", real="0123")     # letters of the four sources that come with the store
 
 
 @dataclass(frozen=True)
@@ -72,11 +82,13 @@ class Decoder(Config):
     call_ms: tuple = ()         # draw on time instead of calls
     draw_seed: int = 0          # seed of the draw (0: the usual one)
     means: bool = False         # tokens per call: one running mean for each policy (mimir_selection.Means)
-    moving: bool = False        # the guide of a round is the policy with the fewest calls so far
+    moving: bool = False        # the guide of a round is the policy with the fewest calls so far (with `prices`: the least time)
+    prices: str = ""            # draw on time: each policy's calls count what measure_prices found for its kind of sources ("useless" or "real")
+    replay_threads: int = 1
 
 
 def lineup(*policies, guide=None, costs, **more):
-    noise = SOURCES if any("n" in p.split(":")[1] for p in policies if ":" in p) else 0
+    noise = SOURCES if any(set("nwxyz") & set(p.split(":")[1]) for p in policies if ":" in p) else 0
     learns = any(p.startswith("mimir") for p in policies)       # mimir_session.check wants the weights of a "select" arm to move
     return Decoder(kind="select" if learns else "alone", width=64, routing="roots", stop="reference", noise=noise,
                    policies=tuple(policies), guide=guide or policies[0], costs=costs, **more)
@@ -86,9 +98,27 @@ def five(sources):
     return tuple(f"{k}:{sources}" for k in KINDS)
 
 
-def scenario12(*policies, **more):
+def scenario12(*policies, costs="scored_noisy", **more):
     """N2 to N10 share one pair of constants, the text rate and the means per policy: they differ in the policies, the guide and the target's nodes"""
-    return lineup(*policies, costs="scored_noisy", text_rate=True, means=True, **more)
+    return lineup(*policies, costs=costs, text_rate=True, means=True, **more)
+
+
+def learned(store, letters=""):
+    """the learned policy with the tuned score, on the request, rejected suffixes, old drafts and these new sources"""
+    return f"mimirx:h{'s' * store}rd{letters}"
+
+
+def subsets(kind):
+    """31 policies: one for every subset but the empty one of the store and the four other sources; the whole set comes last"""
+    some = [(s, "".join(c)) for n in range(5) for c in combinations(NEW[kind], n) for s in (False, True)]
+    return tuple(learned(*x) for x in sorted(some[1:], key=lambda x: x[0] + len(x[1])))
+
+
+def shape(policy):
+    """what the time of a call depends on: (reads the store, number of other new sources), written "s2" or "-2"; "none" for the decoder without them"""
+    kind, _, letters = policy.partition(":")
+    others = SOURCES if "n" in letters else sum(c in "wxyz0123" for c in letters)
+    return "none" if kind == "tuned" and not others and "s" not in letters else f"{'s' if 's' in letters else '-'}{others}"
 
 
 def plain(cfg, costs="", **more):
@@ -153,6 +183,20 @@ ARMS = dict(
        "N8": scenario12(*five("hsrd"), guide=FULL, target_nodes=WP),
        "N9": scenario12(*five("hsrd"), moving=True, target_nodes=WP),
        "N10": scenario12(BARE, target_nodes=WP)})
+# Scenario 13 (12th version of the script, 1/1/2027). P3 is N3: it draws on calls, as in session 17. U: constants as in package M where the script
+# names an arm of it; a guide that moves needs the text rate (U4). One moving and one fixed guide, never both in a claim about equal target calls.
+EVERY, REAL4 = dict(policies=(BARE, *subsets("useless"))), "mimirx:hsrd" + FAR
+ARMS["P"] = {"P1": scenario12(BARE), "P2": ARMS["N"]["N2"], "P3": replace(ARMS["N"]["N3"], replay_threads=THREADS),
+             "P4": scenario12(*EVERY["policies"], prices="useless", replay_threads=THREADS), "P5": scenario12(*EVERY["policies"], moving=True, prices="useless", replay_threads=THREADS),
+             "P6": ARMS["N"]["N10"], "P7": ARMS["N"]["N5"], "P10": scenario12(learned(True))}
+ARMS["P"] |= {"P8": replace(ARMS["P"]["P4"], target_nodes=WP), "P9": replace(ARMS["P"]["P5"], target_nodes=WP)}
+ARMS["P"] = {a: ARMS["P"][a] for a in (f"P{k}" for k in range(1, 11))}
+ARMS["U"] = {"U0": ARMS["M"]["M1"],
+             "U1": lineup("tuned:hsrd" + FAR, costs="real_all"), "U2": lineup(REAL4, costs="scored_real"), "U3": replace(ARMS["M"]["M7"], replay_threads=THREADS),
+             "U4": scenario12(BARE, *five("hsrd" + FAR), costs="scored_real", moving=True, replay_threads=THREADS),
+             "U5": lineup(BARE, *subsets("real"), costs="bare", prices="real", replay_threads=THREADS),
+             "U6": lineup(learned(True), costs="scored_store"), "U7": lineup(BARE, FULL, costs="bare"),
+             "U8": lineup("mimirx:hrdn", costs="scored_useless"), "U9": lineup(BARE, "tuned:hrdn", costs="bare")}
 # Scenario 10 on a GB10: the rows of the script, then the decoder of scenario 12 with and without the store, and the tuned policy with the target's
 # nodes, which need no selection. H (Llama) also runs DFlash (mimir_gb10_select.py).
 ARMS["G"] = ARMS["H"] = {**ARMS["L"], "tuned_cost32": plain(OLD_RULE["tuned64_cost"], target_nodes=WP), "moving32": ARMS["N"]["N9"], "moving32_bare": scenario12(*five("hrd"), moving=True, target_nodes=WP)}
@@ -160,11 +204,13 @@ ARMS["G"] = ARMS["H"] = {**ARMS["L"], "tuned_cost32": plain(OLD_RULE["tuned64_co
 # constants -> the arm that is measured, alone and with the running rule
 CONSTANTS = dict(nomem=lineup("none", costs=""), full=lineup(FULL, costs=""), useless=lineup(USELESS, costs=""), bare=lineup(BARE, costs=""),
                  bare_noisy=lineup("tuned:hrdn", costs=""), noisy=lineup(NOISY, costs=""), inline=plain(OLD_RULE["tuned64_cost"]), scored=plain(OLD_RULE["mimirx64_cost"], **ROOTS), scored_noisy=lineup("mimirx:hsrdn", costs=""),
-                 **{f"real{k}": lineup(f"tuned:hsrd{k}", costs="") for k in range(3)})
+                 **{f"real{k}": lineup(f"tuned:hsrd{k}", costs="") for k in range(3)},
+                 real_all=lineup("tuned:hsrd" + FAR, costs=""), scored_real=lineup(REAL4, costs=""), scored_store=lineup(learned(True), costs=""), scored_useless=lineup("mimirx:hrdn", costs=""))
 SAME = dict(A=(("A1", "A3", "A5"), ("A6", "A8", "A10"), ("A2", "A7")), L=(), B=(("B6", "B10"), ("B7", "B11")), C=(("C1", "C2"), ("C0", "C6", "C7", "C8")),
-            M=(("M1", "M3", "M5", "M6", "M7", "M8"),), D=(), R=(("S1", "S2", "S3"),), N=(("N10", "N6"),), G=(), H=())
+            M=(("M1", "M3", "M5", "M6", "M7", "M8"),), D=(), R=(("S1", "S2", "S3"),), N=(("N10", "N6"),), G=(), H=(),
+            P=(("P1", "P3", "P4"), ("P6", "P8")), U=(("U0", "U3", "U5", "U7", "U9"),))
 PUBLIC = dict.fromkeys("LGH", (SUFFIX, RECYCLING))
-RECORDED = ("A", "B", "C", "M", "R", "N")      # packages checked against the recorded outputs of the target
+RECORDED = ("A", "B", "C", "M", "R", "N", "P", "U")      # packages checked against the recorded outputs of the target
 
 
 def needed(name):
@@ -201,7 +247,7 @@ def workload(name):
         import mimir_sources
         assert mimir_sources.NAMES == TRANSFORMS
         extras = tuple(mimir_sources.load().values())
-    if name == "M":
+    if name in ("M", "U"):
         texts = json.loads(gzip.decompress((ROOT/"configs/mimir_unrelated.json.gz").read_bytes()))
         extras = tuple(texts[n] for n in UNRELATED)
     if name == "R":
@@ -216,10 +262,12 @@ def known_targets():
     return {r["id"]: r["runs"][TARGET]["tokens"] for r in rows}
 
 
-def make(cfg, eos, vocab, documents, extras=()):
+def make(cfg, eos, vocab, documents, extras=(), prices=None):
+    """`prices`: ms per drafter call by `shape`, for the arms that draw on time"""
     from mimir_engine import Engine
     from mimir_selection import Selection
-    return Selection(cfg, eos, vocab, documents, extras=extras) if cfg.policies else Engine(cfg, eos, vocab, documents)
+    engine = Selection(cfg, eos, vocab, documents, extras=extras) if cfg.policies else Engine(cfg, eos, vocab, documents)
+    return engine.price([prices[shape(p)] for p in cfg.policies]) if cfg.prices else engine
 
 
 def stop_rule(cfg, costs):
@@ -262,6 +310,79 @@ def calibrate(out, name, prompts, documents, extras, eos, q, p, limit):
         costs["nomem_s13"] = NOMEM_S13
         atomic(path, costs)
     return json.loads(path.read_bytes())
+
+
+def fitted(ms):
+    """c_k by `shape` from the measured ones: the decoder without new sources as measured, the others on a + b [store] + g (other sources), g >= 0"""
+    import numpy as np
+    kinds = [k for k in ms if k != "none"]
+    x, y = np.array([[1., k[0] == "s", int(k[1])] for k in kinds]), np.array([ms[k] for k in kinds])
+    w = np.linalg.lstsq(x, y, rcond=None)[0]
+    if w[2] < 0:
+        w = np.append(np.linalg.lstsq(x[:, :2], y, rcond=None)[0], 0.)
+    return {"none": round(ms["none"], 4)} | {k: round(float(v), 4) for k, v in zip(kinds, x @ w)}
+
+
+def measure_prices(out, name, prompts, documents, extras, eos, q, p, limit, costs):
+    """prices_<pack>.json: ms of a drafter call of a policy that runs alone, by the sources it reads, then fixed for the package. The first kind is
+    measured once more at the end (`again`), which shows how far the clock drifted."""
+    from benchmark_online_corpus import atomic
+    from mimir_engine import run
+    kind = next((c.prices for c in ARMS[name].values() if c.prices), None)
+    path = out/f"prices_{name}.json"
+    if kind is None or path.is_file():
+        return json.loads(path.read_bytes()) if kind else None
+    constants = next(c.costs for c in (ARMS[name][a] for a in ("P2", "U2") if a in ARMS[name]))
+    policies = {shape(x): x for x in (BARE, *(learned(s, NEW[kind][:n]) for s in (True, False) for n in range(5) if s or n))}
+    found = {}
+    for key, policy in (*policies.items(), ("again", BARE)):
+        cfg = scenario12(policy, costs=constants)
+        engine, state, rows = make(cfg, eos, q.config.vocab_size, documents, extras), stop_rule(cfg, costs), []
+        for pid, _, prompt in prompts:
+            counts = run(q, p, prompt, engine, eos, limit, state)["counts"]
+            rows.append([counts["draft_ms"], counts["draft_forwards"]])
+        ms, calls = (sum(r[i] for r in rows[SKIP:]) for i in (0, 1))
+        found[key] = dict(policy=policy, ms=ms / calls, calls=calls, log=rows)
+        del engine
+    measured = {k: v["ms"] for k, v in found.items() if k != "again"}
+    result = dict(kind=kind, fitted=fitted(measured), measured={k: round(v, 4) for k, v in measured.items()}, again=round(found["again"]["ms"], 4), prompts=len(prompts) - SKIP, log=found)
+    atomic(path, result)
+    print(f"Time of a drafter call by sources, ms: measured {result['measured']}, fitted {result['fitted']}; without new sources once more {result['again']}", flush=True)
+    return result
+
+
+def time_replays(out, prompts, documents, eos, vocab, prices):
+    """replay_P.json: the replays of P4 after each draft, on its finished rounds and with the GPU idle, by one thread and by two (ms per round).
+    Whatever the number of threads, the counts must be those of the log."""
+    import ctypes as C
+    from benchmark_online_corpus import atomic
+    from frontier_e2e_core import DRAFT
+    from mimir_engine import ints
+    path = out/"replay_P.json"
+    if path.is_file():
+        return
+    cfg, ms = ARMS["P"]["P4"], {}
+    rows = [json.loads((out/f"P/{i:03d}.json").read_bytes()) for i in range(min(TIMED, len(prompts)))]
+    for threads in (1, THREADS):
+        engine, times = make(replace(cfg, replay_threads=threads), eos, vocab, documents, prices=prices), []
+        for (pid, _, prompt), row in zip(prompts, rows):
+            run = row["runs"]["P4"]
+            assert row["id"] == pid
+            engine.start(prompt)
+            for r in run["rounds"]:
+                draft, done = ints(r["draft"]), {engine.guide, r["policy"]}
+                calls, empty = (C.c_int * engine.K)(*[0 if k in done else -1 for k in range(engine.K)]), (C.c_int * engine.K)()
+                room = min(DRAFT, LIMIT - r["offset"])
+                times.append(round(engine.lib.ms_replay(engine.h, draft, len(draft), room, calls, empty), 3))
+                rest = (C.c_int * engine.K)(*[-1 if k in done else calls[k] for k in range(engine.K)])      # the two that the decoder had already counted
+                engine.lib.ms_replay(engine.h, draft, len(draft), room, rest, empty)
+                assert list(rest) == r["V"], "the replayed calls differ from the logged ones"
+                engine.observe(r["draft"], r["main_accepted"], r["emitted"])
+            engine.finish(run["tokens"])
+        ms[threads] = times
+        del engine
+    atomic(path, dict(arm="P4", prompts=len(rows), policies=len(cfg.policies), ms=ms))
+    print(f"Replay after a draft, {len(ms[1])} rounds, mean ms by threads: {({k: round(sum(v) / len(v), 2) for k, v in ms.items()})}", flush=True)
 
 
 def choose_nodes(out, prompts, documents, eos, q, p, limit, costs):
@@ -406,7 +527,7 @@ def quality(out, prompts, folder, p, eos):
         print(f"FP32: {len(places)} places where an output leaves the target's", flush=True)
 
 
-def experiment(out, name, prompts, documents, extras, eos, q, p, limit, left, costs, nodes=None, suffix_build=None, targets=None):
+def experiment(out, name, prompts, documents, extras, eos, q, p, limit, left, costs, nodes=None, suffix_build=None, targets=None, prices=None):
     public = None
     if name in PUBLIC:
         from mimir_session5 import Public, seeds
@@ -415,7 +536,7 @@ def experiment(out, name, prompts, documents, extras, eos, q, p, limit, left, co
         probes(out, prompts, documents, eos, q, p, limit, costs)
         return all(experiment(out, o, shuffled(prompts, k), documents, extras, eos, q, p, limit, left, costs, targets=targets) for k, o in enumerate(ORDERS))
     pack_name = "R" if name in ORDERS else name
-    return phase(out, name, prompts, arms(pack_name, nodes), lambda cfg: make(cfg, eos, q.config.vocab_size, documents, extras), q, p, eos, limit, left, archive=archive(pack_name),
+    return phase(out, name, prompts, arms(pack_name, nodes), lambda cfg: make(cfg, eos, q.config.vocab_size, documents, extras, prices), q, p, eos, limit, left, archive=archive(pack_name),
                  fatal=True, public=public, targets=targets, base_arm=None, same_drafts=SAME[pack_name], rule=lambda cfg: stop_rule(cfg, costs)) is not None
 
 
@@ -484,7 +605,7 @@ def main():
     name, out, suffix_build = args.pack, args.output, Path(tempfile.gettempdir())/"mimir_suffix_build"
     out.mkdir(parents=True, exist_ok=True)
     if args.resume:
-        restore(out, args.resume, [x for n in SESSION if SESSION[n] == SESSION[name] for x in (n, f"costs_{n}.json", f"manifest_{n}.json")] + ["state", "target_nodes.json", "memory.json", "texts_D.json", "texts_N.json", "divergence_D.json", "probes_R.json", "seeds_N.json", *(ORDERS if SESSION[name] == SESSION["R"] else ())])
+        restore(out, args.resume, [x for n in SESSION if SESSION[n] == SESSION[name] for x in (n, f"costs_{n}.json", f"manifest_{n}.json")] + ["state", "target_nodes.json", "memory.json", "texts_D.json", "texts_N.json", "texts_P.json", "texts_U.json", "divergence_D.json", "probes_R.json", "seeds_N.json", "prices_P.json", "prices_U.json", "replay_P.json", *(ORDERS if SESSION[name] == SESSION["R"] else ())])
     devices = device_profile.check(torch)
     library()
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -503,12 +624,12 @@ def main():
     manifest = json.loads(canonical(dict(
         protocol="mimir-packs-v1", session=SESSION[name], pack=name, revision=args.revision, models=models, limit=limit, prompts=[i for i, _, _ in prompts],
         calibration=[i for i, _, _ in outside[:CALIBRATION]], arms={**({} if name in RECORDED else {TARGET: None}), **dict.fromkeys(PUBLIC.get(name, ())), **{a: asdict(c) for a, c in ARMS[name].items()}},
-        sources=dict(enumerate(TRANSFORMS if name == "C" else UNRELATED if name == "M" else ())), draw_seed=1, noise_seed=1, order="Williams", attention=[q.config._attn_implementation, p.config._attn_implementation],
+        sources=dict(enumerate(TRANSFORMS if name == "C" else UNRELATED if name in ("M", "U") else ())), draw_seed=1, noise_seed=1, order="Williams", attention=[q.config._attn_implementation, p.config._attn_implementation],
         devices=devices, torch=str(torch.__version__), transformers=transformers.__version__, cuda=torch.version.cuda, dtype="float16")))
     path = out/f"manifest_{name}.json"
     if path.is_file():
         old = json.loads(path.read_bytes())
-        if {k: v for k, v in old.items() if k not in ("machine", "costs", "target_nodes")} != manifest:
+        if {k: v for k, v in old.items() if k not in ("machine", "costs", "target_nodes", "prices")} != manifest:
             raise ValueError("The resumed results come from different code, prompts or hardware")
 
     def note(**more):
@@ -525,19 +646,23 @@ def main():
         for arm in (TARGET, *PUBLIC.get(name, ())):
             infer(prompt, None, arm)
         guess = dict.fromkeys((*CONSTANTS, "nomem_s13"), dict(q_ms=37., rate=.03, p_ms=80.))
+        some = dict.fromkeys(("none", *(f"{s}{n}" for s in "s-" for n in range(5))), 37.)
         for cfg in ARMS[name].values():
-            run(q, p, prompt, make(cfg, eos, q.config.vocab_size, documents[:16], [x[:16] for x in extras]), eos, 24, stop_rule(cfg, guess))
+            run(q, p, prompt, make(cfg, eos, q.config.vocab_size, documents[:16], [x[:16] for x in extras], some), eos, 24, stop_rule(cfg, guess))
         costs = calibrate(out, name, outside[:CALIBRATION], spare_store, extras, eos, q, p, LIMIT)
         nodes = choose_nodes(out, outside[CALIBRATION:CALIBRATION + CHOICE_PROMPTS], documents, eos, q, p, LIMIT, costs) if name == "B" else None
-        note(costs={k: {x: y for x, y in v.items() if x != "log"} for k, v in costs.items()}, target_nodes=nodes)
+        prices = measure_prices(out, name, outside[:CALIBRATION], documents, extras, eos, q, p, LIMIT, costs)
+        note(costs={k: {x: y for x, y in v.items() if x != "log"} for k, v in costs.items()}, target_nodes=nodes, **(dict(prices={k: v for k, v in prices.items() if k != "log"}) if prices else {}))
         if name == "N":
             same_whatever_is_drawn(out, outside[CALIBRATION:CALIBRATION + SEEDED], documents, eos, q, p, LIMIT, costs)
         print(f"Package {name}: ready after {(perf_counter()-started)/60:.1f} min", flush=True)
         finished = experiment(out, name, prompts, documents, extras, eos, q, p, limit, lambda: args.hours*3600 - (perf_counter()-started), costs, nodes, suffix_build,
-                              known_targets() if name in RECORDED else None)
+                              known_targets() if name in RECORDED else None, prices["fitted"] if prices else None)
         if name == "D" and finished:
             quality(out, prompts, paths[family["target"]], p, eos)
-        if name == "N" and finished:
+        if name == "P" and finished:
+            time_replays(out, prompts, documents, eos, q.config.vocab_size, prices["fitted"])
+        if name in "NPU" and finished:
             texts(out, name, paths[family["target"]])
     atomic(out/f"status_{name}.json", dict(finished=finished))
     pack(out, archive(name))

@@ -1,4 +1,4 @@
-"""Score Kaggle sessions 14 to 17 (mimir_packs.py) and the GB10 run of scenarios 10 and 12 (mimir_gb10_select.py).  usage: mimir_score11.py RESULTS --out DIR
+"""Score Kaggle sessions 14 to 18 (mimir_packs.py) and the GB10 run of scenarios 10 and 12 (mimir_gb10_select.py).  usage: mimir_score11.py RESULTS --out DIR
 
 RESULTS: the zip or folder of a session; every package in it is scored by itself, and arms are compared only within a package.
 Speed ratio a / b = total ms per output token of b over that of a, everything included; 95% intervals: paired bootstrap over prompts,
@@ -7,6 +7,9 @@ p, V, and E = calls without a tree where the draw is on time). Package D adds qu
 programs that the models wrote run here, each in a process of its own. Packages N and G count right answers for every arm the same way.
 Package N also reads which policy was the guide of each round, and recomputes it from V alone; in per_round.jsonl: guide, ybar (tokens per call
 of each policy) and rate (kappa) as the round began, nodes (what the target checked beside the draft) and from_nodes (tokens accepted from them).
+
+Packages P and U (scenario 13): arms that draw on time add up c_k V_k with the c_k of the manifest, and their bound is in ms too. For those arms
+`time` gives the bound and the expected excess as a share of the best policy's draft time, and how often the drawn policy reads the store alone.
 
 Checks before any speed is read: the draw follows its formula and what it adds up stays within the bound of the best policy; arms with one
 guide write the same drafts and need the same target calls; output equal to the target's up to near ties. Verdicts need every prompt."""
@@ -33,9 +36,9 @@ from mimir_session import RECYCLING
 
 ARMS = {k: v for k, v in mimir_packs.ARMS.items() if k != "R"} | dict.fromkeys(ORDERS, mimir_packs.ARMS["R"])
 SAME = {k: v for k, v in mimir_packs.SAME.items() if k != "R"} | dict.fromkeys(ORDERS, mimir_packs.SAME["R"])
-FULL = dict(A=300, L=200, B=300, C=300, M=300, D=300, N=300, G=300, H=200) | dict.fromkeys(ORDERS, REPEATED)
+FULL = dict(A=300, L=200, B=300, C=300, M=300, D=300, N=300, G=300, H=200, P=300, U=300) | dict.fromkeys(ORDERS, REPEATED)
 TITLES = dict(A="Gói A: thêm bộ nhớ vào bộ giải mã đang thiếu nó", L="Kịch bản 10 trên T4: Llama, 200 câu toán", B="Gói B: giá của bảo đảm", C="Gói C: bộ nhớ có hại", M="Gói A2: kho tốt đến cùng nguồn xấu", D="Gói D: output tới 1.024 token",
-              N="Kịch bản 12: tham chiếu thay đổi và bộ nhớ ở target", G="Kịch bản 10 trên GB10, phần A: Qwen, 300 câu holdout", H="Kịch bản 10 trên GB10, phần B: Llama, 200 câu toán",
+              N="Kịch bản 12: tham chiếu thay đổi và bộ nhớ ở target", P="Kịch bản 13, gói A: 32 tập con nguồn", U="Kịch bản 13, gói B: các ô còn thiếu của bảng thêm nguồn", G="Kịch bản 10 trên GB10, phần A: Qwen, 300 câu holdout", H="Kịch bản 10 trên GB10, phần B: Llama, 200 câu toán",
               **{o: f"M5 lặp lại, thứ tự câu {k + 1}" for k, o in enumerate(ORDERS)})
 REAL = ("output của model khác", "mã cũ", "định dạng khác")
 LAST = {"tuned_cost32": "Cố định tinh chỉnh, luật chi phí, 32 nút ở target", "moving32": "**MimirDraft**, tham chiếu thay đổi, 32 nút ở target (N9)", "moving32_bare": "như trên, bỏ kho và output các câu trước"}
@@ -57,6 +60,12 @@ NAMES = dict(
        "M5": "+ kho và 4 nguồn nhiễu, **MimirDraft**", "M6": "+ kho và 4 nguồn thật không liên quan, bật/tắt", "M7": "+ kho và 4 nguồn thật không liên quan, **MimirDraft**", "M8": "không nguồn mới, **MimirDraft**"},
     D={TARGET: "Target một mình", "select": "**MimirDraft** (cấu hình phiên 12)"},
     **dict.fromkeys(ORDERS, {f"S{k}": f"M5, seed {k}" for k in (1, 2, 3)}))
+_, _both, _real = "**MimirDraft**", "+ kho và 4 nguồn nhiễu", "+ kho và 4 nguồn thật không liên quan"
+NAMES |= dict(P={"P1": "Tinh chỉnh tay, không nguồn mới", "P2": f"{_both}, learned weights + điểm cố định", "P3": f"{_both}, {_}, sáu chính sách, tham chiếu P1", "P4": f"{_both}, {_}, 32 tập con, tham chiếu P1",
+                 "P5": f"{_both}, {_}, 32 tập con, tham chiếu thay đổi", "P6": "như P1, 32 nút ở target", "P7": "như P2, 32 nút ở target", "P8": "như P4, 32 nút ở target", "P9": "như P5, 32 nút ở target",
+                 "P10": "+ chỉ kho, learned weights + điểm cố định (thêm ngoài kịch bản)"},
+              U={"U0": "Tinh chỉnh tay, không nguồn mới", "U1": f"{_real}, tinh chỉnh tay dùng hết", "U2": f"{_real}, learned weights + điểm cố định", "U3": f"{_real}, {_} (như M7)", "U4": f"{_real}, {_}, tham chiếu thay đổi",
+                 "U5": f"{_real}, {_}, 32 tập con", "U6": "+ chỉ kho, learned weights + điểm cố định", "U7": "+ chỉ kho, tất cả hoặc không", "U8": "+ chỉ 4 nguồn nhiễu, learned weights + điểm cố định", "U9": "+ chỉ 4 nguồn nhiễu, tất cả hoặc không"})
 NAMES |= dict(G=NAMES["L"] | LAST, H=NAMES["L"] | {DFLASH: "DFlash"} | LAST)
 PAIRS = dict(
     N=(*((f"N{k}", "N1") for k in range(2, 11)), ("N4", "N3"), ("N4", "N2"), ("N7", "N6"), ("N7", "N5"), ("N9", "N8"), ("N5", "N2"), ("N6", "N3"), ("N7", "N4"), ("N6", "N10"), ("N7", "N10")),
@@ -73,6 +82,8 @@ PAIRS = dict(
 PAIRS["G"] = (*PAIRS["L"], ("tuned_cost32", "tuned_cost"), ("moving32", TARGET), ("moving32", SUFFIX), ("moving32", RECYCLING), ("moving32", "select"), ("moving32", "tuned_cost32"), ("moving32_bare", SUFFIX),
               ("moving32_bare", RECYCLING), ("moving32_bare", "select_bare"))
 PAIRS["H"] = (*PAIRS["G"], ("select", DFLASH), ("select_bare", DFLASH), ("moving32", DFLASH), ("moving32_bare", DFLASH))
+PAIRS["P"] = (*((f"P{k}", "P1") for k in range(2, 11)), ("P4", "P3"), ("P5", "P2"), ("P5", "P4"), ("P10", "P2"), ("P5", "P10"), ("P8", "P6"), ("P9", "P7"), ("P9", "P8"), ("P7", "P2"), ("P8", "P4"), ("P9", "P5"))
+PAIRS["U"] = (*((f"U{k}", "U0") for k in range(1, 10)), ("U3", "U1"), ("U3", "U2"), ("U4", "U2"), ("U4", "U3"), ("U5", "U3"), ("U5", "U2"), ("U7", "U6"), ("U9", "U8"))
 RIVALS = dict(G=(SUFFIX, RECYCLING), H=(SUFFIX, RECYCLING, DFLASH))
 
 
@@ -80,7 +91,12 @@ def key(a, b):
     return f"{a} / {b}"
 
 
-def guides(rows, arm, cfg):
+def priced(cfg, prices):
+    """ms of a drafter call of every policy of an arm that draws on time, else ()"""
+    return tuple(prices["fitted"][mimir_packs.shape(p)] for p in cfg.policies) if cfg.prices else ()
+
+
+def guides(rows, arm, cfg, c=()):
     """who was the guide of each round, and whether that follows from the V of the earlier rounds (and the fixed guide stayed)"""
     names, totals, seen, last, changes, final, wrong, at = list(cfg.policies), [0] * len(cfg.policies), [0] * len(cfg.policies), None, 0, 0, 0, 0
     for r in rows:
@@ -90,7 +106,7 @@ def guides(rows, arm, cfg):
                 changes, final = changes + 1, at
             last, at = x["guide"], at + 1
             seen[last] += 1
-            totals = [a + b for a, b in zip(totals, x["V"])]
+            totals = [a + b for a, b in zip(totals, losses(x["V"], None, prices=c))]
     return dict(rounds=dict(zip(names, seen)), share={n: round(s / at, 4) for n, s in zip(names, seen)}, changes=changes, last_change=final, differ_from_log=wrong)
 
 
@@ -107,13 +123,14 @@ def deviation(units, a, b):
     return [round(float(ratio.mean()), 4), round(float(ratio.std(ddof=1)), 4)]
 
 
-def draw(rows, arm, cfg):
+def draw(rows, arm, cfg, c=()):
     """the draw of one arm, recomputed from its log"""
-    names, reach = list(cfg.policies), widest(cfg.call_ms)
+    names, reach, store_only = list(cfg.policies), widest(cfg.call_ms, c), 0.
     totals, spread, mean, paid, calls, drawn, ms, wrong = [0.] * len(names), 0., 0., 0., [0] * len(names), [0] * len(names), [0., 0., 0.], 0
     for r in rows:
         for x in r["runs"][arm]["rounds"]:
-            p, loss = probabilities(totals, spread, reach), losses(x["V"], x.get("E", [0] * len(names)), cfg.call_ms)
+            p, loss = probabilities(totals, spread, reach), losses(x["V"], x.get("E", [0] * len(names)), cfg.call_ms, c)
+            store_only += p[names.index(mimir_packs.learned(True))] if c else 0
             wrong += max(abs(a - b) for a, b in zip(p, x["p"], strict=True)) > 2e-6
             mean, paid = mean + sum(a * b for a, b in zip(p, loss)), paid + loss[x["policy"]]
             calls, drawn[x["policy"]] = [c + v for c, v in zip(calls, x["V"])], drawn[x["policy"]] + 1
@@ -123,7 +140,10 @@ def draw(rows, arm, cfg):
     return dict(policies=names, guide=cfg.guide, rounds=n, calls=dict(zip(names, calls)), best=names[totals.index(best)], above_best_pct=dict(made=round(100 * (paid / best - 1), 3), expected=round(100 * (mean / best - 1), 3)),
                 expected_calls=round(mean, 1), best_calls=round(best, 1), bound_calls=round(best + limit, 1),
                 bound_pct=round(100 * limit / best, 3), within_bound=mean - best <= limit * (1 + 1e-9), probabilities_differ=wrong, drawn_share={k: round(d / n, 4) for k, d in zip(names, drawn)},
-                replay_ms=round(ms[0] / n, 3), wait_ms=round(ms[1] / n, 4), longest_wait_ms=round(ms[2], 2))
+                replay_ms=round(ms[0] / n, 3), wait_ms=round(ms[1] / n, 4), longest_wait_ms=round(ms[2], 2)) | (
+                    dict(time=dict(prices_ms=[min(c), max(c)], c_bar=round(reach, 1), bound_pct=round(100 * limit / best, 3), expected_excess_pct=round(100 * (mean / best - 1), 3), bound_pct_of_measured=round(100 * limit / sum(r["runs"][arm]["counts"]["draft_ms"] for r in rows), 3),
+                                   store_only=dict(drawn=round(drawn[names.index(mimir_packs.learned(True))] / n, 4), expected=round(store_only / n, 4)),
+                                   source_read={s: round(sum(d for k, d in zip(names, drawn) if s in k.partition(":")[2]) / n, 4) for s in "s" + mimir_packs.NEW[cfg.prices]})) if c else {})
 
 
 def spread(values):
@@ -140,7 +160,7 @@ def latency(rows):
     return out
 
 
-def summary(name, rows, gold):
+def summary(name, rows, gold, prices=None):
     units = Units(rows, name)
     parts = {"all": None} | {g: [g] for g in dict.fromkeys(units.group)}
     pairs = {g: {key(a, b): units.pair(a, b, only) for a, b in PAIRS[name]} for g, only in parts.items()}
@@ -158,9 +178,9 @@ def summary(name, rows, gold):
                 tokens_per_draft={a: round(sum(len(x["draft"]) for r in rows for x in r["runs"][a]["rounds"]) / sum(len(r["runs"][a]["rounds"]) for r in rows), 3) for a in ours},
                 target_build_ms={a: round(sum(r["runs"][a]["counts"].get("target_build_ms", 0.) for r in rows) / sum(r["runs"][a]["counts"]["rounds"] for r in rows), 3) for a in ours if ARMS[name][a].target_nodes},
                 same_drafts={key(a, g[0]): same_drafts(rows, g[0], a) for g in SAME[name] for a in g[1:]}, target_calls_pct=calls,
-                draws={a: draw(rows, a, c) for a, c in ARMS[name].items() if len(c.policies) > 1}, output_differences=largest_gap(rows, "outputs"), draft_differences=largest_gap(rows, "drafts"),
-                guides={a: guides(rows, a, c) for a, c in ARMS[name].items() if c.means and len(c.policies) > 1}, nodes={a: nodes(rows, a) for a, c in ARMS[name].items() if c.target_nodes and "nodes" in rows[0]["runs"][a]["rounds"][0]},
-                mean_sd={key(a, b): deviation(units, a, b) for a, b in PAIRS[name]} if name in "NGH" else {})
+                draws={a: draw(rows, a, c, priced(c, prices)) for a, c in ARMS[name].items() if len(c.policies) > 1}, output_differences=largest_gap(rows, "outputs"), draft_differences=largest_gap(rows, "drafts"),
+                guides={a: guides(rows, a, c, priced(c, prices)) for a, c in ARMS[name].items() if c.means and len(c.policies) > 1}, nodes={a: nodes(rows, a) for a, c in ARMS[name].items() if c.target_nodes and "nodes" in rows[0]["runs"][a]["rounds"][0]},
+                mean_sd={key(a, b): deviation(units, a, b) for a, b in PAIRS[name]} if name in "NGHPU" else {})
 
 
 def conditions(name, x):
@@ -170,6 +190,8 @@ def conditions(name, x):
     if name == "N":
         return {"cận dưới 95% của N4/N3 và N7/N6 đều > 1": min(r[key("N4", "N3")][1], r[key("N7", "N6")][1]) > 1, "N7 không chậm hơn N5 quá 1%": r[key("N7", "N5")][0] >= .99, "cận dưới 95% của N9/N8 ≥ 0,995": r[key("N9", "N8")][1] >= .995,
                 "số drafter call kỳ vọng không vượt cận trên của định lý": within}
+    if name == "P":
+        return {"cận dưới 95% của P5/P2 > 1": r[key("P5", "P2")][1] > 1, "số lượt target của P4 lệch P1 dưới 0,5%": abs(x["target_calls_pct"][key("P4", "P1")][0]) < .5, "thời gian draft kỳ vọng nằm trong cận của định lý": within}
     if name in RIVALS:
         out = {f"cận dưới 95% của {label} so với phương pháp công khai mạnh nhất ≥ 1,05": min(r[key(a, b)][1] for b in RIVALS[name]) >= 1.05 for a, label in (("select", "MimirDraft"), ("moving32", "MimirDraft (kịch bản 12)"))}
         return out | ({f"cận dưới 95% của {label}, không có kho, so với DFlash > 1": r[key(a, DFLASH)][1] > 1 for a, label in (("select_bare", "MimirDraft"), ("moving32_bare", "MimirDraft (kịch bản 12)"))} if name == "H" else {})
@@ -215,6 +237,16 @@ def verdicts(name, x, gb10=False):
                 "P257": inside("N10", "N1", 1.03, 1.12), "P258": inside("N7", "N10", 1.06, 1.18) and lower("N7", "N10") > 1.04,
                 "P259": all(g["changes"] <= 60 and sum(v for k, v in g["share"].items() if k.startswith("mimir")) >= .9 for g in moved) and x["guides"]["N9"]["share"]["tuned:hsrd"] >= .9,
                 "P260": drawn and ruled and abs(x["target_calls_pct"][key("N6", "N10")][0]) <= .5 and same[key("N6", "N10")]["share"] >= .94, "P261": fine}
+    alike = all(abs(v[0]) <= .5 for v in x["target_calls_pct"].values()) and all(v["share"] >= .93 for v in same.values())
+    if name == "P":
+        subsets = {a: v for a, v in x["draws"].items() if "time" in v}
+        return {"P279": inside("P2", "P1", 1.08, 1.14) and inside("P3", "P1", 1.05, 1.095), "P280": inside("P4", "P3", 1.01, 1.04) and lower("P4", "P3") > 1, "P281": inside("P5", "P2", 1.005, 1.03) and lower("P5", "P2") > 1,
+                "P282": inside("P10", "P2", 1.01, 1.04) and inside("P5", "P10", .985, 1.003), "P283": inside("P7", "P2", 1.07, 1.13) and inside("P6", "P1", 1.03, 1.1), "P284": inside("P8", "P6", 1.07, 1.14),
+                "P285": inside("P9", "P7", 1.005, 1.04) and lower("P9", "P7") > 1, "P286": all(v["time"]["bound_pct"] <= 2 and v["time"]["expected_excess_pct"] <= .8 for v in subsets.values()),
+                "P287": all(v["time"]["store_only"]["drawn"] >= (.7 if a == "P4" else .5) for a, v in subsets.items()), "P288": all(v["wait_ms"] <= .5 and v["replay_ms"] <= 25 for v in subsets.values()), "P289": drawn and ruled and alike, "P290": fine}
+    if name == "U":
+        return {"P291": inside("U1", "U0", 1.03, 1.11), "P292": inside("U2", "U0", 1.09, 1.15), "P293": inside("U3", "U0", 1.065, 1.105), "P294": inside("U4", "U2", .98, 1.01) and lower("U4", "U3") > 1, "P295": inside("U5", "U3", 1.005, 1.035) and lower("U5", "U3") > 1,
+                "P296": inside("U6", "U0", 1.1, 1.17), "P297": inside("U7", "U0", 1.07, 1.12), "P298": inside("U8", "U0", .955, 1.), "P299": inside("U9", "U0", .985, 1.003), "P300": drawn and ruled and alike, "P301": fine}
     if name in RIVALS:
         strongest = min(r[key("select", b)][0] for b in RIVALS[name]), min(lower("select", b) for b in RIVALS[name])
         if name == "G":
@@ -230,8 +262,8 @@ def verdicts(name, x, gb10=False):
             "P228": all(.97 <= r[key(f"C{k}", "C0")][0] <= 1. for k in (3, 4, 5)), "P229": drawn and min(v["share"] for v in same.values()) >= .97, "P230": fine}
 
 
-def score(name, rows, gold, gb10=False):
-    x = summary(name, rows, gold)
+def score(name, rows, gold, gb10=False, prices=None):
+    x = summary(name, rows, gold, prices)
     whole = len(rows) == FULL[name]
     out = dict(result=x, verdicts={k: bool(v) for k, v in verdicts(name, x, gb10).items()} if whole else {}, conditions={k: bool(v) for k, v in conditions(name, x).items()} if whole else {})
     failed = [k for k, v in out["verdicts"].items() if not v]
@@ -324,6 +356,12 @@ def replays(source):
     return dict(rounds=len(rows), policies=out, drawn_policy_equal=all(r["calls"][r["policy"]] == r["V"][r["policy"]] for r in rows if r["same_draft"][r["policy"]]))
 
 
+def timed(source):
+    """the replays of P4 timed again with one thread and with two (replay_P.json)"""
+    x = load_files(source, ("replay_P.json",)).get("replay_P.json")
+    return dict(rounds=len(next(iter(x["ms"].values()))), policies=x["policies"], ms={k: dict(mean=round(float(np.mean(v)), 2), p95=round(float(np.percentile(v, 95)), 2), max=max(v)) for k, v in x["ms"].items()}) if x else {}
+
+
 def load_files(source, names):
     source = Path(source)
     if source.is_dir():
@@ -334,7 +372,7 @@ def load_files(source, names):
 
 def label(name, arm):
     text = NAMES[name].get(arm, arm)
-    return f"{arm}. {text}" if arm[0] in "ABCMNS" and arm[1:].isdigit() else text
+    return f"{arm}. {text}" if arm[0] in "ABCMNSPU" and arm[1:].isdigit() else text
 
 
 def markdown(name, s, manifest):
@@ -343,6 +381,10 @@ def markdown(name, s, manifest):
     if manifest.get("costs"):
         lines += ["", "| Hằng số | ms mỗi lượt drafter | ms mỗi lượt target | token mỗi giây | một lượt đáng giá (token) |", "|---|---|---|---|---|"]
         lines += [f"| {n} | {c['q_ms']:.2f} | {c.get('p_ms', 0):.1f} | {1000 * c['rate']:.2f} | {c['q_ms'] * c['rate']:.2f} |" for n, c in manifest["costs"].items()]
+    if manifest.get("prices"):
+        v = manifest["prices"]
+        lines += ["", "| Nguồn mới của chính sách | " + " | ".join(v["fitted"]) + " |", "|---" * (len(v["fitted"]) + 1) + "|", "| ms mỗi lượt drafter, đo | " + " | ".join(f"{v['measured'][k]:.2f}" for k in v["fitted"]) + " |", "| ms mỗi lượt drafter, dùng trong phép rút | " + " | ".join(f"{x:.2f}" for x in v["fitted"].values()) + " |",
+                  "", f"`s`: có kho, `-`: không có kho, số: bao nhiêu nguồn khác. Đo lại bản không nguồn mới ở cuối: {v['again']:.2f} ms."]
     if manifest.get("target_nodes"):
         lines += ["", f"Số nút thêm ở target, chọn trên câu ngoài holdout: {manifest['target_nodes']}."]
     lines += ["", "| Cấu hình | token/giây | lượt drafter /100 | lượt target /100 | token mỗi bản nháp | tỉ trọng drafter | khớp target |", "|---|---|---|---|---|---|---|"]
@@ -368,7 +410,10 @@ def markdown(name, s, manifest):
         lines += ["", "| Tham chiếu | số lần đổi | lần đổi cuối (vòng) | số vòng mỗi chính sách làm tham chiếu | khác với dãy tính lại từ V |", "|---|---|---|---|---|"]
         lines += [f"| {label(name, a)} | {v['changes']} | {v['last_change']} | " + "; ".join(f"{n} {c}" for n, c in v["rounds"].items() if c) + f" | {v['differ_from_log']} |" for a, v in x["guides"].items()]
         lines += ["", "| Selection | số lượt kỳ vọng | chính sách tốt nhất | cận trên của định lý |", "|---|---|---|---|"]
-        lines += [f"| {label(name, a)} | {v['expected_calls']} | {v['best_calls']} | {v['bound_calls']} |" for a, v in x["draws"].items()]
+        lines += [f"| {label(name, a)} | {v['expected_calls']} | {v['best_calls']} | {v['bound_calls']}{' (ms)' if 'time' in v else ''} |" for a, v in x["draws"].items()]
+    if timed_draws := {a: v for a, v in x["draws"].items() if "time" in v}:
+        lines += ["", "| Rút theo thời gian | c̄ (ms) | cận, % thời gian draft | vượt tập con tốt nhất, kỳ vọng (%) | tập con tốt nhất | vòng chỉ tra kho | vòng có tra từng nguồn |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {label(name, a)} | {v['time']['c_bar']} | {v['time']['bound_pct']} | {v['time']['expected_excess_pct']} | {v['best']} | {v['time']['store_only']['drawn']} | " + "; ".join(f"{s} {n}" for s, n in v["time"]["source_read"].items()) + " |" for a, v in timed_draws.items()]
     if x["nodes"]:
         lines += ["", "| Nút thêm ở target | nút mỗi vòng | token nhận từ các nút đó, trên 100 token |", "|---|---|---|"]
         lines += [f"| {label(name, a)} | {v['per_round']} | {v['tokens_accepted_per_100']} |" for a, v in x["nodes"].items()]
@@ -426,8 +471,8 @@ def main():
             {r["id"]: list(r["runs"][TARGET]["tokens"]) for r in phases["G"]} if about.get("targets") == "G" else known_targets())
         if TARGET not in rows[0]["runs"]:       # package D has longer outputs of the same prompts
             gold |= own
-        scores[name] = score(name, rows, own, gb10="targets" in about)
-        if name in "NG" and not args.no_answers:
+        scores[name] = score(name, rows, own, gb10="targets" in about, prices=about.get("prices"))
+        if name in "NGPU" and not args.no_answers:
             scores[name]["answers"] = answers(name, rows, args.results, own)
         if name == "D":
             more = quality(rows, args.results, own, args.out)
@@ -439,6 +484,10 @@ def main():
                     v = more["divergence"]
                     scores[name]["verdicts"]["P246"] = v["fp32_sides_with"]["neither"] <= .05 * v["places"] and .3 <= v["fp32_sides_with"]["target"] / v["places"] <= .7
         report.append(markdown(name, scores[name], about))
+    if found := timed(args.results):
+        scores["replay_threads"] = found
+        report.append("\n".join(["# Phát lại 32 chính sách với một và hai luồng CPU", "", f"{found['rounds']} vòng đầu của P4, đo riêng khi GPU rảnh.", "", "| Luồng | trung bình, ms/vòng | phân vị 95% | lớn nhất |", "|---|---|---|---|",
+                                *(f"| {k} | {v['mean']} | {v['p95']} | {v['max']} |" for k, v in found["ms"].items()), ""]))
     if found := seeds(args.results):
         if "targets" in manifest["packs"].get("N", {}):         # on a GB10; P262 is about session 17
             found["verdicts"] = {}

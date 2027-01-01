@@ -2289,3 +2289,51 @@ Dữ liệu: `experiments/gb10_select/`, code `ed1f1f2`, đủ 300 + 200 + 300 c
 - Không có tiến trình GPU lạ trong lúc đo giờ; ms mỗi lượt drafter lệch dưới 1,1% giữa các phần tư của mỗi lần chạy.
 
 Tổng sổ: đăng ký 277 mục (P1–P278, không có P72), đã chấm 262, 236 đứng. Còn chờ GB10: P97–P99, P114 và P132–P135.
+
+## Phiên Kaggle 18: kịch bản 13, gói A và gói B (P279–P301, ghi 1/1/2027 trước khi chạy)
+
+Theo kịch bản bản 12. Gói P (gói A của kịch bản: 32 tập con nguồn) và gói U (gói B: các ô còn thiếu của bảng “thêm nguồn”) trong `scripts/mimir_packs.py`, chấm bằng `scripts/mimir_score11.py`. Qwen 1.5B → 7B, T4 ×2, 300 câu holdout, mười cấu hình mỗi gói, xen kẽ trong một phiên.
+
+**Đã cài:**
+
+- *32 chính sách:* bản tinh chỉnh tay không nguồn mới, và learned weights có điểm cố định trên mỗi tập con khác rỗng của {kho, bốn nguồn kia}. Năm nguồn đầu (câu hỏi, output, bản nháp cũ, token bị loại) luôn có.
+- *Rút theo thời gian:* mất mát một vòng là c_k·V_k, c_k là ms mỗi lượt drafter của chính sách k, tầm c̄ = 16·max c − min c (Hệ quả A.18). c_k đo trên 20 câu ngoài holdout (bỏ 4 câu đầu), mỗi số nguồn một chính sách chạy một mình, rồi khớp c = a + b·[có kho] + g·(số nguồn khác), g ≥ 0. P3 vẫn rút theo số lượt như N3.
+- *Phát lại 32 chính sách* bằng hai luồng CPU trong lúc target kiểm tra; đo riêng bằng một và hai luồng sau khi chạy xong.
+- Tham chiếu thay đổi (P5, P9) là chính sách có tổng c·V nhỏ nhất.
+- P2, P3, P6, P7 là N2, N3, N10, N5 của phiên 17; U0, U3 là M1, M7 của phiên 16.
+
+**Thêm ngoài kịch bản:** P10 là learned weights có điểm cố định chỉ với kho, chạy một mình. Nếu phép rút học đúng thì P5 phải gần bằng P10.
+
+**Tính trước bằng CPU trên log cũ** (bản nháp đã ghi, nên chỉ là ước lượng; V của tham chiếu và của bản đủ nguồn trùng log ở mọi vòng). Trên bản nháp của N3, 8.550 vòng: P4/P3 khoảng 1,03; thời gian kỳ vọng hơn tập con tốt nhất 0,26%; cận 1,25% thời gian draft; 88% số vòng chỉ tra kho. Trên bản nháp của N2: bỏ bốn nguồn nhiễu không giảm số lượt (20.970 so với 20.960), chỉ giảm ms mỗi lượt, nên P5/P2 chỉ khoảng 1,02. Trên bản nháp của M7: U5/U3 khoảng 1,018; vượt 0,34%, cận 1,19%; tập con tốt nhất cũng là chỉ kho. Phát lại hai luồng khoảng 18–21 ms mỗi vòng, target kiểm tra khoảng 80 ms.
+
+**Kiểm trên CPU** (`tests/test_mimir13.py`, `tests/test_mimir11.py`): 1, 2 và 5 luồng cho cùng V và cùng trọng số; mỗi tập con chỉ đọc nguồn của nó; bản nháp không phụ thuộc chính sách được rút; dựng lại trạng thái từ log trùng hoàn toàn; 12 câu thật của phiên 17 ra đúng V đã ghi; chạy, dừng, chạy tiếp và chấm cả hai gói trên model nhỏ.
+
+| # | Gói | Dự đoán | Hỏng khi |
+|---|---|---|---|
+| P279 | A | P2 so với P1: 1,08–1,14; P3 so với P1: 1,05–1,095 | Một tỉ số ngoài khoảng |
+| P280 | A | P4 so với P3: 1,01–1,04, cận dưới > 1 | Một điều sai |
+| P281 | A | **P5 so với P2: 1,005–1,03, cận dưới > 1** | Một điều sai |
+| P282 | A | P10 so với P2: 1,01–1,04; P5 so với P10: 0,985–1,003 | Một tỉ số ngoài khoảng |
+| P283 | A | P7 so với P2: 1,07–1,13; P6 so với P1: 1,03–1,10 | Một tỉ số ngoài khoảng |
+| P284 | A | P8 so với P6: 1,07–1,14 | Ngoài khoảng |
+| P285 | A | P9 so với P7: 1,005–1,04, cận dưới > 1 | Một điều sai |
+| P286 | A | P4, P5, P8, P9: cận ≤ 2% thời gian draft của tập con tốt nhất, thời gian kỳ vọng vượt tập con đó ≤ 0,8% | Một cấu hình vượt |
+| P287 | A | Số vòng rút đúng bản chỉ tra kho: P4 ≥ 70%; P5, P8, P9 ≥ 50% | Một cấu hình thấp hơn |
+| P288 | A | P4, P5, P8, P9: phát lại trung bình ≤ 25 ms mỗi vòng, target chờ trung bình ≤ 0,5 ms mỗi vòng | Một cấu hình vượt |
+| P289 | A | Phép rút và dãy tham chiếu đúng công thức, tổng kỳ vọng trong cận; P3, P4 so với P1 và P8 so với P6: lượt target lệch ≤ 0,5%, bản nháp giống hệt ≥ 93% số vòng | Một điều sai |
+| P290 | A | Lossless tới hòa điểm (chênh logit ≤ 0,125) | Một chỗ vượt |
+| P291 | B | U1 so với U0: 1,03–1,11 | Ngoài khoảng |
+| P292 | B | U2 so với U0: 1,09–1,15 | Ngoài khoảng |
+| P293 | B | U3 so với U0: 1,065–1,105 (phiên 16: 1,084) | Ngoài khoảng |
+| P294 | B | U4 so với U2: 0,98–1,01; U4 so với U3: cận dưới > 1 | Một điều sai |
+| P295 | B | U5 so với U3: 1,005–1,035, cận dưới > 1 | Một điều sai |
+| P296 | B | U6 so với U0: 1,10–1,17 | Ngoài khoảng |
+| P297 | B | U7 so với U0: 1,07–1,12 | Ngoài khoảng |
+| P298 | B | U8 so với U0: 0,955–1,00 | Ngoài khoảng |
+| P299 | B | U9 so với U0: 0,985–1,003 | Ngoài khoảng |
+| P300 | B | Như P289, cho U3, U5, U7, U9 so với U0 | Một điều sai |
+| P301 | B | Như P290 | Một chỗ vượt |
+
+Ba điều kiện “đạt khi” của gói A được chấm riêng trong `report.md`: cận dưới của P5/P2 > 1, lượt target của P4 lệch P1 dưới 0,5%, thời gian kỳ vọng nằm trong cận.
+
+Tổng sổ: đăng ký 300 mục (P1–P301, không có P72), đã chấm 262, 236 đứng.

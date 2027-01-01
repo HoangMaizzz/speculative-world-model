@@ -67,10 +67,11 @@ int ms_guide_empty(void* h) { return ((Select*)h)->guide_empty; }
 // replays the draft with every policy that has calls[k] < 0; writes its number of drafter calls and how many had no tree; returns the time in ms
 double ms_replay(void* h, const int* d, int n, int horizon, int* calls, int* empty) {
     auto& s = *(Select*)h; auto t = Clock::now(); Seq draft = seq(d, n);
-    for (size_t k = 0; k < s.members.size(); k++) if (calls[k] < 0) calls[k] = s.replay(k, draft, horizon, empty[k]);
+    s.replay_all(draft, horizon, calls, empty);
     return ms_since(t);
 }
 void ms_observe(void* h, const int* d, int nd, int accepted, const int* em, int ne) { ((Select*)h)->observe(seq(d, nd), accepted, seq(em, ne)); }
+void ms_threads(void* h, int n) { ((Select*)h)->threads = n; }
 void ms_save(void* h) { ((Select*)h)->save(); }
 void ms_restore(void* h) { ((Select*)h)->restore(); }
 // the learned weights of all policies, back to back

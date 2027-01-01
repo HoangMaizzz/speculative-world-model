@@ -231,7 +231,7 @@ struct Mimir : Policy {
     int S, P; double lr, logv; vector<double> w, G, grad; vector<int> touched; vector<char> mark;
     vector<int> where; Seq buf;
     // one expanded node: candidate tokens, probabilities and their active features
-    struct Node { vector<int> tok; vector<double> p; vector<int> off, src; vector<pair<int, float>> feat; double none; int nf[8]; };
+    struct Node { vector<int> tok; vector<double> p; vector<int> off, src; vector<pair<int, float>> feat; double none; int nf[8]; } spare;     // spare: work space of build and learn, one per policy so that policies can run in parallel
     vector<int> srcmask, order; vector<vector<pair<int, float>>> fs; bool extra; Merged fixed; vector<Source> tuned;     // tuned: the sources of the tuned fixed policy (mimirx)
     Mimir(int width, int s, double rate, int vocab, bool x = false) : Policy(width), S(s), P(s * L * NF + s + s * (L + 1) + x), lr(rate), logv(log((double)vocab)),
         w(P, 0), G(P, .1), grad(P, 0), mark(P, 0), where(1 << 18, -1), extra(x) {
@@ -273,7 +273,7 @@ struct Mimir : Policy {
         r.none /= sum;
     }
     void build(const Seq& ctx, const vector<Source>& src, int depth, Result& r) override {
-        r.nodes.clear(); r.mass = 0; priority_queue<Path, vector<Path>, Later> heap; buf = ctx; size_t base = buf.size(); static Node n;
+        r.nodes.clear(); r.mass = 0; priority_queue<Path, vector<Path>, Later> heap; buf = ctx; size_t base = buf.size(); Node& n = spare;
         auto expand = [&](const Path& p, double mass) {
             buf.resize(base); buf.insert(buf.end(), p.tok, p.tok + p.len); node(buf.data() + buf.size(), min<size_t>(L, buf.size()), src, n);
             for (size_t i = 0; i < n.tok.size(); i++) { double m = mass * n.p[i]; if (m < 1e-4) continue; Path q = p; q.tok[q.len++] = n.tok[i]; q.neg = -m; heap.push(q); }
@@ -285,7 +285,7 @@ struct Mimir : Policy {
         }
     }
     void learn(const Seq& ctx, const vector<Source>& src, const int* g, int n, const vector<char>&, vector<double>& losses, int& missed) override {
-        buf = ctx; static Node nd; touched.clear();
+        buf = ctx; Node& nd = spare; touched.clear();
         auto add = [&](int q, double x) { if (!mark[q]) { mark[q] = 1; touched.push_back(q); } grad[q] += x; };
         for (int d = 0; d < n; d++) {
             node(buf.data() + buf.size(), min<size_t>(L, buf.size()), src, nd);

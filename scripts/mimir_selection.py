@@ -18,7 +18,11 @@ dropped before any memory sees them. Hence the drafts are those of the guide alo
 
 Scenario 12 (script of 31/12/2026): with `moving` the guide of a round is the policy with the smallest C_k so far, the first of them in a tie.
 It follows from the earlier drafts alone, so the drafts still do not depend on which policy is drawn. `Means` is the rule that goes with it:
-a running mean of tokens per call for every policy, since the mean of one guide is wrong for the next."""
+a running mean of tokens per call for every policy, since the mean of one guide is wrong for the next.
+
+Scenario 13 (script of 1/1/2027): `price` gives every policy k the time c_k of one of its drafter calls, measured before and then fixed. The
+draw adds up c_k V_k, H - 1 becomes H max c - min c (Corollary A.18), and the moving guide is the policy with the smallest such sum. With
+`replay_threads` the policies are replayed by several CPU threads; the counts are the same."""
 
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
@@ -133,8 +137,11 @@ def leader(totals):
     return min(range(len(totals)), key=lambda k: (totals[k], k))
 
 
-def widest(call_ms=None):
-    """largest gap between two policies on one draft: H - 1 calls, or in ms when calls without and with a tree take call_ms"""
+def widest(call_ms=None, prices=()):
+    """largest gap between two policies on one draft: H - 1 calls, or in ms when calls without and with a tree take call_ms, or when a call of
+    policy k takes prices[k]"""
+    if prices:
+        return DRAFT * max(prices) - min(prices)
     return call_ms[1] * DRAFT - call_ms[0] if call_ms else DRAFT - 1
 
 
@@ -154,8 +161,11 @@ def bound(K, spread, reach=DRAFT - 1):
     return math.sqrt(math.log(K) * (reach ** 2 + spread))
 
 
-def losses(V, E, call_ms=()):
-    """what the draw adds up per policy: its calls, or their time when calls without a tree (E of the V) take call_ms[0] and the others call_ms[1]"""
+def losses(V, E, call_ms=(), prices=()):
+    """what the draw adds up per policy: its calls, or their time when calls without a tree (E of the V) take call_ms[0] and the others call_ms[1],
+    or when a call of policy k takes prices[k]"""
+    if prices:
+        return [c * v for c, v in zip(prices, V, strict=True)]
     return [call_ms[0] * e + call_ms[1] * (v - e) for v, e in zip(V, E, strict=True)] if call_ms else list(V)
 
 
@@ -168,10 +178,11 @@ class Selection:
         self.names = getattr(cfg, "policies", ()) or (KINDS if not cfg.noise else tuple(k + "+" for k in KINDS) + KINDS)
         self.K, self.guide = len(self.names), self.names.index(getattr(cfg, "guide", "") or "tuned")
         self.call_ms, self.moving, self.V = getattr(cfg, "call_ms", ()), getattr(cfg, "moving", False), []
-        self.reach = widest(self.call_ms)
+        self.reach, self.prices = widest(self.call_ms), ()
         self.h = self.lib.ms_new(",".join(self.names).encode(), cfg.width, STORE, cfg.noise, NOISE_WEIGHT, OLD_DRAFTS, cfg.lr, vocab, ints(sorted(eos)), len(eos), self.guide, seed, len(extras))
         self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
         reads = [n.split(":")[1] if ":" in n else "" if n == "none" else "hsrdn" if n[-1] == "+" else "hsrd" for n in self.names]
+        self.lib.ms_threads(self.h, getattr(cfg, "replay_threads", 1))
         self.store = any("s" in r for r in reads)       # else neither the store nor finished outputs are kept
         for doc in documents:
             buffer = ints(doc)
@@ -191,6 +202,12 @@ class Selection:
             self.pool.shutdown(wait=True)
         if getattr(self, "h", None):
             self.lib.ms_free(self.h)
+
+    def price(self, ms):
+        """from now on (before the first round) the draw and the moving guide count ms[k] for a drafter call of policy k"""
+        assert len(ms) == self.K and min(ms) > 0 and not self.call_ms and not self.round
+        self.prices, self.reach = tuple(ms), widest(prices=ms)
+        return self
 
     # ---- one request
     def start(self, prompt):
@@ -256,7 +273,7 @@ class Selection:
         return row
 
     def settle(self, V, E):
-        loss = losses(V, E, self.call_ms)
+        loss = losses(V, E, self.call_ms, self.prices)
         self.totals = [c + v for c, v in zip(self.totals, loss, strict=True)]
         self.spread += (max(loss) - min(loss)) ** 2
         self.round += 1

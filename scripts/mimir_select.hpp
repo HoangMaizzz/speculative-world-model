@@ -6,10 +6,12 @@
 //
 // Scenario 11 (script of 29/12/2026): a policy names the sources it may read, "kind:letters", and any policy can be the guide.
 //   h  the request so far      s  the store and earlier outputs      r  rejected suffixes      d  old drafts (fixed never reads them)
-//   n  the useless sources     0 1 2 ...  an extra source given with add_extra, weighted like a useless one
+//   n  the useless sources     w x y z  one of them     0 1 2 ...  an extra source given with add_extra, weighted like a useless one
 // "kind" alone is kind:hsrd, "kind+" is kind:hsrdn. "none" has no sources: its tree is empty and every call yields one token.
 #pragma once
 #include "mimir_tree.hpp"
+#include <atomic>
+#include <thread>
 
 struct Memory {
     bool wide, used; int maxn; Table bank, all_drafts, hist, rejected; vector<Table> fake, extra, tails;      // used: some policy reads these tables
@@ -41,6 +43,7 @@ struct None : Policy { None() : Policy(0) {} void build(const Seq&, const vector
 struct Member {
     string kind, reads; Policy* pol; Mimir* rec; vector<Source> src; Result last; Seq ctx;
     bool has(char c) const { return reads.find(c) != string::npos; }
+    bool useless(int k) const { return has('n') || (k < 4 && has('w' + k)); }
     bool narrow() const { return kind == "fixed" || kind == "bucket"; }
 };
 static pair<string, string> policy_name(string name) {      // kind, letters
@@ -87,7 +90,7 @@ struct Select {
     vector<char> eos; Memory narrow, wide; vector<Member> members; vector<mt19937_64> rng; Seq full; int guide; double store, noise_prior, bucket_drafts;
     // the guide's replay inside the draft being written: where its current call began, its place in that call's tree
     Seq draft; int room = 0, begun = -1, active = -1, guide_empty = 0; vector<int> alive;     // guide_empty: its calls without a tree in this draft
-    vector<double> losses;
+    int threads = 1;        // of a replay after the draft (replay_all)
 
     Select(const vector<string>& names, int width, double store_prior, int fakes, double np, double drafts_prior, double lr, int vocab, const Seq& ends, int g, int seed, int extras)
         : eos(1 << 18, 0), narrow(false, reads_tables(names, true), fakes, extras), wide(true, reads_tables(names, false), fakes, extras), guide(g), store(store_prior), noise_prior(np), bucket_drafts(drafts_prior) {
@@ -115,7 +118,7 @@ struct Select {
         to.clear();
         if (p.has('h')) to.push_back({&m.hist, 1., 1});
         if (p.has('s')) to.push_back({&m.bank, store, 2});
-        if (p.has('n')) for (auto& f : m.fake) to.push_back({&f, noise, 2});
+        for (size_t k = 0; k < m.fake.size(); k++) if (p.useless(k)) to.push_back({&m.fake[k], noise, 2});
         for (size_t k = 0; k < m.extra.size(); k++) if (p.has('0' + k)) to.push_back({&m.extra[k], noise, 2});
         if (p.has('d') && old > 0) to.push_back({&m.all_drafts, old, 8});
         if (p.has('r')) for (int k = (int)m.tails.size() - 1; k >= 0; k--, x *= .75) to.push_back({&m.tails[k], x, 4});
@@ -125,7 +128,7 @@ struct Select {
             if (m.kind == "none") continue;
             if (m.rec) {
                 m.src.clear(); if (m.has('h')) m.src.push_back({&wide.hist, 0, 1}); if (m.has('s')) m.src.push_back({&wide.bank, 0, 2});
-                if (m.has('n')) for (auto& f : wide.fake) m.src.push_back({&f, 0, 2});
+                for (size_t k = 0; k < wide.fake.size(); k++) if (m.useless(k)) m.src.push_back({&wide.fake[k], 0, 2});
                 for (size_t k = 0; k < wide.extra.size(); k++) if (m.has('0' + k)) m.src.push_back({&wide.extra[k], 0, 2});
                 if (m.has('r')) m.src.push_back({&wide.rejected, 0, 4}); if (m.has('d')) m.src.push_back({&wide.all_drafts, 0, 8});
                 if (m.rec->extra) weighted(m.rec->tuned, m, wide, TUNED_STORE, TUNED_STORE, TUNED_DRAFTS, TUNED_REJECTED);
@@ -134,7 +137,7 @@ struct Select {
         }
     }
     const Result& build(int k, const Seq& context, int depth) { auto& m = members[k]; m.ctx = context; m.pol->build(context, m.src, min(depth, MAXD), m.last); return m.last; }
-    int learn(int k, const int* g, int n) { auto& m = members[k]; losses.clear(); int missed = 0; m.pol->learn(m.ctx, m.src, g, n, eos, losses, missed); return missed; }
+    int learn(int k, const int* g, int n) { auto& m = members[k]; vector<double> losses; int missed = 0; m.pol->learn(m.ctx, m.src, g, n, eos, losses, missed); return missed; }
     Seq context(const Seq& d, int i) const {
         Seq c(full.end() - min<size_t>(8, full.size()), full.end()); c.insert(c.end(), d.begin(), d.begin() + i);
         if (c.size() > 8) c.erase(c.begin(), c.end() - 8);
@@ -149,6 +152,14 @@ struct Select {
             int n = min(1 + deep, D - i); learn(k, d.data() + i, n); i += n;
         }
         return calls;
+    }
+    // every policy with calls[k] < 0 replays the draft. A policy writes only to itself and reads tables that nobody changes meanwhile, so the
+    // counts do not depend on the number of threads. The policies with the most sources, the last ones, go first.
+    void replay_all(const Seq& d, int horizon, int* calls, int* empty) {
+        atomic<int> taken{0}; int K = members.size();
+        auto work = [&] { for (int i; (i = taken++) < K;) { int k = K - 1 - i; if (calls[k] < 0) calls[k] = replay(k, d, horizon, empty[k]); } };
+        vector<thread> more; for (int t = 1; t < min(threads, K); t++) more.emplace_back(work);
+        work(); for (auto& t : more) t.join();
     }
     // ---- the guide while a draft is being written by policy `who`; between two drafts another policy may become the guide (scenario 12)
     void begin(int who, int horizon) { active = who; room = horizon; draft.clear(); begun = -1; guide_empty = 0; }
