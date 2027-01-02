@@ -2338,6 +2338,47 @@ Ba điều kiện “đạt khi” của gói A được chấm riêng trong `re
 
 Tổng sổ: đăng ký 300 mục (P1–P301, không có P72), đã chấm 262, 236 đứng.
 
+### Kết quả phiên 18 (chấm 2/1/2027): 22/23 đứng, hỏng P288
+
+Dữ liệu: `experiments/mimir_session18/` (hai file, gói P và gói U; bỏ `per_round.jsonl` vì script chấm sinh lại được), code `c4452da`, 300/300 câu mỗi gói. Chấm lại từ dữ liệu thô khớp hoàn toàn với bản chấm trên Kaggle. Ba điều kiện “đạt khi” của gói A đều đạt.
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với P1 |
+|---|---|---|---|---|
+| P1 | 43,64 | 34,68 | 11,70 | – |
+| P2 | 48,49 | 28,31 | 11,03 | 1,111 [1,101; 1,121] |
+| P3 | 46,85 | 29,08 | 11,69 | 1,074 [1,066; 1,082] |
+| P4 | 47,69 | 28,56 | 11,68 | 1,093 [1,085; 1,101] |
+| P5 | 49,15 | 28,01 | 10,98 | 1,126 [1,116; 1,137] |
+| P6 | 46,49 | 30,09 | 10,78 | 1,065 [1,059; 1,072] |
+| P7 | 53,23 | 23,22 | 9,73 | 1,220 [1,207; 1,233] |
+| P8 | 50,47 | 24,56 | 10,80 | 1,157 [1,147; 1,166] |
+| P9 | 54,93 | 22,80 | 9,63 | 1,259 [1,245; 1,273] |
+| P10 | 49,54 | 27,97 | 10,99 | 1,135 [1,125; 1,146] |
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với U0 |
+|---|---|---|---|---|
+| U0 | 42,95 | 35,04 | 11,58 | – |
+| U1 | 47,66 | 28,30 | 11,60 | 1,110 [1,100; 1,120] |
+| U2 | 48,58 | 27,31 | 11,44 | 1,131 [1,121; 1,141] |
+| U3 | 46,58 | 29,10 | 11,57 | 1,085 [1,077; 1,093] |
+| U4 | 48,26 | 28,03 | 11,02 | 1,124 [1,114; 1,134] |
+| U5 | 46,90 | 28,90 | 11,57 | 1,092 [1,084; 1,101] |
+| U6 | 49,01 | 27,29 | 11,38 | 1,141 [1,131; 1,151] |
+| U7 | 46,77 | 29,31 | 11,59 | 1,089 [1,081; 1,097] |
+| U8 | 42,47 | 34,44 | 11,59 | 0,989 [0,985; 0,993] |
+| U9 | 42,77 | 35,08 | 11,60 | 0,996 [0,993; 0,998] |
+
+- **32 tập con thắng learned weights chạy một mình khi kho đến cùng 4 nguồn nhiễu:** P5 so với P2 1,014 [1,010; 1,018]; với 32 nút ở target, P9 so với P7 1,032 [1,027; 1,036]. Bản sáu chính sách ở phiên 17 chỉ hòa. P5 rút đúng bản chỉ tra kho ở 88% số vòng, P9 ở 90%.
+- **Gần bằng khi biết trước nguồn nào tốt:** P5 so với P10 0,992 [0,989; 0,995].
+- **Tham chiếu cố định chậm hơn rõ khi kho là nguồn mới:** P9 so với P8 1,088 [1,080; 1,097]; P5 so với P4 1,030 [1,025; 1,036].
+- **Một phần lợi của P9 là thời gian dựng cây ở target:** P7 mất 3,58 ms mỗi vòng vì đọc đủ 5 nguồn, P9 mất 1,28. Bỏ phần này, P9 so với P7 còn khoảng 1,020.
+- **Với 4 nguồn thật không liên quan, selection không thắng:** U4 so với U2 0,994 [0,989; 0,998]; U3 so với U1 0,977 [0,972; 0,983]. 32 tập con hơn sáu chính sách 1,007 [1,004; 1,009].
+- **Chỉ có nguồn nhiễu:** learned weights chậm đi (U8 so với U0 0,989 [0,985; 0,993]), selection gần như giữ nguyên (U9 0,996 [0,993; 0,998]).
+- **P288 hỏng:** phát lại 32 chính sách mất trung bình 27,1–31,2 ms mỗi vòng, dự đoán ≤ 25. Target chỉ chờ tối đa 0,05 ms mỗi vòng nên tốc độ gần như không đổi.
+- Lossless tới hòa điểm: chênh logit lớn nhất 0,0312 (gói P) và 0,0625 (gói U).
+
+Tổng sổ sau phiên 18: đăng ký 342 mục, đã chấm 285, 258 đứng.
+
 ## Phiên Kaggle 19, 20, 21: phần còn lại của kịch bản 13 (P302–P343, ghi 2/1/2027 trước khi chạy)
 
 Theo kịch bản bản 13. Code: `scripts/mimir_packs.py`, chấm: `scripts/mimir_score11.py`. T4 ×2. Lúc ghi, kết quả phiên 18 đã có và được dùng để đặt các khoảng dưới đây; phiên 18 chưa chấm vào sổ.
@@ -2413,3 +2454,95 @@ Theo kịch bản bản 13. Code: `scripts/mimir_packs.py`, chấm: `scripts/mim
 **Kiểm trên CPU** (`tests/test_mimir14.py`, `tests/test_mimir11.py`): cùng tham chiếu thì cùng bản nháp, kể cả khi một chính sách khác viết mọi bản nháp; P10 và P11 có cùng V và cùng trọng số ở mọi vòng; dựng lại trạng thái từ log trùng hoàn toàn; phép thử của gói E không đổi lần chạy và đúng cả khi tham chiếu đổi; mỗi gói chạy, dừng, chạy tiếp và chấm trên model nhỏ.
 
 Tổng sổ: đăng ký 342 mục (P1–P343, không có P72), đã chấm 262, 236 đứng; phiên 18 (23 mục) có kết quả nhưng chưa chấm vào sổ.
+
+### Kết quả phiên 19, 20, 21 (chấm 2/1/2027): 41/42 đứng, hỏng P331
+
+Dữ liệu: `experiments/mimir_session19/`, `mimir_session20/`, `mimir_session21/`, code `79c78db`, đủ mọi câu. Chấm lại từ dữ liệu thô khớp hoàn toàn với bản chấm trên Kaggle.
+
+**Gói V, cùng tham chiếu P1:**
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với P1 |
+|---|---|---|---|---|
+| P1 | 44,10 | 34,76 | 11,68 | – |
+| P3 | 47,12 | 29,15 | 11,67 | 1,068 [1,061; 1,076] |
+| P4 | 48,08 | 28,63 | 11,66 | 1,090 [1,082; 1,099] |
+| P10 | 47,34 | 29,08 | 11,68 | 1,073 [1,066; 1,082] |
+| P11 | 47,26 | 29,13 | 11,68 | 1,072 [1,064; 1,080] |
+
+**Gói Q, decoder đã có kho, chỉ thêm 4 nguồn nhiễu:**
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với Q1 |
+|---|---|---|---|---|
+| Q1 | 49,51 | 28,53 | 10,99 | – |
+| Q2 | 47,94 | 29,21 | 10,97 | 0,969 [0,966; 0,971] |
+| Q3 | 49,40 | 28,54 | 10,99 | 0,998 [0,996; 1,000] |
+| Q4 | 49,33 | 28,56 | 10,99 | 0,997 [0,995; 0,998] |
+| Q5 | 48,99 | 28,35 | 11,01 | 0,990 [0,986; 0,994] |
+
+- **Khi có thêm kho tốt, chọn giữa sáu chính sách không hơn luôn dùng learned weights:** P3 so với P10 0,995 [0,992; 0,998]. **32 tập con thì hơn:** P4 so với P10 1,016 [1,012; 1,019], P4 so với P3 1,020 [1,018; 1,023].
+- **Khi chỉ thêm nguồn nhiễu, luôn dùng learned weights chậm đi, selection thì không:** Q2 so với Q1 0,969 [0,966; 0,971]; Q3 so với Q1 0,998 [0,996; 1,000]; Q3 so với Q2 1,030 [1,027; 1,033]; Q4 so với Q2 1,029 [1,026; 1,032].
+- **Ba lần lặp, 100 câu** (gộp): P3 so với P1 1,106, P10 so với P1 1,109, P3 so với P10 0,998 [0,996; 1,001]; độ lệch chuẩn giữa các lần ≤ 0,006.
+- **Gói E:** nháp thật từ cùng trạng thái, 2.000 vòng × 6 chính sách. Tham chiếu cố định (M5): 11.964/12.000 phép đếm khớp. Tham chiếu thay đổi (N4): 11.956/12.000, lệch lớn nhất 4 lượt. Tổng độ lệch của mỗi chính sách ≤ 0,23%.
+
+**Gói T, Spec-Bench, 480 câu (560 yêu cầu):**
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với target |
+|---|---|---|---|---|
+| target_ar | 15,55 | – | 100,00 | – |
+| token_recycling | 23,92 | – | 39,36 | 1,538 [1,521; 1,556] |
+| T1 | 29,04 | 42,56 | 19,29 | 1,868 [1,819; 1,918] |
+| T2 | 29,98 | 39,92 | 18,86 | 1,928 [1,874; 1,984] |
+| T3 | 30,08 | 39,34 | 18,74 | 1,935 [1,881; 1,990] |
+| T4 | 29,25 | 40,82 | 19,36 | 1,881 [1,829; 1,935] |
+| T5 | 29,91 | 39,94 | 18,85 | 1,923 [1,870; 1,979] |
+
+| so với Token Recycling | math_reasoning | mt | summarization | rag | translation | qa |
+|---|---|---|---|---|---|---|
+| T4, tham chiếu cố định | 1,708 [1,664; 1,755] | 1,194 [1,141; 1,255] | 1,209 [1,179; 1,242] | 1,199 [1,160; 1,241] | 1,031 [0,982; 1,083] | 1,030 [1,007; 1,054] |
+| T5, tham chiếu thay đổi | 1,785 [1,741; 1,830] | 1,220 [1,164; 1,283] | 1,233 [1,202; 1,266] | 1,221 [1,179; 1,269] | 1,052 [1,003; 1,102] | 1,046 [1,023; 1,071] |
+
+- So với Token Recycling: T4 1,223 [1,199; 1,247], T5 1,250 [1,226; 1,275]. T5 so với T4 1,023 [1,019; 1,026]; T5 so với T3 0,994 [0,991; 0,998].
+
+**Gói I, bảng chính Qwen (300 câu):**
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với target |
+|---|---|---|---|---|
+| target_ar | 15,89 | – | 100,00 | – |
+| token_recycling | 28,90 | – | 33,70 | 1,819 [1,804; 1,833] |
+| suffix_decoding+mem_all | 31,20 | – | 45,32 | 1,964 [1,925; 2,004] |
+| select | 54,29 | 23,40 | 9,71 | 3,417 [3,344; 3,492] |
+| select_noisy | 54,24 | 23,35 | 9,72 | 3,413 [3,342; 3,488] |
+| moving | 54,32 | 23,41 | 9,69 | 3,418 [3,346; 3,493] |
+| moving_noisy | 54,29 | 23,42 | 9,70 | 3,417 [3,344; 3,491] |
+| tuned | 54,53 | 23,39 | 9,70 | 3,432 [3,360; 3,507] |
+| tuned_noisy | 47,31 | 28,38 | 10,39 | 2,977 [2,925; 3,030] |
+| tuned_cost | 55,23 | 23,75 | 9,43 | 3,476 [3,401; 3,552] |
+| learned_cost | 55,80 | 23,22 | 9,38 | 3,512 [3,435; 3,591] |
+| learned | 55,09 | 22,79 | 9,65 | 3,467 [3,392; 3,545] |
+
+**Gói J, bảng chính Llama (200 câu):**
+
+| | token/giây | lượt drafter /100 | lượt target /100 | so với target |
+|---|---|---|---|---|
+| target_ar | 15,04 | – | 100,00 | – |
+| token_recycling | 29,42 | – | 32,75 | 1,957 [1,938; 1,975] |
+| suffix_decoding+mem_all | 25,77 | – | 52,43 | 1,714 [1,681; 1,749] |
+| select | 54,61 | 30,08 | 10,73 | 3,631 [3,544; 3,717] |
+| select_noisy | 54,37 | 30,19 | 10,74 | 3,615 [3,529; 3,702] |
+| moving | 54,39 | 30,08 | 10,73 | 3,617 [3,531; 3,702] |
+| moving_noisy | 54,39 | 30,10 | 10,75 | 3,617 [3,530; 3,704] |
+| tuned | 54,50 | 30,07 | 10,73 | 3,624 [3,537; 3,710] |
+| tuned_noisy | 49,86 | 34,02 | 11,25 | 3,316 [3,244; 3,387] |
+| tuned_cost | 55,36 | 30,13 | 10,41 | 3,682 [3,598; 3,764] |
+| learned_cost | 55,88 | 29,59 | 10,31 | 3,716 [3,633; 3,798] |
+| learned | 54,71 | 29,59 | 10,73 | 3,638 [3,553; 3,723] |
+
+- **So với phương pháp công khai mạnh nhất:** Qwen (SuffixDecoding) 1,740 [1,719; 1,761] với tham chiếu cố định, 1,741 [1,720; 1,761] với tham chiếu thay đổi; Llama (Token Recycling) 1,856 [1,817; 1,895] và 1,849 [1,810; 1,888].
+- **Hai loại tham chiếu gần như bằng nhau khi decoder đã có kho:** 1,000 [0,998; 1,003] (Qwen), 0,996 [0,993; 0,999] (Llama).
+- **P331 hỏng theo hướng có lợi:** `select_noisy` so với `tuned_noisy` 1,147 [1,138; 1,155], dự đoán tối đa 1,11. Bản tinh chỉnh chậm đi nhiều hơn dự đoán khi có nguồn nhiễu: 0,868 [0,861; 0,874] (Qwen), 0,915 [0,907; 0,923] (Llama). MimirDraft: `moving_noisy` so với `moving` 1,000 [0,997; 1,002] và 1,000 [0,996; 1,003].
+- **Khi mọi nguồn đều tốt, MimirDraft không nhanh nhất.** So với bản tinh chỉnh cùng luật: 0,996 [0,994; 0,998] và 0,998 [0,996; 1,000]. So với learned weights dùng luật chi phí đo: 0,973 [0,969; 0,978] và 0,973 [0,967; 0,980]. Riêng luật dừng (`tuned` so với `tuned_cost`) đã chiếm 0,987 [0,983; 0,992] và 0,984 [0,979; 0,990].
+- Lossless tới hòa điểm ở mọi gói: chênh logit lớn nhất 0,0625.
+
+**Quyết định (2/1/2027):** bản mặc định của bài là MimirDraft với **tham chiếu thay đổi** và 32 nút ở target. Nó ngang bản cố định khi decoder đã có kho, và nhanh hơn khi kho là nguồn mới (T5 so với T4, P9 so với P8). Bản cố định giữ làm lựa chọn khi cần giữ nguyên số lượt target của decoder có sẵn.
+
+Tổng sổ: đăng ký 342 mục (P1–P343, không có P72), đã chấm 327, 299 đứng. Còn chờ GB10: P97–P99, P114 và P132–P135.

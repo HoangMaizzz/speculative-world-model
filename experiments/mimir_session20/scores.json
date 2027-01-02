@@ -1,0 +1,1236 @@
+{
+ "T": {
+  "result": {
+   "prompts": 560,
+   "table": {
+    "target_ar": {
+     "ms_per_token": 64.318,
+     "tokens_per_second": 15.55,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 100.0,
+     "drafter_time_share": 0.0,
+     "ms_per_drafter_call": 0.0,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 1.0,
+     "same_output_as_target": 560
+    },
+    "token_recycling": {
+     "ms_per_token": 41.807,
+     "tokens_per_second": 23.92,
+     "drafter_calls_per_100": 0.0,
+     "target_calls_per_100": 39.36,
+     "drafter_time_share": 0.002,
+     "ms_per_drafter_call": 7888.71,
+     "build_ms_per_call": 0.0,
+     "learn_ms_per_call": 0.0,
+     "tokens_per_round": 2.541,
+     "same_output_as_target": 481
+    },
+    "T1": {
+     "ms_per_token": 34.432,
+     "tokens_per_second": 29.04,
+     "drafter_calls_per_100": 42.56,
+     "target_calls_per_100": 19.29,
+     "drafter_time_share": 0.449,
+     "ms_per_drafter_call": 36.35,
+     "build_ms_per_call": 0.325,
+     "learn_ms_per_call": 0.016,
+     "tokens_per_round": 5.183,
+     "same_output_as_target": 488
+    },
+    "T2": {
+     "ms_per_token": 33.358,
+     "tokens_per_second": 29.98,
+     "drafter_calls_per_100": 39.92,
+     "target_calls_per_100": 18.86,
+     "drafter_time_share": 0.443,
+     "ms_per_drafter_call": 37.01,
+     "build_ms_per_call": 0.436,
+     "learn_ms_per_call": 0.016,
+     "tokens_per_round": 5.302,
+     "same_output_as_target": 486
+    },
+    "T3": {
+     "ms_per_token": 33.245,
+     "tokens_per_second": 30.08,
+     "drafter_calls_per_100": 39.34,
+     "target_calls_per_100": 18.74,
+     "drafter_time_share": 0.444,
+     "ms_per_drafter_call": 37.53,
+     "build_ms_per_call": 0.547,
+     "learn_ms_per_call": 0.04,
+     "tokens_per_round": 5.337,
+     "same_output_as_target": 498
+    },
+    "T4": {
+     "ms_per_token": 34.193,
+     "tokens_per_second": 29.25,
+     "drafter_calls_per_100": 40.82,
+     "target_calls_per_100": 19.36,
+     "drafter_time_share": 0.442,
+     "ms_per_drafter_call": 37.0,
+     "build_ms_per_call": 0.484,
+     "learn_ms_per_call": 0.026,
+     "tokens_per_round": 5.165,
+     "same_output_as_target": 486
+    },
+    "T5": {
+     "ms_per_token": 33.438,
+     "tokens_per_second": 29.91,
+     "drafter_calls_per_100": 39.94,
+     "target_calls_per_100": 18.85,
+     "drafter_time_share": 0.442,
+     "ms_per_drafter_call": 37.03,
+     "build_ms_per_call": 0.439,
+     "learn_ms_per_call": 0.017,
+     "tokens_per_round": 5.306,
+     "same_output_as_target": 486
+    }
+   },
+   "latency": {
+    "T1": {
+     "ms_per_token": [
+      39.798,
+      58.103
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "T2": {
+     "ms_per_token": [
+      39.08,
+      57.055
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "T3": {
+     "ms_per_token": [
+      39.025,
+      55.59
+     ],
+     "replay_ms": [
+      0.0,
+      0.0
+     ],
+     "wait_ms": [
+      0.001,
+      0.002
+     ]
+    },
+    "T4": {
+     "ms_per_token": [
+      40.156,
+      57.886
+     ],
+     "replay_ms": [
+      1.417,
+      3.691
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    },
+    "T5": {
+     "ms_per_token": [
+      39.278,
+      56.485
+     ],
+     "replay_ms": [
+      1.722,
+      4.423
+     ],
+     "wait_ms": [
+      0.009,
+      0.011
+     ]
+    },
+    "target_ar": {
+     "ms_per_token": [
+      63.096,
+      72.121
+     ],
+     "replay_ms": null,
+     "wait_ms": null
+    },
+    "token_recycling": {
+     "ms_per_token": [
+      44.49,
+      58.705
+     ],
+     "replay_ms": null,
+     "wait_ms": null
+    }
+   },
+   "tokens": 93285,
+   "ratios": {
+    "all": {
+     "T2 / T1": [
+      1.0322,
+      1.0268,
+      1.0381
+     ],
+     "T3 / T1": [
+      1.0357,
+      1.0297,
+      1.0422
+     ],
+     "T4 / T1": [
+      1.007,
+      1.0028,
+      1.0116
+     ],
+     "T5 / T1": [
+      1.0297,
+      1.0242,
+      1.0356
+     ],
+     "T4 / T2": [
+      0.9756,
+      0.9717,
+      0.9793
+     ],
+     "T4 / T3": [
+      0.9723,
+      0.9688,
+      0.9757
+     ],
+     "T5 / T2": [
+      0.9976,
+      0.9966,
+      0.9986
+     ],
+     "T5 / T3": [
+      0.9942,
+      0.991,
+      0.9976
+     ],
+     "T5 / T4": [
+      1.0226,
+      1.0187,
+      1.0265
+     ],
+     "T3 / T2": [
+      1.0034,
+      1.0,
+      1.0068
+     ],
+     "T1 / target_ar": [
+      1.868,
+      1.819,
+      1.918
+     ],
+     "T1 / token_recycling": [
+      1.2142,
+      1.1922,
+      1.2366
+     ],
+     "T2 / target_ar": [
+      1.9281,
+      1.8738,
+      1.9835
+     ],
+     "T2 / token_recycling": [
+      1.2533,
+      1.2287,
+      1.2785
+     ],
+     "T3 / target_ar": [
+      1.9347,
+      1.881,
+      1.99
+     ],
+     "T3 / token_recycling": [
+      1.2575,
+      1.2333,
+      1.2827
+     ],
+     "T4 / target_ar": [
+      1.881,
+      1.8293,
+      1.9345
+     ],
+     "T4 / token_recycling": [
+      1.2227,
+      1.1991,
+      1.2469
+     ],
+     "T5 / target_ar": [
+      1.9235,
+      1.8697,
+      1.9788
+     ],
+     "T5 / token_recycling": [
+      1.2503,
+      1.2257,
+      1.2752
+     ]
+    },
+    "qa": {
+     "T2 / T1": [
+      1.0182,
+      1.0106,
+      1.0262
+     ],
+     "T3 / T1": [
+      1.0282,
+      1.0194,
+      1.0374
+     ],
+     "T4 / T1": [
+      0.9978,
+      0.9946,
+      1.0012
+     ],
+     "T5 / T1": [
+      1.0136,
+      1.0063,
+      1.0214
+     ],
+     "T4 / T2": [
+      0.98,
+      0.9732,
+      0.987
+     ],
+     "T4 / T3": [
+      0.9705,
+      0.9625,
+      0.9783
+     ],
+     "T5 / T2": [
+      0.9955,
+      0.9929,
+      0.9982
+     ],
+     "T5 / T3": [
+      0.9858,
+      0.979,
+      0.9926
+     ],
+     "T5 / T4": [
+      1.0158,
+      1.0088,
+      1.0228
+     ],
+     "T3 / T2": [
+      1.0098,
+      1.0023,
+      1.0174
+     ],
+     "T1 / target_ar": [
+      1.4415,
+      1.3993,
+      1.4891
+     ],
+     "T1 / token_recycling": [
+      1.032,
+      1.0082,
+      1.057
+     ],
+     "T2 / target_ar": [
+      1.4677,
+      1.4244,
+      1.5166
+     ],
+     "T2 / token_recycling": [
+      1.0508,
+      1.0276,
+      1.0756
+     ],
+     "T3 / target_ar": [
+      1.4821,
+      1.4402,
+      1.5303
+     ],
+     "T3 / token_recycling": [
+      1.0611,
+      1.0387,
+      1.0855
+     ],
+     "T4 / target_ar": [
+      1.4383,
+      1.3968,
+      1.4847
+     ],
+     "T4 / token_recycling": [
+      1.0298,
+      1.0068,
+      1.0544
+     ],
+     "T5 / target_ar": [
+      1.4611,
+      1.4181,
+      1.5093
+     ],
+     "T5 / token_recycling": [
+      1.0461,
+      1.0231,
+      1.0709
+     ]
+    },
+    "mt": {
+     "T2 / T1": [
+      1.038,
+      1.0271,
+      1.0517
+     ],
+     "T3 / T1": [
+      1.0407,
+      1.0288,
+      1.0559
+     ],
+     "T4 / T1": [
+      1.0145,
+      1.0059,
+      1.0254
+     ],
+     "T5 / T1": [
+      1.0363,
+      1.0254,
+      1.0502
+     ],
+     "T4 / T2": [
+      0.9774,
+      0.9718,
+      0.983
+     ],
+     "T4 / T3": [
+      0.9748,
+      0.9686,
+      0.981
+     ],
+     "T5 / T2": [
+      0.9984,
+      0.9971,
+      0.9997
+     ],
+     "T5 / T3": [
+      0.9957,
+      0.9911,
+      1.0004
+     ],
+     "T5 / T4": [
+      1.0215,
+      1.0157,
+      1.0273
+     ],
+     "T3 / T2": [
+      1.0026,
+      0.9977,
+      1.0077
+     ],
+     "T1 / target_ar": [
+      1.8311,
+      1.7152,
+      1.9603
+     ],
+     "T1 / token_recycling": [
+      1.1769,
+      1.1301,
+      1.2301
+     ],
+     "T2 / target_ar": [
+      1.9007,
+      1.7706,
+      2.0483
+     ],
+     "T2 / token_recycling": [
+      1.2216,
+      1.1661,
+      1.285
+     ],
+     "T3 / target_ar": [
+      1.9057,
+      1.7762,
+      2.0517
+     ],
+     "T3 / token_recycling": [
+      1.2248,
+      1.1699,
+      1.2872
+     ],
+     "T4 / target_ar": [
+      1.8577,
+      1.7324,
+      1.9999
+     ],
+     "T4 / token_recycling": [
+      1.194,
+      1.141,
+      1.2549
+     ],
+     "T5 / target_ar": [
+      1.8976,
+      1.7672,
+      2.0447
+     ],
+     "T5 / token_recycling": [
+      1.2196,
+      1.1642,
+      1.2827
+     ]
+    },
+    "math_reasoning": {
+     "T2 / T1": [
+      1.1125,
+      1.0944,
+      1.1314
+     ],
+     "T3 / T1": [
+      1.1188,
+      1.1007,
+      1.1384
+     ],
+     "T4 / T1": [
+      1.0606,
+      1.0491,
+      1.0732
+     ],
+     "T5 / T1": [
+      1.1083,
+      1.0916,
+      1.1257
+     ],
+     "T4 / T2": [
+      0.9534,
+      0.9424,
+      0.9646
+     ],
+     "T4 / T3": [
+      0.9479,
+      0.9372,
+      0.9588
+     ],
+     "T5 / T2": [
+      0.9962,
+      0.9928,
+      0.9997
+     ],
+     "T5 / T3": [
+      0.9906,
+      0.9839,
+      0.9973
+     ],
+     "T5 / T4": [
+      1.045,
+      1.0339,
+      1.0562
+     ],
+     "T3 / T2": [
+      1.0057,
+      0.9989,
+      1.0127
+     ],
+     "T1 / target_ar": [
+      3.0123,
+      2.9252,
+      3.1035
+     ],
+     "T1 / token_recycling": [
+      1.6108,
+      1.5702,
+      1.6544
+     ],
+     "T2 / target_ar": [
+      3.3511,
+      3.2557,
+      3.4494
+     ],
+     "T2 / token_recycling": [
+      1.792,
+      1.7476,
+      1.8375
+     ],
+     "T3 / target_ar": [
+      3.3702,
+      3.2695,
+      3.4726
+     ],
+     "T3 / token_recycling": [
+      1.8022,
+      1.7558,
+      1.8494
+     ],
+     "T4 / target_ar": [
+      3.1948,
+      3.1007,
+      3.2913
+     ],
+     "T4 / token_recycling": [
+      1.7084,
+      1.6639,
+      1.7547
+     ],
+     "T5 / target_ar": [
+      3.3384,
+      3.2445,
+      3.4354
+     ],
+     "T5 / token_recycling": [
+      1.7852,
+      1.7412,
+      1.8303
+     ]
+    },
+    "summarization": {
+     "T2 / T1": [
+      1.0088,
+      1.0011,
+      1.0164
+     ],
+     "T3 / T1": [
+      1.0084,
+      1.0017,
+      1.0149
+     ],
+     "T4 / T1": [
+      0.9869,
+      0.9815,
+      0.9917
+     ],
+     "T5 / T1": [
+      1.0066,
+      0.999,
+      1.0141
+     ],
+     "T4 / T2": [
+      0.9783,
+      0.9707,
+      0.9854
+     ],
+     "T4 / T3": [
+      0.9787,
+      0.9731,
+      0.9845
+     ],
+     "T5 / T2": [
+      0.9979,
+      0.9961,
+      0.9997
+     ],
+     "T5 / T3": [
+      0.9983,
+      0.9921,
+      1.0049
+     ],
+     "T5 / T4": [
+      1.02,
+      1.0127,
+      1.0276
+     ],
+     "T3 / T2": [
+      0.9996,
+      0.9927,
+      1.0059
+     ],
+     "T1 / target_ar": [
+      1.7832,
+      1.7242,
+      1.8485
+     ],
+     "T1 / token_recycling": [
+      1.225,
+      1.1946,
+      1.258
+     ],
+     "T2 / target_ar": [
+      1.7988,
+      1.7404,
+      1.8633
+     ],
+     "T2 / token_recycling": [
+      1.2357,
+      1.2046,
+      1.2689
+     ],
+     "T3 / target_ar": [
+      1.7981,
+      1.7423,
+      1.8601
+     ],
+     "T3 / token_recycling": [
+      1.2353,
+      1.206,
+      1.2665
+     ],
+     "T4 / target_ar": [
+      1.7598,
+      1.7026,
+      1.8229
+     ],
+     "T4 / token_recycling": [
+      1.2089,
+      1.1789,
+      1.2419
+     ],
+     "T5 / target_ar": [
+      1.795,
+      1.7365,
+      1.8594
+     ],
+     "T5 / token_recycling": [
+      1.2331,
+      1.2018,
+      1.2664
+     ]
+    },
+    "translation": {
+     "T2 / T1": [
+      1.0223,
+      1.0094,
+      1.0386
+     ],
+     "T3 / T1": [
+      1.0253,
+      1.0112,
+      1.0396
+     ],
+     "T4 / T1": [
+      1.0044,
+      0.9977,
+      1.0111
+     ],
+     "T5 / T1": [
+      1.0245,
+      1.0115,
+      1.0408
+     ],
+     "T4 / T2": [
+      0.9824,
+      0.9674,
+      0.995
+     ],
+     "T4 / T3": [
+      0.9796,
+      0.9673,
+      0.9927
+     ],
+     "T5 / T2": [
+      1.0022,
+      0.997,
+      1.0081
+     ],
+     "T5 / T3": [
+      0.9992,
+      0.9847,
+      1.0153
+     ],
+     "T5 / T4": [
+      1.0201,
+      1.0079,
+      1.0354
+     ],
+     "T3 / T2": [
+      1.0029,
+      0.9859,
+      1.0194
+     ],
+     "T1 / target_ar": [
+      1.3571,
+      1.2751,
+      1.4515
+     ],
+     "T1 / token_recycling": [
+      1.0266,
+      0.9787,
+      1.0778
+     ],
+     "T2 / target_ar": [
+      1.3874,
+      1.3051,
+      1.4846
+     ],
+     "T2 / token_recycling": [
+      1.0495,
+      0.9996,
+      1.1005
+     ],
+     "T3 / target_ar": [
+      1.3914,
+      1.3163,
+      1.477
+     ],
+     "T3 / token_recycling": [
+      1.0525,
+      1.0093,
+      1.0965
+     ],
+     "T4 / target_ar": [
+      1.363,
+      1.2816,
+      1.4582
+     ],
+     "T4 / token_recycling": [
+      1.0311,
+      0.982,
+      1.0826
+     ],
+     "T5 / target_ar": [
+      1.3904,
+      1.3091,
+      1.4859
+     ],
+     "T5 / token_recycling": [
+      1.0517,
+      1.003,
+      1.1016
+     ]
+    },
+    "rag": {
+     "T2 / T1": [
+      1.0055,
+      0.99,
+      1.0182
+     ],
+     "T3 / T1": [
+      1.0053,
+      0.9853,
+      1.022
+     ],
+     "T4 / T1": [
+      0.9847,
+      0.9683,
+      0.9972
+     ],
+     "T5 / T1": [
+      1.0028,
+      0.9867,
+      1.0159
+     ],
+     "T4 / T2": [
+      0.9793,
+      0.9636,
+      0.9928
+     ],
+     "T4 / T3": [
+      0.9796,
+      0.9702,
+      0.9903
+     ],
+     "T5 / T2": [
+      0.9973,
+      0.9943,
+      1.0008
+     ],
+     "T5 / T3": [
+      0.9976,
+      0.985,
+      1.0135
+     ],
+     "T5 / T4": [
+      1.0184,
+      1.0044,
+      1.0347
+     ],
+     "T3 / T2": [
+      0.9998,
+      0.9839,
+      1.0125
+     ],
+     "T1 / target_ar": [
+      1.7376,
+      1.6597,
+      1.8253
+     ],
+     "T1 / token_recycling": [
+      1.2177,
+      1.1718,
+      1.2691
+     ],
+     "T2 / target_ar": [
+      1.7472,
+      1.6763,
+      1.8259
+     ],
+     "T2 / token_recycling": [
+      1.2244,
+      1.1826,
+      1.2721
+     ],
+     "T3 / target_ar": [
+      1.7467,
+      1.6808,
+      1.8192
+     ],
+     "T3 / token_recycling": [
+      1.2241,
+      1.1856,
+      1.2652
+     ],
+     "T4 / target_ar": [
+      1.711,
+      1.6443,
+      1.786
+     ],
+     "T4 / token_recycling": [
+      1.1991,
+      1.1603,
+      1.2409
+     ],
+     "T5 / target_ar": [
+      1.7425,
+      1.6713,
+      1.8213
+     ],
+     "T5 / token_recycling": [
+      1.2212,
+      1.1787,
+      1.2688
+     ]
+    }
+   },
+   "calls_saved_pct": {
+    "T2 / T1": [
+     6.2049,
+     5.377,
+     7.1454
+    ],
+    "T3 / T1": [
+     7.5667,
+     6.7183,
+     8.5474
+    ],
+    "T4 / T1": [
+     4.0919,
+     3.3306,
+     4.9553
+    ],
+    "T5 / T1": [
+     6.1605,
+     5.3361,
+     7.1092
+    ],
+    "T4 / T2": [
+     -2.2528,
+     -2.7243,
+     -1.7823
+    ],
+    "T4 / T3": [
+     -3.7593,
+     -4.2466,
+     -3.2751
+    ],
+    "T5 / T2": [
+     -0.0473,
+     -0.174,
+     0.0783
+    ],
+    "T5 / T3": [
+     -1.5214,
+     -1.9515,
+     -1.0986
+    ],
+    "T5 / T4": [
+     2.1568,
+     1.7048,
+     2.6105
+    ],
+    "T3 / T2": [
+     1.4519,
+     1.0327,
+     1.868
+    ]
+   },
+   "tokens_per_draft": {
+    "T1": 4.727,
+    "T2": 4.846,
+    "T3": 4.846,
+    "T4": 4.725,
+    "T5": 4.842
+   },
+   "target_build_ms": {
+    "T1": 0.577,
+    "T2": 0.957,
+    "T3": 1.704,
+    "T4": 0.549,
+    "T5": 0.97
+   },
+   "same_drafts": {
+    "T4 / T1": {
+     "rounds": 16643,
+     "same": 15955,
+     "share": 0.9587
+    }
+   },
+   "target_calls_pct": {
+    "T4 / T1": [
+     0.3533,
+     0.0332,
+     0.714
+    ]
+   },
+   "draws": {
+    "T4": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrd",
+      "bucket:hsrd",
+      "tuned:hsrd",
+      "mimir:hsrd",
+      "mimirx:hsrd"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 18060,
+     "calls": {
+      "tuned:hrd": 39805,
+      "fixed:hsrd": 41407,
+      "bucket:hsrd": 39988,
+      "tuned:hsrd": 38053,
+      "mimir:hsrd": 38480,
+      "mimirx:hsrd": 38050
+     },
+     "best": "mimirx:hsrd",
+     "above_best_pct": {
+      "made": 0.066,
+      "expected": 0.055
+     },
+     "expected_calls": 38071.0,
+     "best_calls": 38050.0,
+     "bound_calls": 38196.0,
+     "bound_pct": 0.384,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0001,
+      "fixed:hsrd": 0.0008,
+      "bucket:hsrd": 0.0003,
+      "tuned:hsrd": 0.5035,
+      "mimir:hsrd": 0.0192,
+      "mimirx:hsrd": 0.476
+     },
+     "replay_ms": 1.687,
+     "wait_ms": 0.0086,
+     "longest_wait_ms": 0.05
+    },
+    "T5": {
+     "policies": [
+      "tuned:hrd",
+      "fixed:hsrd",
+      "bucket:hsrd",
+      "tuned:hsrd",
+      "mimir:hsrd",
+      "mimirx:hsrd"
+     ],
+     "guide": "tuned:hrd",
+     "rounds": 17575,
+     "calls": {
+      "tuned:hrd": 40342,
+      "fixed:hsrd": 40998,
+      "bucket:hsrd": 39624,
+      "tuned:hsrd": 37219,
+      "mimir:hsrd": 38137,
+      "mimirx:hsrd": 37567
+     },
+     "best": "tuned:hsrd",
+     "above_best_pct": {
+      "made": 0.064,
+      "expected": 0.077
+     },
+     "expected_calls": 37247.5,
+     "best_calls": 37219.0,
+     "bound_calls": 37371.5,
+     "bound_pct": 0.41,
+     "within_bound": true,
+     "probabilities_differ": 0,
+     "drawn_share": {
+      "tuned:hrd": 0.0001,
+      "fixed:hsrd": 0.0009,
+      "bucket:hsrd": 0.0004,
+      "tuned:hsrd": 0.9633,
+      "mimir:hsrd": 0.0055,
+      "mimirx:hsrd": 0.0299
+     },
+     "replay_ms": 2.032,
+     "wait_ms": 0.0086,
+     "longest_wait_ms": 0.05
+    }
+   },
+   "output_differences": {
+    "differences": 435,
+    "without_gap": 0,
+    "largest": 0.0312,
+    "above": []
+   },
+   "draft_differences": {
+    "differences": 347,
+    "without_gap": 314,
+    "largest": 0.0156,
+    "above": []
+   },
+   "guides": {
+    "T4": {
+     "rounds": {
+      "tuned:hrd": 18060,
+      "fixed:hsrd": 0,
+      "bucket:hsrd": 0,
+      "tuned:hsrd": 0,
+      "mimir:hsrd": 0,
+      "mimirx:hsrd": 0
+     },
+     "share": {
+      "tuned:hrd": 1.0,
+      "fixed:hsrd": 0.0,
+      "bucket:hsrd": 0.0,
+      "tuned:hsrd": 0.0,
+      "mimir:hsrd": 0.0,
+      "mimirx:hsrd": 0.0
+     },
+     "changes": 0,
+     "last_change": 0,
+     "differ_from_log": 0
+    },
+    "T5": {
+     "rounds": {
+      "tuned:hrd": 2,
+      "fixed:hsrd": 6,
+      "bucket:hsrd": 0,
+      "tuned:hsrd": 17534,
+      "mimir:hsrd": 11,
+      "mimirx:hsrd": 22
+     },
+     "share": {
+      "tuned:hrd": 0.0001,
+      "fixed:hsrd": 0.0003,
+      "bucket:hsrd": 0.0,
+      "tuned:hsrd": 0.9977,
+      "mimir:hsrd": 0.0006,
+      "mimirx:hsrd": 0.0013
+     },
+     "changes": 8,
+     "last_change": 85,
+     "differ_from_log": 0
+    }
+   },
+   "nodes": {
+    "T1": {
+     "per_round": 31.9,
+     "tokens_accepted_per_100": 20.78
+    },
+    "T2": {
+     "per_round": 31.95,
+     "tokens_accepted_per_100": 21.68
+    },
+    "T3": {
+     "per_round": 31.94,
+     "tokens_accepted_per_100": 22.11
+    },
+    "T4": {
+     "per_round": 31.91,
+     "tokens_accepted_per_100": 20.85
+    },
+    "T5": {
+     "per_round": 31.95,
+     "tokens_accepted_per_100": 21.69
+    }
+   },
+   "mean_sd": {
+    "T2 / T1": [
+     1.0322,
+     0.0029
+    ],
+    "T3 / T1": [
+     1.0357,
+     0.0032
+    ],
+    "T4 / T1": [
+     1.007,
+     0.0022
+    ],
+    "T5 / T1": [
+     1.0298,
+     0.0029
+    ],
+    "T4 / T2": [
+     0.9756,
+     0.0019
+    ],
+    "T4 / T3": [
+     0.9723,
+     0.0018
+    ],
+    "T5 / T2": [
+     0.9976,
+     0.0005
+    ],
+    "T5 / T3": [
+     0.9942,
+     0.0017
+    ],
+    "T5 / T4": [
+     1.0226,
+     0.002
+    ],
+    "T3 / T2": [
+     1.0034,
+     0.0017
+    ],
+    "T1 / target_ar": [
+     1.8678,
+     0.0257
+    ],
+    "T1 / token_recycling": [
+     1.2142,
+     0.0114
+    ],
+    "T2 / target_ar": [
+     1.928,
+     0.0283
+    ],
+    "T2 / token_recycling": [
+     1.2533,
+     0.0128
+    ],
+    "T3 / target_ar": [
+     1.9346,
+     0.0282
+    ],
+    "T3 / token_recycling": [
+     1.2576,
+     0.0127
+    ],
+    "T4 / target_ar": [
+     1.8809,
+     0.0273
+    ],
+    "T4 / token_recycling": [
+     1.2227,
+     0.0123
+    ],
+    "T5 / target_ar": [
+     1.9234,
+     0.0282
+    ],
+    "T5 / token_recycling": [
+     1.2503,
+     0.0128
+    ]
+   }
+  },
+  "verdicts": {
+   "P319": true,
+   "P320": true,
+   "P321": true,
+   "P322": true,
+   "P323": true,
+   "P324": true,
+   "P325": true,
+   "P326": true
+  },
+  "conditions": {},
+  "next": "Mọi dự đoán đều đứng."
+ }
+}
