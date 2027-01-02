@@ -2337,3 +2337,79 @@ Theo kịch bản bản 12. Gói P (gói A của kịch bản: 32 tập con ngu�
 Ba điều kiện “đạt khi” của gói A được chấm riêng trong `report.md`: cận dưới của P5/P2 > 1, lượt target của P4 lệch P1 dưới 0,5%, thời gian kỳ vọng nằm trong cận.
 
 Tổng sổ: đăng ký 300 mục (P1–P301, không có P72), đã chấm 262, 236 đứng.
+
+## Phiên Kaggle 19, 20, 21: phần còn lại của kịch bản 13 (P302–P343, ghi 2/1/2027 trước khi chạy)
+
+Theo kịch bản bản 13. Code: `scripts/mimir_packs.py`, chấm: `scripts/mimir_score11.py`. T4 ×2. Lúc ghi, kết quả phiên 18 đã có và được dùng để đặt các khoảng dưới đây; phiên 18 chưa chấm vào sổ.
+
+| Phiên | Gói | Nội dung | Giờ GPU ước tính |
+|---|---|---|---|
+| 19 | V | Gói A bổ sung: P1, P3, P4 chạy lại cùng P10, P11, 300 câu holdout | 2,2 |
+| 19 | Q | Gói A bổ sung: Q1–Q5, 300 câu | 2,1 |
+| 19 | O | P1, P3, P10, P11 lặp lại trên 100 câu, ba lần (O1–O3) | 1,8 |
+| 19 | E | Gói E: 2.000 vòng, M5 rồi N4 | 1,7 |
+| 20 | T | Gói D: Spec-Bench, 480 câu (560 yêu cầu), target, Token Recycling, T1–T5 | 7 |
+| 21 | I | Gói C: bảng chính Qwen, 300 câu | 6 |
+| 21 | J | Gói C: bảng chính Llama, 200 câu toán | 3,3 |
+
+**Các quyết định khi cài:**
+
+- **Tên P10:** P10 và P11 ở đây là của kịch bản. P10 của gói P (phiên 18) là cấu hình khác, learned weights chỉ đọc kho, do nhóm thêm.
+- **P10, Q2:** không rút. Learned weights có điểm cố định viết mọi bản nháp, tham chiếu (P1 hoặc Q1) quyết định chỗ dừng. Vì vậy chúng khác P3, P11, Q3 đúng ở một điểm là có phép rút hay không. Cận của định lý không áp dụng cho hai cấu hình này.
+- **P11, Q3** rút theo số lượt, như P3. **P4, Q4** rút theo thời gian. Trong Q4, tập rỗng là decoder có sẵn, như P4; ms mỗi lượt của nó đo riêng.
+- **Hằng số:** gói V, Q và O dùng chung một bộ hằng số và một bảng ms mỗi lượt, đo một lần ở đầu phiên trên 20 câu ngoài holdout.
+- **Lặp lại:** lần k dùng thứ tự câu k và seed k (k = 1, 2, 3), tức ba lần chạy chứ không phải chín. Khoảng tin cậy gộp lấy câu làm đơn vị.
+- **Gói E** dùng lại hằng số đã ghi của phiên 16 (M5) và 17 (N4), để decoder giống lần đã báo cáo. Vòng được chọn mà lần chạy này không có thì bỏ, không thay.
+- **Spec-Bench** là một dòng 560 yêu cầu: nửa của phiên 3 rồi nửa của phiên 4, kho toán. Token của mọi yêu cầu phải trùng hai phiên đó, nếu không chương trình dừng. “MimirDraft” ở gói D và C là bản sáu (hoặc năm) chính sách như phiên 17.
+- **Thêm ngoài kịch bản:** T5, `moving` và `moving_noisy` (tham chiếu thay đổi). Ở phiên 18, tham chiếu cố định với 32 nút thua learned weights chạy một mình 5,2%, còn tham chiếu thay đổi thắng 3,2%, nên bảng chính cần có cả hai để chọn bản mặc định.
+
+**Tính trước bằng CPU** (V của log cũ, nên chỉ là ước lượng). Trên 8.607 vòng của P3 phiên 18: luôn dùng chính sách đủ nguồn 21.355 lượt, chọn giữa hai 21.364, chọn giữa sáu 21.394. Trên 8.597 vòng của P4: luôn dùng chính sách đủ nguồn tốn thời gian nháp hơn 32 tập con 3,9%, tức khoảng 2% tổng thời gian. Trên 7.090 vòng của N8 phiên 17: Q1 17.304 lượt, Q2 17.820 (+3,0%), Q3 17.311 (+0,04%), cận 0,2%; Q4 hơn Q1 0,09% thời gian nháp, cận 0,49%. Khớp với các số kịch bản nêu cho P10, P11, Q2, Q3.
+
+| # | Gói | Dự đoán | Hỏng khi |
+|---|---|---|---|
+| P302 | V | P10 và P11 so với P1: 1,055–1,10 | Một tỉ số ngoài khoảng |
+| P303 | V | P3 và P11 so với P10: 0,99–1,01 (hòa) | Một tỉ số ngoài khoảng |
+| P304 | V | **P4 so với P10: 1,005–1,035, cận dưới > 1** | Một điều sai |
+| P305 | V | Lượt drafter của P3, P10, P11 chênh nhau ≤ 1% | Vượt |
+| P306 | V | Phép rút và tham chiếu đúng công thức, tổng kỳ vọng trong cận; lượt target lệch P1 ≤ 0,5%, bản nháp giống hệt ≥ 93% số vòng | Một điều sai |
+| P307 | V | Lossless tới hòa điểm (chênh logit ≤ 0,125) | Một chỗ vượt |
+| P308 | Q | Q2 so với Q1: 0,955–0,99, cận trên < 1 | Một điều sai |
+| P309 | Q | Q3 so với Q1: 0,985–1,003; Q4 so với Q1: 0,98–1,003 | Một tỉ số ngoài khoảng |
+| P310 | Q | **Q3 so với Q2: 1,01–1,045, cận dưới > 1** | Một điều sai |
+| P311 | Q | Q5 so với Q1: 0,95–0,995 | Ngoài khoảng |
+| P312 | Q | Q3: cận ≤ 0,6%; Q4: cận ≤ 1,2% thời gian draft; cả hai vượt chính sách tốt nhất ≤ 0,5% kỳ vọng | Một điều sai |
+| P313 | Q | Như P306, so với Q1 | Một điều sai |
+| P314 | Q | Như P307 | Một chỗ vượt |
+| P315 | O | Gộp ba lần: P10 so với P1 1,045–1,11; P3 so với P10 0,99–1,01; độ lệch chuẩn giữa các lần ≤ 0,015 ở mọi tỉ số | Một điều sai |
+| P316 | O | Cả ba lần: lossless, phép rút đúng công thức, lượt target lệch P1 ≤ 0,8% | Một điều sai |
+| P317 | E | M5: ≤ 3% số phép đếm lệch, tổng độ lệch ≤ 1% ở mỗi chính sách, chính sách được rút luôn trùng khi cùng bản nháp, chạy được ≥ 90% số vòng | Một điều sai |
+| P318 | E | N4: như P317 | Một điều sai |
+| P319 | T | T4 so với target một mình: 1,85–2,3 | Ngoài khoảng |
+| P320 | T | T4 so với Token Recycling: 1,2–1,5, cận dưới > 1,15 | Một điều sai |
+| P321 | T | T2 so với T1: 0,99–1,08 | Ngoài khoảng |
+| P322 | T | T4 so với T1: 0,985–1,06, cận dưới > 0,98 | Một điều sai |
+| P323 | T | T5 so với T3: 0,975–1,01 | Ngoài khoảng |
+| P324 | T | T4 nhanh hơn Token Recycling ở cả sáu task | Một task chậm hơn |
+| P325 | T | Như P306, T4 so với T1, bản nháp giống hệt ≥ 90% số vòng | Một điều sai |
+| P326 | T | Như P307 | Một chỗ vượt |
+| P327 | I | `select` so với target: 3,3–3,8 | Ngoài khoảng |
+| P328 | I | `select` so với phương pháp công khai mạnh nhất: 1,65–2,0, cận dưới ≥ 1,05 | Một điều sai |
+| P329 | I | `select` so với `tuned`: 0,965–1,005 | Ngoài khoảng |
+| P330 | I | `moving` so với `select`: 0,99–1,015 | Ngoài khoảng |
+| P331 | I | `select_noisy` so với `tuned_noisy`: 1,03–1,11; cận dưới của nó và của `moving_noisy` > 1 | Một điều sai |
+| P332 | I | `select_noisy` so với `select`: 0,965–1,005 | Ngoài khoảng |
+| P333 | I | `tuned`/`tuned_cost` và `learned`/`learned_cost`: 0,96–1,01 | Một tỉ số ngoài khoảng |
+| P334 | I | Như P325, `select` và `select_noisy` so với `tuned` | Một điều sai |
+| P335 | I | Như P307 | Một chỗ vượt |
+| P336 | J | `select` so với target: 3,5–4,1 | Ngoài khoảng |
+| P337 | J | `select` so với phương pháp công khai mạnh nhất: 1,75–2,05, cận dưới ≥ 1,05 | Một điều sai |
+| P338 | J | `select` so với `tuned`: 0,96–1,005 | Ngoài khoảng |
+| P339 | J | `moving` so với `select`: 0,985–1,015 | Ngoài khoảng |
+| P340 | J | `select_noisy` so với `tuned_noisy`: 1,03–1,10; cận dưới của nó và của `moving_noisy` > 1 | Một điều sai |
+| P341 | J | `select_noisy` so với `select`: 0,975–1,005 | Ngoài khoảng |
+| P342 | J | Như P334 | Một điều sai |
+| P343 | J | Như P307 | Một chỗ vượt |
+
+**Kiểm trên CPU** (`tests/test_mimir14.py`, `tests/test_mimir11.py`): cùng tham chiếu thì cùng bản nháp, kể cả khi một chính sách khác viết mọi bản nháp; P10 và P11 có cùng V và cùng trọng số ở mọi vòng; dựng lại trạng thái từ log trùng hoàn toàn; phép thử của gói E không đổi lần chạy và đúng cả khi tham chiếu đổi; mỗi gói chạy, dừng, chạy tiếp và chấm trên model nhỏ.
+
+Tổng sổ: đăng ký 342 mục (P1–P343, không có P72), đã chấm 262, 236 đứng; phiên 18 (23 mục) có kết quả nhưng chưa chấm vào sổ.

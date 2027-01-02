@@ -8,7 +8,9 @@ Session 13: what session 12 left open, mimir_scenario9b.py.
 Sessions 14 and 15: scenarios 10 and 11, mimir_packs.py, one process per package; session 14 ends with Llama and needs HF_TOKEN.
 Session 16: scenario 11, packages A2 and D, then what the script leaves for spare time, the same driver.
 Session 17: scenario 12, a guide that changes and nodes for the target, the same driver.
-Session 18: scenario 13, packages A (subsets of the sources) and B (the missing cells of "Adding sources"), the same driver."""
+Session 18: scenario 13, packages A (subsets of the sources) and B (the missing cells of "Adding sources"), the same driver.
+Session 19: scenario 13, what was added to package A on 2/1 and package E. Session 20: package D, Spec-Bench. Session 21: package C, the main table on
+Qwen and on Llama; it needs HF_TOKEN. The same driver."""
 
 import argparse
 from pathlib import Path
@@ -38,8 +40,11 @@ SESSIONS = {1: ("mimir_session1.zip", "mimir_s1", "mimir_session.py", ([],), "mi
             15: ("mimir_session15.zip", "mimir_s15", "mimir_packs.py", (["--pack", "B"], ["--pack", "C"]), "mimir_score11.py", ("B", "C")),
             16: ("mimir_session16.zip", "mimir_s16", "mimir_packs.py", (["--pack", "M"], ["--pack", "D"], ["--pack", "R"]), "mimir_score11.py", ("M", "D", "R0", "R1", "R2")),
             17: ("mimir_session17.zip", "mimir_s17", "mimir_packs.py", (["--pack", "N"],), "mimir_score11.py", ("N",)),
-            18: ("mimir_session18.zip", "mimir_s18", "mimir_packs.py", (["--pack", "P"], ["--pack", "U"]), "mimir_score11.py", ("P", "U"))}
-ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"], 10: ["--setting", "access"], 14: ["--pack", "access"]}     # check the gated models before any GPU work
+            18: ("mimir_session18.zip", "mimir_s18", "mimir_packs.py", (["--pack", "P"], ["--pack", "U"]), "mimir_score11.py", ("P", "U")),
+            19: ("mimir_session19.zip", "mimir_s19", "mimir_packs.py", (["--pack", "V"], ["--pack", "Q"], ["--pack", "O"], ["--pack", "E"]), "mimir_score11.py", ("V", "Q", "O1", "O2", "O3")),
+            20: ("mimir_session20.zip", "mimir_s20", "mimir_packs.py", (["--pack", "T"],), "mimir_score11.py", ("T",)),
+            21: ("mimir_session21.zip", "mimir_s21", "mimir_packs.py", (["--pack", "I"], ["--pack", "J"]), "mimir_score11.py", ("I", "J"))}
+ACCESS = {2: ["--models", "access"], 7: ["--setting", "access"], 10: ["--setting", "access"], 14: ["--pack", "access"], 21: ["--pack", "access"]}     # check the gated models before any GPU work
 SUFFIX_TOOLS = ("nanobind==2.9.2", "cmake==3.31.6", "ninja==1.11.1.4")
 
 

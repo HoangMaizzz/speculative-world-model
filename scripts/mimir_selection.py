@@ -22,7 +22,8 @@ a running mean of tokens per call for every policy, since the mean of one guide 
 
 Scenario 13 (script of 1/1/2027): `price` gives every policy k the time c_k of one of its drafter calls, measured before and then fixed. The
 draw adds up c_k V_k, H - 1 becomes H max c - min c (Corollary A.18), and the moving guide is the policy with the smallest such sum. With
-`replay_threads` the policies are replayed by several CPU threads; the counts are the same."""
+`replay_threads` the policies are replayed by several CPU threads; the counts are the same. With `always` (an arm of 2/1/2027) nothing is drawn:
+one named policy writes every draft while the guide still ends it, the decoder that selection is compared with under one and the same guide."""
 
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
@@ -155,6 +156,11 @@ def probabilities(totals, spread, reach=DRAFT - 1):
     return [x / sum(w) for x in w]
 
 
+def certain(K, k):
+    """the draw of an arm with `always`"""
+    return [float(i == k) for i in range(K)]
+
+
 def bound(K, spread, reach=DRAFT - 1):
     """Most by which sum_t <p_t, V_t> can exceed the calls of the best policy: sqrt(ln K ((H-1)^2 + D)). Derivation: exponential weights with
     a falling rate lose at most ln K / gamma_T + sum gamma_t s_t^2 / 8, s_t the spread of round t; both halves are at most half the root."""
@@ -179,6 +185,7 @@ class Selection:
         self.K, self.guide = len(self.names), self.names.index(getattr(cfg, "guide", "") or "tuned")
         self.call_ms, self.moving, self.V = getattr(cfg, "call_ms", ()), getattr(cfg, "moving", False), []
         self.reach, self.prices = widest(self.call_ms), ()
+        self.always = self.names.index(cfg.always) if getattr(cfg, "always", "") else None
         self.h = self.lib.ms_new(",".join(self.names).encode(), cfg.width, STORE, cfg.noise, NOISE_WEIGHT, OLD_DRAFTS, cfg.lr, vocab, ints(sorted(eos)), len(eos), self.guide, seed, len(extras))
         self.out, self.len = (C.c_int * (cfg.width * 16))(), (C.c_int * cfg.width)()
         reads = [n.split(":")[1] if ":" in n else "" if n == "none" else "hsrdn" if n[-1] == "+" else "hsrd" for n in self.names]
@@ -215,7 +222,7 @@ class Selection:
         self.lib.ms_start(self.h, ints(prompt), len(prompt))
 
     def draw(self, horizon, handoff):
-        self.p, self.first_call = probabilities(self.totals, self.spread, self.reach), len(self.log)
+        self.p, self.first_call = probabilities(self.totals, self.spread, self.reach) if self.always is None else certain(self.K, self.always), len(self.log)
         u, self.k = Random(f"{self.seed}:{self.round}").random(), 0         # one number per round: a resumed session draws the same
         for self.k, x in enumerate(self.p):
             u -= x

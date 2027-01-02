@@ -1,4 +1,4 @@
-"""Sessions 14 to 18: policies by source, the draw on time, nodes for the target, the text rate, each package from start to resume, scoring."""
+"""Sessions 14 to 21: policies by source, the draw on time, nodes for the target, the text rate, each package from start to resume, scoring."""
 import ctypes as C
 from dataclasses import replace
 import json
@@ -45,12 +45,12 @@ def drafts(runs):
 
 
 def test_the_arms_are_those_of_the_script():
-    assert {n: len(a) for n, a in K.ARMS.items()} == dict(A=10, L=6, B=11, C=9, M=8, D=1, R=3, N=10, G=9, H=9, P=10, U=10)
+    assert {n: len(a) for n, a in K.ARMS.items()} == dict(A=10, L=6, B=11, C=9, M=8, D=1, R=3, N=10, G=9, H=9, P=10, U=10, V=5, Q=5, O=4, E=2, T=5, I=9, J=9)
     assert K.ARMS["A"]["A2"] == K.ARMS["A"]["A7"]
     assert K.ARMS["M"]["M1"] == K.ARMS["A"]["A6"] and K.ARMS["M"]["M2"] == K.ARMS["C"]["C1"] and K.ARMS["D"]["select"] == K.ARMS["L"]["select"]
     assert [len(K.ARMS["M"][f"M{k}"].policies) for k in range(1, 9)] == [1, 1, 2, 1, 6, 2, 6, 6] and replace(K.ARMS["R"]["S2"], draw_seed=0) == K.ARMS["M"]["M5"]
     for name, arms in S.ARMS.items():
-        assert set(arms) | {K.TARGET, *K.PUBLIC.get(name, ()), *((S.DFLASH,) if name == "H" else ())} >= {a for pair in S.PAIRS[name] for a in pair} and (name in "LDGH" or K.TARGET not in S.NAMES[name]) and set(arms) <= set(S.NAMES[name])
+        assert set(arms) | {K.TARGET, K.RECYCLING, *K.PUBLIC.get(name, ()), *((S.DFLASH,) if name == "H" else ())} >= {a for pair in S.PAIRS[name] for a in pair} and (name in "LDGHTIJ" or K.TARGET not in S.NAMES[name]) and set(arms) <= set(S.NAMES[name])
         for a, c in arms.items():
             assert not c.costs or c.costs in K.CONSTANTS or c.costs == "nomem_s13", a
             assert bool(c.costs) == (c.stop != "cost") and c.width == 64
@@ -62,7 +62,8 @@ def test_the_arms_are_those_of_the_script():
 
 
 def test_workloads():
-    for name, shape in dict(A=(300, 80, 6032, 6032, 0), L=(200, 20, 2996, 3016, 0), C=(300, 80, 6032, 6032, 3), M=(300, 80, 6032, 6032, 4), D=(300, 80, 6032, 6032, 0), R=(100, 80, 6032, 6032, 0), N=(300, 80, 6032, 6032, 0), P=(300, 80, 6032, 6032, 0), U=(300, 80, 6032, 6032, 4), G=(300, 80, 6032, 6032, 0), H=(200, 20, 2996, 3016, 0)).items():
+    for name, shape in dict(A=(300, 80, 6032, 6032, 0), L=(200, 20, 2996, 3016, 0), C=(300, 80, 6032, 6032, 3), M=(300, 80, 6032, 6032, 4), D=(300, 80, 6032, 6032, 0), R=(100, 80, 6032, 6032, 0), N=(300, 80, 6032, 6032, 0), P=(300, 80, 6032, 6032, 0), U=(300, 80, 6032, 6032, 4), G=(300, 80, 6032, 6032, 0), H=(200, 20, 2996, 3016, 0), V=(300, 80, 6032, 6032, 0), Q=(300, 80, 6032, 6032, 0),
+                            O=(100, 80, 6032, 6032, 0), E=(300, 80, 6032, 6032, 0), I=(300, 80, 6032, 6032, 0), J=(200, 20, 2996, 3016, 0)).items():
         prompts, outside, store, documents, more, eos, models = K.workload(name)
         assert (len(prompts), len(outside), len(store), len(documents), len(more)) == shape and len(models) == 2 and eos
         assert not {i for i, _, _ in prompts} & {i for i, _, _ in outside}
@@ -176,17 +177,16 @@ def test_text_rate_and_target_nodes_do_not_depend_on_the_drawn_policy(setting, m
     decode(K.ARMS["B"]["B2"], setting)
 
 
-@pytest.mark.parametrize("name", ["A", "L", "B", "C", "M", "D", "R", "N", "P", "U"])
-def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):  # noqa: F811
+def program(setting, tmp_path, monkeypatch, name):  # noqa: F811
+    """the whole driver on a tiny model and six prompts; returns go(folder, *arguments, pack=)"""
     import device_profile
     import huggingface_hub
-    import kaggle_mimir
     import mimir_session5
     import suffix_lab.runtime as R
     q, p, prompts, gold, documents = setting
     documents = documents[:26]
     outside = [(f"out{i}", "x", t[1:] + t[:1]) for i, (_, _, t) in enumerate(prompts)]
-    names = ("meta-llama/Llama-3.2-1B-Instruct", "meta-llama/Llama-3.1-8B-Instruct") if name == "L" else ("Qwen/Qwen2.5-1.5B-Instruct", "Qwen/Qwen2.5-7B-Instruct")
+    names = ("meta-llama/Llama-3.2-1B-Instruct", "meta-llama/Llama-3.1-8B-Instruct") if name in "LJ" else ("Qwen/Qwen2.5-1.5B-Instruct", "Qwen/Qwen2.5-7B-Instruct")
     monkeypatch.setattr(F, "HAZARD_PRIOR", EASY)
     monkeypatch.setattr(K, "workload", lambda x: (prompts, outside, documents[2:], documents, (*extras(documents), documents[:3]) if x in "CMU" else (), EOS, dict.fromkeys(names, "a")))
     monkeypatch.setattr(K, "known_targets", lambda: gold)
@@ -211,13 +211,20 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
     def go(folder, *more, pack=name):
         monkeypatch.setattr(sys, "argv", ["x", "--output", str(tmp_path/folder), "--revision", "r", "--pack", pack, *more])
         K.main()
+    return go
+
+
+@pytest.mark.parametrize("name", ["A", "L", "B", "C", "M", "D", "R", "N", "P", "U", "V", "T", "I", "J"])
+def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):  # noqa: F811
+    import kaggle_mimir
+    go, (_, _, _, gold, _) = program(setting, tmp_path, monkeypatch, name), setting
     file, session = K.archive(name), K.SESSION[name]
     folder = "R2" if name == "R" else name
     with torch.inference_mode():
         if name == "R":
             go("one", pack="M")
         go("one")
-        for f in ("005",) if name == "L" else ("004", "005"):       # Token Recycling's saved state may be one prompt ahead, not two
+        for f in ("005",) if name in "LTIJ" else ("004", "005"):       # Token Recycling's saved state may be one prompt ahead, not two
             (tmp_path/f"one/{folder}/{f}.json").unlink()
         X.pack(tmp_path/"one", file)
         assert kaggle_mimir.find_resume(tmp_path/"one", session) == tmp_path/"one"/file
@@ -227,7 +234,7 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
     assert set(manifest["costs"]) == wanted and all(c["rate"] > 0 for c in manifest["costs"].values()) and (name != "B" or manifest["target_nodes"] in K.NODES)
     assert json.loads((tmp_path/f"two/costs_{name}.json").read_text()) == json.loads((tmp_path/f"one/costs_{name}.json").read_text())
     rows = [json.loads(f.read_bytes()) for f in sorted((tmp_path/"two"/folder).glob("*.json"))]
-    arms = {*K.ARMS[name], *K.PUBLIC.get(name, ()), *(() if name in K.RECORDED else (K.TARGET,))}
+    arms = {*K.ARMS[name], *K.PUBLIC.get(name, ()), *(() if name in K.RECORDED else (K.TARGET,)), *((K.RECYCLING,) if name == "T" else ())}
     assert len(rows) == 6 and all(set(r["runs"]) == arms and not r["drafts"] and not r["outputs"] for r in rows)
     monkeypatch.setattr(S, "known_targets", lambda: gold)
     monkeypatch.setattr(sys, "argv", ["x", str(tmp_path/"two"/file), "--out", str(tmp_path/"scored")])
@@ -241,11 +248,11 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
         return
     if name == "D":
         assert set(json.loads((tmp_path/"two/texts_D.json").read_text())) == set(gold) and json.loads((tmp_path/"two/divergence_D.json").read_text()) == []
-    if name in "PU":
+    if name in "PUV":
         found = json.loads((tmp_path/f"two/prices_{name}.json").read_text())
-        assert found == json.loads((tmp_path/f"one/prices_{name}.json").read_text()) and manifest["prices"] == {k: v for k, v in found.items() if k != "log"} and set(found["fitted"]) == set(found["measured"]) and len(found["log"]) == 11
+        assert found == json.loads((tmp_path/f"one/prices_{name}.json").read_text()) and manifest["prices"] == {k: v for k, v in found.items() if k != "log"} and set(found["fitted"]) == set(found["measured"]) and len(found["log"]) == (12 if name == "V" else 11)
         drawn = everything[name]["result"]["draws"]
-        assert {a for a, v in drawn.items() if "time" in v} == {a for a, c in K.ARMS[name].items() if c.prices} == ({"P4", "P5", "P8", "P9"} if name == "P" else {"U5"})
+        assert {a for a, v in drawn.items() if "time" in v} == {a for a, c in K.ARMS[name].items() if c.prices} == dict(P={"P4", "P5", "P8", "P9"}, U={"U5"}, V={"P4"})[name]
         assert all(v["time"]["c_bar"] == round(16 * max(found["fitted"].values()) - min(found["fitted"].values()), 1) for v in drawn.values() if "time" in v)
         assert all(v["differ_from_log"] == 0 for v in everything[name]["result"]["guides"].values()) and set(json.loads((tmp_path/f"two/texts_{name}.json").read_text())) == set(gold)
         if name == "P":
@@ -267,16 +274,16 @@ def test_the_program_from_start_to_resume(setting, tmp_path, monkeypatch, name):
     assert len((tmp_path/"scored/per_round.jsonl").read_text().splitlines()) == sum(v["rounds"] for v in s["result"]["draws"].values()) + sum(len(r["runs"][a]["rounds"]) for r in rows for a, c in K.ARMS[name].items() if c.means and len(c.policies) == 1)
     assert len((tmp_path/"scored/per_prompt.csv").read_text().splitlines()) == 1 + 6 * len(arms)
     verdict = S.verdicts(name, s["result"])       # evaluates every prediction once
-    assert len(verdict) == dict(A=12, L=6, B=9, C=6, M=11, D=2, N=13, P=12, U=11)[name]
+    assert len(verdict) == dict(A=12, L=6, B=9, C=6, M=11, D=2, N=13, P=12, U=11, V=6, T=8, I=9, J=8)[name]
 
 
 def test_the_session_is_launched_with_both_packages():
     import kaggle_mimir
-    for n, packs in ((14, ("A", "L")), (15, ("B", "C")), (16, ("M", "D", "R")), (17, ("N",)), (18, ("P", "U"))):
+    for n, packs in ((14, ("A", "L")), (15, ("B", "C")), (16, ("M", "D", "R")), (17, ("N",)), (18, ("P", "U")), (19, ("V", "Q", "O", "E")), (20, ("T",)), (21, ("I", "J"))):
         archive, _, driver, processes, scorer, folders = kaggle_mimir.SESSIONS[n]
-        assert folders == (packs if n != 16 else ("M", "D", *K.ORDERS)) and [x[1] for x in processes] == list(packs) and all(K.SESSION[x] == n and K.archive(x) == archive for x in packs)
+        assert folders == {16: ("M", "D", *K.ORDERS), 19: ("V", "Q", *K.AGAIN)}.get(n, packs) and [x[1] for x in processes] == list(packs) and all(K.SESSION[x] == n and K.archive(x) == archive for x in packs)
         assert (ROOT/"scripts"/driver).is_file() and (ROOT/"scripts"/scorer).is_file()
-    assert kaggle_mimir.ACCESS[14] == ["--pack", "access"] and not {15, 16, 17, 18} & set(kaggle_mimir.ACCESS)
+    assert kaggle_mimir.ACCESS[14] == kaggle_mimir.ACCESS[21] == ["--pack", "access"] and not {15, 16, 17, 18, 19, 20} & set(kaggle_mimir.ACCESS)
 
 
 SPEED = dict(
@@ -289,18 +296,33 @@ SPEED = dict(
     N={"N1": 1., "N2": 1.11, "N3": 1.07, "N4": 1.105, "N5": 1.22, "N6": 1.14, "N7": 1.21, "N8": 1.23, "N9": 1.23, "N10": 1.07},
     P={"P1": 1., "P2": 1.11, "P3": 1.07, "P4": 1.1, "P5": 1.13, "P6": 1.065, "P7": 1.215, "P8": 1.17, "P9": 1.235, "P10": 1.135},
     U={"U0": 1., "U1": 1.07, "U2": 1.12, "U3": 1.084, "U4": 1.115, "U5": 1.103, "U6": 1.135, "U7": 1.095, "U8": .98, "U9": .995})
-PRICES = dict(fitted={"none": 36.} | {f"{a}{n}": 36. + .4 * ((a == "s") + n) for a in "s-" for n in range(5) if a == "s" or n}, again=36.1)
+SPEED |= dict(
+    V={"P1": 1., "P3": 1.074, "P4": 1.094, "P10": 1.075, "P11": 1.075}, Q={"Q1": 1., "Q2": .972, "Q3": .996, "Q4": .995, "Q5": .975},
+    T={K.TARGET: 1., K.RECYCLING: 1.55, "T1": 2.02, "T2": 2.06, "T3": 2.08, "T4": 2.06, "T5": 2.07},
+    I={K.TARGET: 1., K.SUFFIX: 1.94, K.RECYCLING: 1.8, "select": 3.47, "select_noisy": 3.42, "moving": 3.48, "moving_noisy": 3.43, "tuned": 3.52, "tuned_noisy": 3.2, "tuned_cost": 3.56, "learned_cost": 3.57, "learned": 3.52},
+    J={K.TARGET: 1., K.SUFFIX: 1.7, K.RECYCLING: 1.98, "select": 3.78, "select_noisy": 3.77, "moving": 3.79, "moving_noisy": 3.78, "tuned": 3.86, "tuned_noisy": 3.54, "tuned_cost": 3.9, "learned_cost": 3.88, "learned": 3.84})
+SPEED |= dict.fromkeys(K.AGAIN, {a: SPEED["V"][a] for a in ("P1", "P3", "P10", "P11")})
+PRICES = dict(fitted={"none": 36., "full": 36.3} | {f"{a}{n}": 36. + .4 * ((a == "s") + n) for a in "s-" for n in range(5) if a == "s" or n}, again=36.1)
 PRICES["measured"] = PRICES["fitted"]
 SPEED["G"] = {K.TARGET: 1., K.SUFFIX: 2.5, K.RECYCLING: 2.4, "nomem": 3.2, "tuned_cost": 5.17, "select": 5.02, "select_bare": 4.6, "tuned_noisy": 4.6, "select_noisy": 5.02, "tuned_cost32": 5.7, "moving32": 5.55, "moving32_bare": 5.05}
 SPEED["H"] = {K.TARGET: 1., K.SUFFIX: 1.9, K.RECYCLING: 2.4, S.DFLASH: 3.17, "nomem": 3., "tuned_cost": 4.51, "select": 4.38, "select_bare": 4.05, "tuned_noisy": 4.1, "select_noisy": 4.38, "tuned_cost32": 4.95, "moving32": 4.82, "moving32_bare": 4.4}
 
 
+def asked(name):
+    """prompts of a package; Spec-Bench: ids and tasks without tokens, which need the tokenizer"""
+    if name == "T":
+        from mimir_session3 import spec_questions
+        group = {number: g for part in (1, 2) for number, g, _ in spec_questions(part)}
+        return [(i, group[int(i.split(":")[0])], []) for ids, _ in K.spec_manifests().values() for i in ids]
+    return K.shuffled(K.workload("O")[0], K.AGAIN.index(name) + 1) if name in K.AGAIN else K.workload(name)[0]
+
+
 def fake(name, change=(), n=None, broken=""):
-    prompts, rows, speed, state = K.workload(name)[0], [], SPEED[name] | dict(change), {}
+    prompts, rows, speed, state = asked(name), [], SPEED[name] | dict(change), {}
     for i, (pid, d, _) in enumerate(prompts[:n]):
         runs = {}
         for a, v in speed.items():
-            cfg, rounds = K.ARMS[name].get(a), []
+            cfg, rounds = S.ARMS.get(name, K.ARMS.get(name))[a] if a in S.ARMS.get(name, K.ARMS.get(name)) else None, []
             many = cfg is not None and len(cfg.policies) > 1
             for t in range(20 if cfg else 0):
                 x = dict(offset=5 * t, draft=[1] * (5 if a != broken else 4), main_accepted=4, emitted=[1] * 5, q_packets=3)
@@ -308,9 +330,10 @@ def fake(name, change=(), n=None, broken=""):
                     names = cfg.policies
                     totals, spread = state.setdefault(a, ([0.] * len(names), 0.))
                     V = [5 if k == "none" else 2 if cfg.means and k in ("mimirx:hsrdn", "tuned:hsrd") or cfg.prices and k == "mimirx:hsrd" else 3 for k in names]
+                    V = [(5 if k == "tuned:hsrd" else 6) if name == "Q" else v for k, v in zip(names, V)]
                     c = S.priced(cfg, PRICES)
                     E = [5 if k == "none" else 1 for k in names]
-                    x |= dict(policy=1, p=[round(y, 6) for y in L.probabilities(totals, spread, L.widest(cfg.call_ms, c))], V=V, replay_ms=1., wait_ms=0.) | (dict(E=E) if cfg.call_ms else {})
+                    x |= dict(policy=1, p=L.certain(len(names), 1) if cfg.always else [round(y, 6) for y in L.probabilities(totals, spread, L.widest(cfg.call_ms, c))], V=V, replay_ms=1., wait_ms=0.) | (dict(E=E) if cfg.call_ms else {})
                     loss = L.losses(V, E, cfg.call_ms, c)
                     state[a] = [b + y for b, y in zip(totals, loss)], spread + (max(loss) - min(loss)) ** 2
                     if cfg.means:
@@ -326,16 +349,18 @@ def fake(name, change=(), n=None, broken=""):
 @pytest.mark.parametrize("name,change,broken", [("A", {"A5": .95}, {"P199"}), ("A", {"A2": 1.7}, {"P200", "P207"}), ("L", {K.RECYCLING: 2.9}, {"P210", "P212"}),
                                                 ("B", {"B7": 1.05}, {"P219", "P221"}), ("C", {"C6": .97}, {"P227"}),
                                                 ("M", {"M5": 1.0}, {"P234", "P235", "P236"}), ("D", {"select": 2.8}, {"P244"}),
-                                                ("N", {"N7": 1.17}, {"P255"}), ("N", {"N9": 1.27}, {"P256"}), ("N", {"N4": 1.06}, {"P251", "P252"}), ("P", {"P5": 1.105}, {"P281", "P282"}), ("P", {"P9": 1.2}, {"P285"}), ("U", {"U5": 1.07}, {"P295"}), ("G", {"tuned_cost32": 5.2}, {"P266"}), ("H", {"select_bare": 3.1}, {"P270"})])
+                                                ("N", {"N7": 1.17}, {"P255"}), ("N", {"N9": 1.27}, {"P256"}), ("N", {"N4": 1.06}, {"P251", "P252"}), ("P", {"P5": 1.105}, {"P281", "P282"}), ("P", {"P9": 1.2}, {"P285"}), ("U", {"U5": 1.07}, {"P295"}), ("G", {"tuned_cost32": 5.2}, {"P266"}), ("H", {"select_bare": 3.1}, {"P270"}),
+                                                ("V", {"P4": 1.07}, {"P304"}), ("V", {"P10": 1.05}, {"P302", "P303", "P304"}), ("Q", {"Q2": 1.01}, {"P308", "P310"}), ("Q", {"Q4": .97}, {"P309"}), ("Q", {"Q5": 1.}, {"P311"}), ("T", {K.RECYCLING: 2.1}, {"P320", "P324"}), ("T", {"T5": 1.9}, {"P323"}),
+                                                ("T", {"T4": 1.95}, {"P322"}), ("I", {"select_noisy": 3.2}, {"P331", "P332"}), ("I", {"moving": 3.3}, {"P330"}), ("J", {K.RECYCLING: 2.3}, {"P337"}), ("J", {"moving_noisy": 3.5}, {"P340"})])
 def test_verdicts(name, change, broken):
-    gold = {i: [1] * 100 for i, _, _ in K.workload(name)[0]}
+    gold = {i: [1] * 100 for i, _, _ in asked(name)}
     s = S.score(name, fake(name), gold, prices=PRICES)
     assert all(s["verdicts"].values()), s["verdicts"]
-    text = S.markdown(name, s, dict(costs={k: dict(q_ms=30., rate=.05, p_ms=80.) for k in K.needed(name)}, target_nodes=16) | (dict(prices=PRICES) if name in "PU" else {}))
+    text = S.markdown(name, s, dict(costs={k: dict(q_ms=30., rate=.05, p_ms=80.) for k in K.needed(name)}, target_nodes=16) | (dict(prices=PRICES) if name in "PUVQ" else {}))
     assert S.TITLES[name] in text and "None" not in text
     assert {k for k, v in S.score(name, fake(name, change), gold, prices=PRICES)["verdicts"].items() if not v} == broken
     assert S.score(name, fake(name, n=40), gold, prices=PRICES)["verdicts"] == {}
-    if name in "NGHP":
+    if name in "NGHPVQ":
         assert all(s["conditions"].values()) and "Điều kiện của kịch bản" in text and "độ lệch chuẩn bootstrap" in text
         assert (name != "N" or not any(S.score(name, fake(name, dict(N7=1.13)), gold)["conditions"][k] for k in ("N7 không chậm hơn N5 quá 1%",)))
         assert name != "N" or S.score("N", fake("N"), gold, gb10=True)["verdicts"] == dict.fromkeys(("P275", "P276", "P277", "P278"), True)
